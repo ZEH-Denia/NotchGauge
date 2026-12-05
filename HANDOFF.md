@@ -8,6 +8,10 @@ QuotaView 上游稳定版及回滚入口见[版本历史](VERSION_HISTORY.md#当
 
 修复 Build 32 和 Build 34 审查发现的 Gemini 换号、Codex 日志发现、Claude 刷新时间、静音音量阶梯、全屏媒体键、收起文案、媒体监听和菜单栏问题。共享 Xcode 测试方案已接通 App 测试宿主。真实媒体控制、菜单交互及其他设备的表现待验收。旧菜单记录中漏存的图标可在恢复后重新隐藏。
 
+2026-12-05，`../NotchGauge.app` 已升级至 0.9.9 Build 35（内部 327）并重启。共享 Xcode Scheme 的 `build-for-testing` 通过。完整 Swift 测试 955 项中 942 项通过、13 项按条件跳过。候选 ZIP 的解压签名、双架构、打包内置媒体适配器的只读查询及 SHA-256 校验通过。
+
+Build 35 已通过 GitHub 发布为预览版。公开下载、源代码标签、签名状态和回下载记录见[版本历史](VERSION_HISTORY.md#notchgauge-首个预发布)。
+
 ## NotchGauge 本地开发版 Build 34
 
 2026-12-05，NotchGauge「关于」页的项目署名更新为「© 2026 ZEH-Denia」，中英文 README 的维护者名称同步为该 GitHub 用户名。QuotaView 的上游署名仍为 Duoasa。App 和 Widget 的 Debug 构建通过。`../NotchGauge.app` 已更新并重启，已核对进程路径、签名及包内署名，版本为 0.9.9 Build 34（内部 326）。
