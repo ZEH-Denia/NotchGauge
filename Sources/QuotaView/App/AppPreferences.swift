@@ -362,6 +362,9 @@ final class AppPreferences: ObservableObject {
     @Published var islandOpenOnHover: Bool {
         didSet { defaults.set(islandOpenOnHover, forKey: "island.openOnHover") }
     }
+    @Published var islandShowsCompactText: Bool {
+        didSet { defaults.set(islandShowsCompactText, forKey: "island.showsCompactText") }
+    }
     @Published var islandMusicAppsOnly: Bool {
         didSet { defaults.set(islandMusicAppsOnly, forKey: "island.musicAppsOnly") }
     }
@@ -727,6 +730,7 @@ final class AppPreferences: ObservableObject {
         codexIslandPrivacy = defaults.bool(forKey: "island.privacyMode")
         islandFloatingUsageEnabled = defaults.object(forKey: "island.floatingUsageEnabled") as? Bool ?? true
         islandOpenOnHover = defaults.storedBool(forKey: "island.openOnHover", defaultValue: true)
+        islandShowsCompactText = defaults.storedBool(forKey: "island.showsCompactText", defaultValue: true)
         islandMusicAppsOnly = defaults.storedBool(forKey: "island.musicAppsOnly", defaultValue: true)
         islandSystemLevelFeedbackEnabled = defaults.storedBool(forKey: "island.systemLevelFeedbackEnabled", defaultValue: true)
         islandReplacesSystemAdjustmentHUD = defaults.storedBool(forKey: "island.replacesSystemAdjustmentHUD",

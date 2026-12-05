@@ -88,6 +88,8 @@ final class IslandSession {
     private var cardOptions = IslandTaskCardOptions()
     private var automaticPopupEnabled = true
     private var automaticPopupDuration = AppPreferences.CodexActivityAutomaticPopupTiming.defaultDuration
+    var compactCompletionDuration = TimeInterval(AppPreferences.CodexActivityTiming.defaultHiddenDelayAfterCompact)
+    var showsCompactText = true
     private var expandedWidth = AppPreferences.IslandExpandedWidth.defaultValue
     private var islandFloatingUsageEnabled = true
     private var islandOpenOnHover = true
@@ -231,7 +233,8 @@ final class IslandSession {
         } else {
             board.screen = IslandScreenSelection.target(followsFocus: followsFocus, fixedID: fixedScreenID, previous: board.screen)
         }
-        var display = model.display(english: english, remaining: remaining, enabled: enabled && !locked, privacy: privacy, language: language, cardOptions: cardOptions)
+        var display = model.display(english: english, remaining: remaining, enabled: enabled && !locked, privacy: privacy,
+            language: language, cardOptions: cardOptions, compactCompletionDuration: compactCompletionDuration)
         display.weeklyRemainingPercent = weeklyRemaining
         display.quotaResetsAt = quotaResetsAt
         display.usageSnapshot = privacy ? nil : usageSnapshot
@@ -245,6 +248,7 @@ final class IslandSession {
         display.expandedWidth = expandedWidth
         display.islandFloatingUsageEnabled = islandFloatingUsageEnabled
         display.islandOpenOnHover = islandOpenOnHover
+        display.showsCompactText = showsCompactText
         display.islandGlassDegree = islandGlassDegree
         display.islandMaterial = islandMaterial
         display.islandGlassAppearance = islandGlassAppearance

@@ -1380,6 +1380,8 @@ final class CodexActivityRuntime: ObservableObject {
         }
         let current = islandUsage.state.isCurrent ? islandUsage.snapshot : nil
         liveIsland.board.state.media.setMusicAppsOnly(preferences.islandMusicAppsOnly)
+        liveIsland.compactCompletionDuration = TimeInterval(preferences.codexActivityHiddenDelayAfterCompact)
+        liveIsland.showsCompactText = preferences.islandShowsCompactText
         liveIsland.board.state.configureSystemFeedback(enabled: preferences.islandSystemLevelFeedbackEnabled,
             replacesAdjustmentHUD: preferences.islandReplacesSystemAdjustmentHUD)
         liveIsland.update(english: preferences.resolvedLanguage.usesLatinLayout,

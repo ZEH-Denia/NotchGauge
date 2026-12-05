@@ -2,10 +2,16 @@
 
 set -euo pipefail
 
-if [[ $# -gt 1 || ( $# == 1 && "$1" != "--preview" ) ]]; then
-    print -u2 "Usage: $0 [--preview]"
-    exit 2
-fi
+preview=false
+format=zip
+while (( $# )); do
+    case "$1" in
+        --preview) preview=true ;;
+        --dmg) format=dmg ;;
+        *) print -u2 "Usage: $0 [--preview] [--dmg]"; exit 2 ;;
+    esac
+    shift
+done
 
 repo="${0:A:h:h}"
 cd "$repo"
@@ -26,7 +32,7 @@ identity="${CODESIGN_IDENTITY:-}"
 profile="${NOTARY_PROFILE:-}"
 sign_options=(--force)
 
-if [[ "${1:-}" == "--preview" ]]; then
+if [[ "$preview" == true ]]; then
     release_name="$release_name-preview"
     group=group.com.zeh.notchgauge
     sign_options+=(--sign - --timestamp=none)
@@ -49,7 +55,8 @@ else
 fi
 
 mkdir -p "$dist"
-archive="$dist/$release_name.zip"
+artifact="$release_name.$format"
+archive="$dist/$artifact"
 checksum="$archive.sha256"
 if [[ -e "$archive" || -e "$checksum" ]]; then
     print -u2 "Archive or checksum already exists. Increment the build number."
@@ -57,7 +64,16 @@ if [[ -e "$archive" || -e "$checksum" ]]; then
 fi
 
 stage="$(mktemp -d "$dist/.stage.XXXXXX")"
-trap 'rm -r -- "$stage"' EXIT
+mountpoint="$stage/mounted"
+mounted=false
+cleanup() {
+    if [[ "$mounted" == true ]] && ! hdiutil detach "$mountpoint"; then
+        print -u2 "Could not detach $mountpoint. Preserving the staging directory."
+        return
+    fi
+    rm -r -- "$stage"
+}
+trap cleanup EXIT
 
 xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Release \
     -xcconfig Configs/Distribution.xcconfig -destination 'generic/platform=macOS' \
@@ -97,20 +113,41 @@ sign_with_group() {
 sign_with_group "$widget" Support/QuotaViewWidget.entitlements
 sign_with_group "$app" Support/QuotaView.entitlements
 
-if [[ "${1:-}" != "--preview" ]]; then
+if [[ "$preview" == false ]]; then
     details="$(codesign -dv --verbose=4 "$app" 2>&1)"
     if ! print -r -- "$details" | grep -Fxq "TeamIdentifier=$team"; then
         print -u2 "Signing certificate does not match NOTCHGAUGE_TEAM_ID."
         exit 3
     fi
-    /usr/bin/ditto -c -k --keepParent "$app" "$stage/notary.zip"
-    xcrun notarytool submit "$stage/notary.zip" --keychain-profile "$profile" --wait
-    xcrun stapler staple "$app"
 fi
 
-/usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$release_name.zip"
-/usr/bin/ditto -x -k "$stage/$release_name.zip" "$stage/verify"
-verified="$stage/verify/NotchGauge.app"
+if [[ "$format" == dmg ]]; then
+    mkdir "$stage/image" "$mountpoint"
+    /usr/bin/ditto "$app" "$stage/image/NotchGauge.app"
+    ln -s /Applications "$stage/image/Applications"
+    hdiutil create "$stage/$artifact" -srcfolder "$stage/image" -volname NotchGauge -fs HFS+ -format UDZO
+    if [[ "$preview" == false ]]; then
+        codesign --force --sign "$identity" --timestamp "$stage/$artifact"
+        xcrun notarytool submit "$stage/$artifact" --keychain-profile "$profile" --wait
+        xcrun stapler staple "$stage/$artifact"
+        xcrun stapler validate "$stage/$artifact"
+        codesign --verify --strict "$stage/$artifact"
+    fi
+    hdiutil verify "$stage/$artifact"
+    hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mountpoint" "$stage/$artifact"
+    mounted=true
+    [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
+    verified="$mountpoint/NotchGauge.app"
+else
+    if [[ "$preview" == false ]]; then
+        /usr/bin/ditto -c -k --keepParent "$app" "$stage/notary.zip"
+        xcrun notarytool submit "$stage/notary.zip" --keychain-profile "$profile" --wait
+        xcrun stapler staple "$app"
+    fi
+    /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$artifact"
+    /usr/bin/ditto -x -k "$stage/$artifact" "$stage/verify"
+    verified="$stage/verify/NotchGauge.app"
+fi
 verified_contents="$verified/Contents"
 verified_widget="$verified_contents/PlugIns/QuotaViewWidgetExtension.appex/Contents"
 app_info="$verified_contents/Info.plist"
@@ -146,12 +183,16 @@ for resource in AppIcon.icns Assets.car LICENSE QuotaView-Legacy-MIT.txt MediaRe
 done
 /usr/bin/perl -c "$verified_contents/Resources/mediaremote-adapter.pl"
 
-if [[ "${1:-}" != "--preview" ]]; then
-    xcrun stapler validate "$verified"
+if [[ "$preview" == false ]]; then
+    if [[ "$format" == zip ]]; then xcrun stapler validate "$verified"; fi
     syspolicy_check distribution "$verified"
 fi
 
-(cd "$stage" && shasum -a 256 "$release_name.zip" > "$release_name.zip.sha256")
-mv -- "$stage/$release_name.zip" "$archive"
-mv -- "$stage/$release_name.zip.sha256" "$checksum"
+if [[ "$mounted" == true ]]; then
+    hdiutil detach "$mountpoint"
+    mounted=false
+fi
+(cd "$stage" && shasum -a 256 "$artifact" > "$artifact.sha256")
+mv -- "$stage/$artifact" "$archive"
+mv -- "$stage/$artifact.sha256" "$checksum"
 print -r -- "$archive"

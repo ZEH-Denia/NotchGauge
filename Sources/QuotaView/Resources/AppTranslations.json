@@ -9,6 +9,21 @@
     "ko": "끄면 아일랜드를 클릭하여 엽니다.",
     "es": "Si está desactivado, haz clic en la isla para abrirla."
   },
+  "Show compact text together": {
+    "ja": "折りたたみ時に左右のテキストを同時に表示",
+    "ko": "접힌 상태에서 양쪽 텍스트 함께 표시",
+    "es": "Mostrar juntos los textos en modo contraído"
+  },
+  "Show during tasks and hide after the selected time.": {
+    "ja": "タスクの進行中に表示し、完了後は設定した時間が経過すると非表示にします。",
+    "ko": "작업 중에 표시하고 완료 후 설정한 시간이 지나면 숨깁니다.",
+    "es": "Muestra el texto durante las tareas y lo oculta al pasar el tiempo elegido después de completarlas."
+  },
+  "Text duration after completion": {
+    "ja": "完了後のテキスト表示時間",
+    "ko": "완료 후 텍스트 표시 시간",
+    "es": "Duración del texto tras completar"
+  },
   "Unpin island": {
     "ja": "アイランドの固定を解除",
     "ko": "아일랜드 고정 해제",

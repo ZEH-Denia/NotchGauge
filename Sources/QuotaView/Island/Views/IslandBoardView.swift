@@ -372,8 +372,8 @@ struct IslandBoardView: View {
         .help(state.quota)
     }
     private var compactQuotaPercent: some View {
-        Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
-            .lineLimit(1).help(state.quotaPercent)
+        compactTimedLabel(Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
+            .lineLimit(1).help(state.quotaPercent))
     }
     @ViewBuilder private var compactActivitySymbol: some View {
         compactOrb
@@ -387,41 +387,16 @@ struct IslandBoardView: View {
         IslandBoardStyle.compactStatusColor(state.compactVisualState)
     }
     private var compactText: some View {
-        Text(state.compactStatusText)
+        compactTimedLabel(Text(state.compactStatusText)
             .font(.system(size: IslandChromeMetrics.fontSize, weight: .semibold))
             .foregroundStyle(compactStatusColor ?? .white)
-            .lineLimit(1)
+            .lineLimit(1))
     }
-    private var compactMediaLeading: some View {
-        HStack(spacing: 7) {
-            IslandMediaArtwork(artwork: media.artwork, size: 20)
-            HStack(spacing: 4) {
-                Capsule().fill(Color(red: 224 / 255, green: 69 / 255, blue: 123 / 255))
-                    .overlay(alignment: .leading) {
-                        if let remaining = state.display?.remainingPercent {
-                            Capsule().fill(Color(red: 108 / 255, green: 86 / 255, blue: 200 / 255))
-                                .frame(width: 14 * CGFloat(min(100, max(0, remaining))) / 100)
-                        }
-                    }
-                    .frame(width: 14, height: 3.5)
-                Text(state.quotaPercent).font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(Color(red: 109 / 255, green: 91 / 255, blue: 209 / 255))
-            }
-        }
-        .fixedSize()
-    }
-    private func compactMediaTrailing(_ track: IslandMediaTrack) -> some View {
-        HStack(spacing: 9) {
-            Text(state.compactStatusText)
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(compactStatusColor ?? Color(red: 214 / 255, green: 208 / 255, blue: 218 / 255))
-                .lineLimit(1)
-            IslandCompactAudioResponse(
-                target: state.compact && state.islandOnScreen ? track.audioTarget : nil,
-                reduceMotion: state.reduceMotion
-            )
-        }
-        .fixedSize()
+    private func compactTimedLabel(_ label: some View) -> some View {
+        let visible = state.showsCompactText
+        return label.opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
     }
     private var compactAccessibilityValue: String {
         guard let track = state.compactMediaTrack else { return "" }
@@ -438,13 +413,8 @@ struct IslandBoardView: View {
             Group {
                 if let feedback {
                     compactSystemLevel(feedback)
-                } else if let track = state.compactMediaTrack {
-                    HStack(spacing: 0) {
-                        compactMediaLeading.frame(maxWidth: .infinity, alignment: .leading)
-                        Color.clear.frame(width: state.geometry.hasCamera
-                            ? state.geometry.cameraWidth + IslandVibeLayout.compactCameraClearance : 12)
-                        compactMediaTrailing(track).frame(maxWidth: .infinity, alignment: .trailing)
-                    }
+                } else if state.compactMediaTrack != nil || state.compactContentIsEmpty {
+                    Color.clear.frame(maxWidth: .infinity)
                 } else if state.geometry.hasCamera {
                     HStack(spacing: 0) {
                         Group {
@@ -481,12 +451,10 @@ struct IslandBoardView: View {
                 }
             }.padding(.horizontal, IslandVibeLayout.compactHorizontalInset).frame(height: state.geometry.bandHeight)
                 .contentShape(Rectangle())
-                .animation(state.reduceMotion ? nil : .easeOut(duration: IslandSurfaceMotion.mediaFadeDuration),
-                    value: state.compactMediaTrack != nil)
         }.buttonStyle(.plain)
             .accessibilityHint(state.opensOnHover ? state.text("悬停或点击展开会话详情", "Hover or click to expand session details")
                 : state.text("点击展开会话详情", "Click to expand session details"))
-            .accessibilityLabel(feedback.map(systemLevelTitle) ?? "\(state.compactStatusText), \(state.quotaPercent)")
+            .accessibilityLabel(feedback.map(systemLevelTitle) ?? state.compactAccessibilityLabel)
             .accessibilityValue(feedback.map(systemLevelValue) ?? compactAccessibilityValue)
     }
     private func compactSystemLevel(_ feedback: IslandSystemControls.Feedback) -> some View {
