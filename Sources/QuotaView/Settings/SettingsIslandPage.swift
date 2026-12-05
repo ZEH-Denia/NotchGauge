@@ -38,7 +38,7 @@ extension SettingsView {
                         symbol: "text.aligncenter",
                         isOn: $preferences.islandShowsCompactText)
                     NativeSettingsDivider()
-                    compactTextDurationSettings
+                    completionDurationSettings
                     NativeSettingsDivider()
                     preferenceToggle(copy.text("悬浮用量胶囊", "Floating usage capsule"),
                         symbol: "chart.pie.fill",
@@ -72,18 +72,40 @@ extension SettingsView {
                     }
                 }
             }
-
+            expandedSectionOrderSettings
         }
     }
 
-    private var compactTextDurationSettings: some View {
-        let title = copy.text("完成后保留时间", "Text duration after completion")
+    private var expandedSectionOrderSettings: some View {
+        settingsSection(copy.text("展开区块顺序", "Expanded section order")) {
+            SettingsReorderCard(savedOrder: { preferences.islandExpandedSectionOrder }, move: preferences.moveIslandSection,
+                hint: copy.text("拖动以调整展开区块顺序", "Drag to reorder expanded sections"),
+                title: { expandedSectionRow($0).title }) { section in
+                let row = expandedSectionRow(section)
+                HStack(spacing: SettingsLayoutMetrics.iconGap) {
+                    SettingsDetailIcon(symbol: row.symbol)
+                    Text(row.title).font(SettingsLayoutMetrics.titleFont)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func expandedSectionRow(_ section: IslandExpandedSection) -> (title: String, symbol: String) {
+        switch section {
+        case .media: (copy.text("媒体", "Media"), "music.note")
+        case .tasks: (copy.text("AI 任务", "AI tasks"), "list.bullet")
+        case .menuBar: (copy.text("菜单栏快捷键", "Menu bar shortcuts"), "macwindow")
+        }
+    }
+
+    private var completionDurationSettings: some View {
+        let title = copy.text("完成后保留时间", "Keep completed tasks for")
         let range = AppPreferences.CodexActivityTiming.hiddenDelayAfterCompactRange
         return NativeSettingsRow(title: title, symbol: "timer") {
             SettingsValueMenu(title: title, selection: $preferences.codexActivityHiddenDelayAfterCompact,
                 options: stride(from: range.lowerBound, through: range.upperBound, by: AppPreferences.CodexActivityTiming.step)
                     .map { ($0, copy.text("\($0) 秒", "\($0) s")) })
-                .disabled(!preferences.islandShowsCompactText)
         }
     }
 

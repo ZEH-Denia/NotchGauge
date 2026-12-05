@@ -164,18 +164,13 @@ final class IslandSubagentProgressSmokeTests: XCTestCase {
         XCTAssertEqual(metadata.subagents.count, 100, "The horizontal strip includes every admitted agent")
     }
 
-    @MainActor func testNativeAvatarPaletteIsPackagedAndAttachedToChildActivity() throws {
-        let avatars = Set((0..<1024).map { CodexActivitySubagentAvatar(threadID: "avatar-\($0)") })
-        XCTAssertEqual(avatars.count, 28)
-        for avatar in avatars {
-            let image = try XCTUnwrap(IslandSubagentAvatarImages.image(for: avatar), avatar.assetName)
-            XCTAssertGreaterThan(image.size.width, 0)
-            let child = IslandSubagentPresentation(id: "id", title: "Arendt", status: "工作中", visualState: .working,
-                model: "6.1 Sol · Ultra", duration: "2m", detail: "", avatar: avatar)
-            let line = IslandSubagentStrip.activityText([child])
-            XCTAssertTrue(line.string.contains("Arendt (6.1 Sol · Ultra) 工作中 · 2m"))
-            XCTAssertTrue(line.attribute(.islandInlineImage, at: 0, effectiveRange: nil) is NSImage)
-        }
+    @MainActor func testSystemIconIsAttachedToChildActivity() throws {
+        let child = IslandSubagentPresentation(id: "id", title: "Arendt", status: "工作中", visualState: .working,
+            model: "6.1 Sol · Ultra", duration: "2m", detail: "", avatar: .init(threadID: "avatar-0"))
+        let line = IslandSubagentStrip.activityText([child])
+        XCTAssertTrue(line.string.contains("Arendt (6.1 Sol · Ultra) 工作中 · 2m"))
+        let image = try XCTUnwrap(line.attribute(.islandInlineImage, at: 0, effectiveRange: nil) as? NSImage)
+        XCTAssertGreaterThan(image.size.width, 0)
     }
 
     @MainActor func testBoardGeometryCacheTracksLiveChildMembershipOnSameCard() throws {

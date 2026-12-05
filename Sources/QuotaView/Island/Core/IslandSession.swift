@@ -89,6 +89,9 @@ final class IslandSession {
     private var automaticPopupEnabled = true
     private var automaticPopupDuration = AppPreferences.CodexActivityAutomaticPopupTiming.defaultDuration
     var compactCompletionDuration = TimeInterval(AppPreferences.CodexActivityTiming.defaultHiddenDelayAfterCompact)
+    var expandedSectionOrder = IslandExpandedSection.allCases {
+        didSet { board.state.setExpandedSectionOrder(expandedSectionOrder) }
+    }
     var showsCompactText = true
     private var expandedWidth = AppPreferences.IslandExpandedWidth.defaultValue
     private var islandFloatingUsageEnabled = true
@@ -249,6 +252,7 @@ final class IslandSession {
         display.islandFloatingUsageEnabled = islandFloatingUsageEnabled
         display.islandOpenOnHover = islandOpenOnHover
         display.showsCompactText = showsCompactText
+        display.expandedSectionOrder = expandedSectionOrder
         display.islandGlassDegree = islandGlassDegree
         display.islandMaterial = islandMaterial
         display.islandGlassAppearance = islandGlassAppearance

@@ -18,7 +18,7 @@ NotchGauge is independently maintained by ZEH-Denia and developed from [Duoasaâ€
 
 Download the Universal DMG and its SHA-256 checksum from [GitHub Releases](https://github.com/ZEH-Denia/NotchGauge/releases). Open the DMG and drag NotchGauge to **Applications**.
 
-NotchGauge 1.0.0 is ad-hoc signed and has no Apple notarization ticket. If macOS says it cannot verify the developer or check the app for malicious software, confirm you downloaded the DMG from this repository and that its SHA-256 matches the release checksum. Then follow these steps.
+NotchGauge 1.0.1 is ad-hoc signed and has no Apple notarization ticket. If macOS says it cannot verify the developer or check the app for malicious software, confirm you downloaded the DMG from this repository and that its SHA-256 matches the release checksum. Then follow these steps.
 
 1. Try to open NotchGauge in **Applications** and dismiss the alert.
 2. Open **System Settings â†’ Privacy & Security**, scroll to **Security**, and click **Open Anyway** for NotchGauge.
