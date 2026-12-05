@@ -329,7 +329,7 @@ final class Island073SmokeTests: XCTestCase {
 
         board.collapse()
         XCTAssertEqual(board.compactStatusText, "空闲")
-        XCTAssertTrue(board.showsCompactQuota)
+        XCTAssertTrue(board.compactContentIsEmpty)
         XCTAssertEqual(board.quotaPercent, "67%")
 
         board.preview()
@@ -394,8 +394,8 @@ final class Island073SmokeTests: XCTestCase {
 
         finish("another", "second", after: 19)
         refresh(after: 33)
-        XCTAssertTrue(board.showsCompactText)
-        XCTAssertEqual(board.compactAccessibilityLabel, "已完成, 67%")
+        XCTAssertFalse(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "灵动岛")
         XCTAssertEqual(board.visibleTasks.map(\.renderState.visualState), [.completed])
 
         refresh(after: 34)

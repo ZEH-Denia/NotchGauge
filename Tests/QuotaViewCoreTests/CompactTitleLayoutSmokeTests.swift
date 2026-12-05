@@ -31,17 +31,26 @@ final class CompactTitleLayoutSmokeTests: XCTestCase {
         XCTAssertEqual(board.statusCounts.first(where: { $0.state == .compactingContext })?.count, 1)
     }
 
-    func testStatusCentersWhenItFitsAndUsesSpaceBetweenSideItemsWhenItOverflows() {
-        let layout = IslandCompactContentLayout()
-        let inset = IslandVibeLayout.compactHorizontalInset
-        let bounds = CGRect(x: inset, y: 0, width: 240 - 2 * inset, height: 32)
-
-        let short = layout.titleFrame(in: bounds, orbWidth: 30, titleWidth: 36, statisticsWidth: 24)
-        XCTAssertEqual(short.midX, bounds.midX)
-        XCTAssertEqual(short.width, 36)
-
-        let long = layout.titleFrame(in: bounds, orbWidth: 30, titleWidth: 300, statisticsWidth: 24)
-        XCTAssertEqual(long.minX, bounds.minX + 30 + layout.gap)
-        XCTAssertEqual(long.maxX, bounds.maxX - 24 - layout.gap)
+    func testCompactStatusHasAFloorAndLongLabelsHaveACeiling() {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: 100, enabled: true, privacy: false)
+        display.automaticPopupEnabled = false
+        func layout(for title: String) -> IslandCompactLayout {
+            display.state.tasks = [.init(id: 1, renderState: .init(visualState: .thinking,
+                approximateProgressFraction: nil, windowTitle: "Task", statusTitle: "Thinking", operation: "",
+                accessibilityLabel: "Task"), compactStatusTitle: title)]
+            board.update(display, reduceMotion: true)
+            return board.compactLayout
+        }
+        let empty = layout(for: "")
+        let short = layout(for: "A")
+        let long = layout(for: String(repeating: "A long status ", count: 40))
+        XCTAssertEqual(empty.leading, short.leading)
+        XCTAssertGreaterThanOrEqual(short.leading, 30 + 10 + 36)
+        XCTAssertGreaterThanOrEqual(short.trailing, 36)
+        XCTAssertGreaterThan(long.leading, short.leading)
+        XCTAssertLessThan(long.leading, 150)
+        XCTAssertEqual(long.trailing, short.trailing)
     }
 }

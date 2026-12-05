@@ -8,9 +8,17 @@ import QuotaViewCore
 enum IslandVibeLayout {
     static let expandedWidth: CGFloat = 680
     static let compactWidth: CGFloat = 340
-    static let compactContentGap: CGFloat = 16
     static let compactHorizontalInset: CGFloat = 20
     static let compactCameraClearance: CGFloat = 16
+    static let compactOrbWidth: CGFloat = 30
+    static let compactTaskGap: CGFloat = 10
+    static let compactArtworkWidth: CGFloat = 20
+    static let compactMediaLeadingGap: CGFloat = 7
+    static let compactMediaTrailingGap: CGFloat = 9
+    static let compactMediaPillWidth: CGFloat = 14
+    static let compactMediaQuotaGap: CGFloat = 4
+    static let compactWaveformWidth: CGFloat = 18
+    static let compactMediaFontSize: CGFloat = 9.5
     static let headerHeight: CGFloat = 36
     static let footerHeight: CGFloat = IslandChromeMetrics.footerHeight
     static let outerEffectInset = CodexActivityIslandProgressBarGeometry.effectInset
@@ -48,6 +56,31 @@ enum IslandVibeLayout {
     static let taskActionSize: CGFloat = 24
     static let taskActionIconSize: CGFloat = 16
     static let taskActionOpticalInset = (taskActionSize - taskActionIconSize) / 2
+}
+
+struct IslandCompactLayout {
+    let gap: CGFloat
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    var width: CGFloat { gap + leading + trailing + 2 * IslandVibeLayout.compactHorizontalInset }
+    var cameraOffset: CGFloat { (leading - trailing) / 2 }
+
+    func rect(centerX: CGFloat, y: CGFloat, height: CGFloat) -> CGRect {
+        CGRect(x: centerX - gap / 2 - leading - IslandVibeLayout.compactHorizontalInset,
+               y: y, width: width, height: height)
+    }
+}
+
+struct IslandCompactActivitySymbol: View {
+    @ObservedObject var state: IslandBoardState
+
+    var body: some View {
+        IslandSmallActivityOrb(visualState: state.compactVisualState,
+            playback: state.playback && state.compact && state.focusedTask.map(IslandBoardState.playsOrb) == true)
+            .frame(width: IslandVibeLayout.compactOrbWidth)
+            .accessibilityHidden(true)
+    }
 }
 
 // One optical alignment and hit region for every expanded-page toolbar.
@@ -218,36 +251,6 @@ extension View {
 
 // Center fitting titles on the island, but let overflowing titles use the
 // actual space between the Orb and statistics instead of a hidden side copy.
-struct IslandCompactContentLayout: Layout {
-    var gap: CGFloat = IslandVibeLayout.compactContentGap
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        return CGSize(width: max(0, proposal.width ?? sizes.reduce(0) { $0 + $1.width } + gap * 2),
-            height: max(0, proposal.height ?? sizes.map(\.height).max() ?? 0))
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 3 else { return }
-        let orb = subviews[0].sizeThatFits(.unspecified)
-        let title = subviews[1].sizeThatFits(.unspecified)
-        let statistics = subviews[2].sizeThatFits(.unspecified)
-        let titleFrame = titleFrame(in: bounds, orbWidth: orb.width, titleWidth: title.width, statisticsWidth: statistics.width)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-            proposal: .init(width: orb.width, height: orb.height))
-        subviews[1].place(at: CGPoint(x: titleFrame.midX, y: titleFrame.midY), anchor: .center,
-            proposal: .init(width: titleFrame.width, height: titleFrame.height))
-        subviews[2].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-            proposal: .init(width: statistics.width, height: statistics.height))
-    }
-
-    func titleFrame(in bounds: CGRect, orbWidth: CGFloat, titleWidth: CGFloat, statisticsWidth: CGFloat) -> CGRect {
-        let leading = bounds.minX + orbWidth + gap
-        let trailing = bounds.maxX - statisticsWidth - gap
-        let width = min(titleWidth, max(0, trailing - leading))
-        let x = width > 0 ? min(max(bounds.midX - width / 2, leading), trailing - width) : min(leading, bounds.maxX)
-        return CGRect(x: x, y: bounds.minY, width: width, height: bounds.height)
-    }
-}
-
 struct IslandChromeFooter<Leading: View, Trailing: View>: View {
     @Environment(\.islandGlassColorScheme) private var scheme
     let leading: Leading
