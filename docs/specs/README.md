@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.0.0 正式版
+
+1.0.0 Build 1 包含收起态媒体同步过渡，提供 Universal DMG。发布和安装说明见[开发交接](../../HANDOFF.md#notchgauge-100-正式版)。
+
 ## NotchGauge 本地开发版 Build 41
 
 收起态媒体封面与波形跟随轮廓展开、收回并淡出。轮廓裁切覆盖整个过渡，媒体内容留在岛内。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-41)

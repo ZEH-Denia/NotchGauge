@@ -1,12 +1,10 @@
 # NotchGauge 开发交接
 
-QuotaView 上游稳定版及回滚入口见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
+NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
-## NotchGauge 1.0.0 发布候选
+## NotchGauge 1.0.0 正式版
 
-首个正式版本选用 1.0.0 Build 1（内部 334）。发布构建沿用独立 Bundle ID `com.zeh.notchgauge`，打包脚本支持 Universal DMG 和 SHA-256 校验。当前本机开发运行包继续使用 0.9.9 Build 41。Developer ID 签名与 Apple 公证尚待配置。
-
-临时签名 DMG 已核验挂载、包内版本、Universal 架构、媒体适配器和 Apple 芯片隔离启动。Swift 测试共 961 项，948 项通过、13 项按条件跳过。44 项原生问答契约及本地化检查通过。
+1.0.0 Build 1 已公开发布，采用临时签名，安装和首次打开步骤见[中文 README](README.zh-CN.md#安装)。正式包使用独立 Bundle ID `com.zeh.notchgauge`。本机开发运行包仍使用 0.9.9 Build 41。发布资产与验证记录见[版本历史](VERSION_HISTORY.md#notchgauge-100-build-1)。
 
 ## NotchGauge 本地开发版 Build 41
 
