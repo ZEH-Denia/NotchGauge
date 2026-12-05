@@ -210,15 +210,6 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                            min(geometry.maximumExpandedWidth, max(560, cameraWidth + 360)))
             XCTAssertEqual(geometry.expandedWidth(preferred: 680), geometry.maximumExpandedWidth)
             XCTAssertEqual(geometry.expandedWidth(preferred: .nan), geometry.maximumExpandedWidth)
-            XCTAssertEqual(geometry.compactWidth(preferred: 680), geometry.compactWidth)
-            XCTAssertEqual(geometry.compactWidth(preferred: 560),
-                           cameraWidth + (geometry.compactWidth - cameraWidth) * geometry.minimumExpandedWidth / geometry.maximumExpandedWidth,
-                           accuracy: 0.001)
-            let playingWidth = geometry.compactWidth(preferred: 680, showsMedia: true)
-            XCTAssertGreaterThan(playingWidth, geometry.compactWidth)
-            XCTAssertLessThanOrEqual(playingWidth, geometry.maximumExpandedWidth)
-            XCTAssertGreaterThan(geometry.compactWidth(preferred: 560, showsMedia: true),
-                                 geometry.compactWidth(preferred: 560))
         }
         let narrow = IslandNotchGeometry(frame: CGRect(x: 0, y: 0, width: 600, height: 900))
         XCTAssertEqual(narrow.expandedWidth(preferred: 560), 552)
@@ -226,7 +217,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testWidthChangesLinkCompactAndExpandedSurfacesAndPreserveUsageNavigation() {
+    func testExpandedWidthChangesPreserveContentSizedCompactWidthAndUsageNavigation() {
         let board = IslandBoardState()
         board.setGeometry(.init(frame: CGRect(x: 0, y: 0, width: 1512, height: 982)))
         let model = IslandLiveStore()
@@ -241,24 +232,22 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         display.expandedWidth = 560
         board.update(display, reduceMotion: true)
         XCTAssertEqual(board.expandedWidth, 560)
-        let narrowCompact = board.compactWidth
-        XCTAssertLessThan(narrowCompact, originalCompact)
+        XCTAssertEqual(board.compactWidth, originalCompact)
         board.openUsage()
         display.expandedWidth = 610
         board.update(display, reduceMotion: true)
         XCTAssertEqual(board.surfaceWidth, 610)
         XCTAssertTrue(board.showsUsage)
         XCTAssertEqual(board.presentation, .pinned)
-        let usageCompact = board.compactWidth
-        XCTAssertGreaterThan(usageCompact, narrowCompact)
+        XCTAssertEqual(board.compactWidth, originalCompact)
         board.openReset()
         XCTAssertEqual(board.surfaceWidth, originalReset)
-        XCTAssertEqual(board.compactWidth, usageCompact)
+        XCTAssertEqual(board.compactWidth, originalCompact)
         XCTAssertEqual(board.maximumExpandedWidth, 680)
     }
 
     @MainActor
-    func testCompactCompletionSummaryReclaimsUnusedWidth() {
+    func testCompactWidthFollowsVisibleActivitiesAndReclaimsCompletedSpace() {
         let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
         let physical = IslandNotchGeometry(frame: frame, safeTop: 32,
             left: CGRect(x: 0, y: 950, width: 666, height: 32),
@@ -278,33 +267,40 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             board.setGeometry(geometry)
             for language in AppPreferences.Language.allCases {
                 display.language = language
-                var sharedWidth: CGFloat?
+                let playing = IslandMediaTrack(title: "Fixture", artist: nil, playing: true,
+                    processIdentifier: nil, bundleIdentifier: "com.apple.music",
+                    parentApplicationBundleIdentifier: nil, artworkData: nil)
+                display.state.tasks = []
+                board.media.updateTrack(nil)
+                board.update(display, reduceMotion: true)
+                let idleWidth = board.compactWidth
+                board.media.updateTrack(playing)
+                let musicWidth = board.compactWidth
+                XCTAssertGreaterThan(musicWidth, idleWidth)
+                XCTAssertLessThan(musicWidth, geometry.cameraWidth + 125, "Music-only content should fit tightly")
+                var previousRunningWidth: CGFloat?
                 for quota in [nil, 9, 80, 100] as [Int?] {
                     display.remainingPercent = quota
                     display.state.tasks = [task(.working)]
+                    board.media.updateTrack(nil)
                     board.update(display, reduceMotion: true)
                     let runningWidth = board.surfaceWidth
+                    XCTAssertGreaterThan(runningWidth, idleWidth)
+                    if let previousRunningWidth { XCTAssertEqual(runningWidth, previousRunningWidth) }
+                    previousRunningWidth = runningWidth
+                    board.media.updateTrack(playing)
+                    XCTAssertGreaterThan(board.surfaceWidth, max(runningWidth, musicWidth))
                     display.state.tasks = [task(.completed)]
                     board.update(display, reduceMotion: true)
-                    let summaryWidth = board.surfaceWidth
-                    if let sharedWidth {
-                        XCTAssertEqual(summaryWidth, sharedWidth, "Completion width stays stable across quota updates")
-                    } else {
-                        sharedWidth = summaryWidth
-                    }
-                    let quotaWidth = activitySingleLineWidth(text: board.quotaPercent,
-                        font: .monospacedDigitSystemFont(ofSize: 12, weight: .medium))
-                    let statusWidth = activitySingleLineWidth(text: board.compactStatusText,
-                        font: .systemFont(ofSize: 12, weight: .semibold))
-                    XCTAssertLessThan(summaryWidth, runningWidth - 40)
-                    XCTAssertGreaterThanOrEqual(summaryWidth, geometry.cameraWidth + quotaWidth + statusWidth + 40)
-                    if geometry.hasCamera {
-                        XCTAssertGreaterThanOrEqual(board.compactSideWidth, max(quotaWidth, statusWidth))
-                    }
+                    XCTAssertEqual(board.surfaceWidth, musicWidth)
+                    XCTAssertFalse(board.showsCompactText)
+                    XCTAssertEqual(board.visibleTasks.map(\.id), [1])
+                    board.media.updateTrack(nil)
+                    XCTAssertEqual(board.surfaceWidth, idleWidth)
                     display.state.tasks = [task(.completed, pending: true)]
                     display.state.tasks[0].completionExpired = true
                     board.update(display, reduceMotion: true)
-                    XCTAssertEqual(board.surfaceWidth, runningWidth, "Pending confirmations keep the task layout")
+                    XCTAssertGreaterThan(board.surfaceWidth, idleWidth, "An unanswered request stays visible")
                     XCTAssertEqual(board.visibleTasks.map(\.id), [1])
                 }
             }
@@ -312,7 +308,38 @@ final class Island079ReleaseSmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testEmptyCompactContourNarrowsEquallyFromBothSides() {
+    func testCompletionHintExpiryImmediatelyResizesTheCompactContour() async {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        let surface = IslandNotchSurface(state: board)
+        surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+        defer { surface.stop() }
+        var display = IslandLiveStore().display(english: true, remaining: 100, enabled: true, privacy: false)
+        display.automaticPopupEnabled = false
+        func task(_ id: Int, _ state: CodexActivityVisualState, _ title: String? = nil) -> CodexMultitaskRenderTask {
+            .init(id: id, renderState: .init(visualState: state, approximateProgressFraction: nil,
+                windowTitle: "Task", statusTitle: "", operation: "", accessibilityLabel: "Task"),
+                compactStatusTitle: title)
+        }
+        let expired = expectation(description: "Compact contour refreshes when the completion hint expires")
+        board.onChange = {
+            surface.update(state: board, animated: false)
+            if board.compactStatusText == "Queued", board.completedCount == 1 { expired.fulfill() }
+        }
+        defer { board.onChange = nil }
+        display.state.tasks = [task(1, .thinking, "Queued"), task(2, .working)]
+        board.update(display, reduceMotion: true)
+        display.state.tasks[1] = task(2, .completed)
+        board.update(display, reduceMotion: true)
+        XCTAssertEqual(board.compactVisualState, .completed)
+        let completionContour = surface.targetRect
+        await fulfillment(of: [expired], timeout: 4)
+        XCTAssertNotEqual(surface.targetRect, completionContour)
+        XCTAssertEqual(surface.targetRect.width, board.compactWidth)
+    }
+
+    @MainActor
+    func testEmptyCompactContourReturnsToCameraCenter() {
         _ = NSApplication.shared
         let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
         let hardware = IslandNotchGeometry(frame: frame, safeTop: 32,
@@ -326,22 +353,24 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             var display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
             display.automaticPopupEnabled = false
             display.islandMaterial = .classic
-            display.state.tasks = [.init(id: 1, renderState: .init(visualState: .completed,
-                approximateProgressFraction: 1, windowTitle: "Task", statusTitle: "Completed",
-                operation: "", accessibilityLabel: "Task completed"))]
+            display.state.tasks = [.init(id: 1, renderState: .init(visualState: .working,
+                approximateProgressFraction: 0.5, windowTitle: "Task", statusTitle: "Running",
+                operation: "", accessibilityLabel: "Task running"))]
             board.update(display, reduceMotion: false)
             surface.update(state: board, animated: false)
             let withText = surface.targetRect
 
-            display.state.tasks[0].completionExpired = true
+            display.state.tasks = [.init(id: 1, renderState: .init(visualState: .completed,
+                approximateProgressFraction: 1, windowTitle: "Task", statusTitle: "Completed",
+                operation: "", accessibilityLabel: "Task completed"))]
             board.update(display, reduceMotion: false)
             surface.update(state: board, animated: true)
             let empty = surface.targetRect
             XCTAssertFalse(board.showsCompactText)
             XCTAssertLessThan(empty.width, withText.width)
             XCTAssertGreaterThanOrEqual(empty.width, geometry.cameraWidth)
-            XCTAssertEqual(empty.midX, withText.midX, accuracy: 0.001)
-            XCTAssertEqual(empty.minX - withText.minX, withText.maxX - empty.maxX, accuracy: 0.001)
+            XCTAssertEqual(empty.midX, surface.bounds.midX, accuracy: 0.001)
+            XCTAssertGreaterThan(empty.minX - withText.minX, withText.maxX - empty.maxX)
             XCTAssertEqual(surface.transitionCount, 1)
 
             board.media.updateTrack(.init(title: "Fixture", artist: nil, playing: true,
@@ -414,7 +443,13 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 surface.update(state: board, animated: false)
                 let withMedia = surface.targetRect
                 XCTAssertGreaterThan(withMedia.width, idle.width)
-                XCTAssertEqual(idle.minX - withMedia.minX, withMedia.maxX - idle.maxX, accuracy: 0.001)
+                XCTAssertGreaterThan(idle.minX - withMedia.minX, withMedia.maxX - idle.maxX)
+                let layout = board.compactLayout
+                XCTAssertGreaterThanOrEqual(layout.leading, 20 + 7 + 14)
+                XCTAssertGreaterThanOrEqual(layout.trailing, 18)
+                XCTAssertEqual(withMedia.minX + IslandVibeLayout.compactHorizontalInset + layout.leading + layout.gap / 2,
+                               idle.midX, accuracy: 0.001)
+                XCTAssertEqual(withMedia.midX + layout.cameraOffset, idle.midX, accuracy: 0.001)
 
                 board.preview()
                 XCTAssertEqual(board.taskMediaControlsHeight, IslandMediaControls.height)
@@ -489,12 +524,13 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
             defer { surface.stop() }
             surface.update(state: board, animated: false)
-            let media = try XCTUnwrap(surface.subviews.flatMap(\.subviews).first {
-                $0.subviews.count == 2 && $0.layer?.mask is CAShapeLayer
+            let foreground = try XCTUnwrap(surface.subviews.flatMap(\.subviews).first {
+                $0.subviews.count == 3 && $0.layer?.mask is CAShapeLayer
             })
-            let mask = try XCTUnwrap(media.layer?.mask as? CAShapeLayer)
+            XCTAssertTrue(foreground.subviews.contains { $0 is NSHostingView<IslandBoardView> })
+            let mask = try XCTUnwrap(foreground.layer?.mask as? CAShapeLayer)
             let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
-            let sides = media.subviews.sorted { $0.frame.midX < $1.frame.midX }
+            let sides = foreground.subviews.compactMap { $0 as? NSHostingView<IslandCompactMediaSide> }
             let track = IslandMediaTrack(title: "Fixture", artist: nil, playing: true,
                 processIdentifier: 42, bundleIdentifier: "com.apple.music",
                 parentApplicationBundleIdentifier: nil, artworkData: nil)
@@ -512,7 +548,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                     XCTAssertEqual(layer.animation(forKey: "position")?.duration, contour.duration)
                     XCTAssertEqual(layer.animation(forKey: "opacity")?.duration, contour.duration)
                     XCTAssertEqual(layer.opacity, playing ? 1 : 0)
-                    let center = surface.targetRect.midX
+                    let center = surface.bounds.midX
                     if playing {
                         XCTAssertGreaterThan(abs(side.frame.midX - center), abs(oldX - center))
                     } else {
@@ -544,7 +580,8 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
         surface.update(state: board, animated: false)
         let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
-        let hosts = surface.subviews.flatMap(\.subviews).compactMap { $0 as? NSHostingView<IslandBoardView> }
+        let children = surface.subviews.flatMap(\.subviews)
+        let hosts = (children + children.flatMap(\.subviews)).compactMap { $0 as? NSHostingView<IslandBoardView> }
         XCTAssertEqual(hosts.count, 2)
         let expandedHost = try XCTUnwrap(hosts.first { !$0.rootView.compactContent })
 
