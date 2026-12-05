@@ -1,0 +1,40 @@
+<p align="center"><img src="Resources/NotchGauge-Icon.png" width="128" height="128" alt="NotchGauge 应用图标"></p>
+
+# NotchGauge 岛尺
+
+[English](README.md) · [下载](https://github.com/ZEH-Denia/NotchGauge/releases) · [GPL-3.0-only](LICENSE)
+
+NotchGauge 是 macOS 上的 AI 任务与用量灵动岛。你可以在同一个面板查看 Agent 任务、剩余额度和重置时间，也可以查看媒体和系统状态。
+
+NotchGauge 由 ZEH-Denia 独立维护，基于 [Duoasa 的 QuotaView](https://github.com/Duoasa/QuotaView) 二次开发。上游基线为 [QuotaView 0.9.9 Build 3](https://github.com/Duoasa/QuotaView/commit/7c54abd0ed511dd7f39c1738db631b3c760ad303)。
+
+## 功能
+
+- 查看 Agent 的当前任务、剩余额度和重置时间。可用数据取决于本机连接和对应 Agent。
+- 在灵动岛控制媒体，并查看音量、屏幕亮度、键盘背光变化。发行包内置 MediaRemoteAdapter，提供曲目信息和播放控制。
+- 在灵动岛或设置中隐藏、恢复和调整菜单栏图标顺序。菜单栏管理需要 macOS 27 或更新版本。
+
+## 从源码构建
+
+安装带 Swift 6 的 Xcode，在仓库根目录运行以下命令。应用最低支持 macOS 14。
+
+```sh
+xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath .xcode-derived \
+  CODE_SIGNING_ALLOWED=NO build
+open .xcode-derived/Build/Products/Debug/NotchGauge.app
+```
+
+运行 `swift test` 可执行命令行测试。打开「设置 → Agent 接入」连接本机 Agent。启用相关功能时，macOS 可能请求辅助功能权限。
+
+## 打包
+
+安装 [CMake](https://cmake.org/download/) 后，运行 `./scripts/build-app.sh --preview`。Universal ZIP 和 SHA-256 校验文件会生成在 `dist/`。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验解压后的 App 和 Widget。
+
+预发布包采用临时签名，尚无 Apple 公证票据。生成公证包时，设置 `CODESIGN_IDENTITY` 为 Developer ID Application 签名身份、`NOTCHGAUGE_TEAM_ID` 为 Apple 团队 ID、`NOTARY_PROFILE` 为本机 notarytool 配置，再运行 `./scripts/build-app.sh`。发行版的 Bundle ID 为 `com.zeh.notchgauge`。新版通过 GitHub Releases 获取。
+
+## 上游与许可证
+
+上游作品版权归 Duoasa 所有（© 2026）。NotchGauge 延续 [GNU 通用公共许可证第 3 版（仅限此版本）](LICENSE)。历史 [MIT 授权声明](LICENSES/MIT.txt)、单独标记的组件及素材沿用各自的条款。
+
+截至 2026-12-05，二次开发包括 NotchGauge 名称及图标、菜单栏管理、Agent 额度接入扩展，以及灵动岛媒体控制和系统状态显示。

@@ -1,0 +1,262 @@
+import AppKit
+import Foundation
+import ImageIO
+import SwiftUI
+
+struct IslandMediaTrack: Decodable, Equatable, Sendable {
+    private static let musicAppBundles: Set<String> = [
+        "com.apple.music", "com.spotify.client", "com.netease.163music",
+        "com.tencent.qqmusicmac", "com.amazon.music", "com.tidal.desktop",
+        "sh.cider.genten.mac", "tv.plex.plexamp", "com.roon.roon",
+        "com.audirvana.audirvana-studio", "com.vox.vox", "com.coppertino.vox"
+    ]
+
+    let title: String
+    let artist: String?
+    let playing: Bool?
+    let processIdentifier: pid_t?
+    let bundleIdentifier: String?
+    let parentApplicationBundleIdentifier: String?
+    let artworkData: String?
+
+    private var musicAppBundle: String? {
+        let source = bundleIdentifier?.lowercased()
+        if let source, Self.musicAppBundles.contains(source) { return source }
+        guard let parent = parentApplicationBundleIdentifier?.lowercased(),
+              Self.musicAppBundles.contains(parent),
+              source == nil || source?.hasPrefix(parent + ".") == true else { return nil }
+        return parent
+    }
+
+    func isAllowed(musicAppsOnly: Bool) -> Bool { !musicAppsOnly || musicAppBundle != nil }
+
+    var audioTarget: IslandMediaAudioTarget? {
+        guard playing == true, processIdentifier != nil || bundleIdentifier != nil else { return nil }
+        return .init(processIdentifier: processIdentifier, bundleIdentifier: musicAppBundle ?? bundleIdentifier)
+    }
+}
+
+/// NotchGauge packages the MediaRemoteAdapter framework and its Perl launcher.
+private actor IslandMediaAdapter {
+    static let shared = IslandMediaAdapter()
+
+    func currentTrack() -> IslandMediaTrack? {
+        guard let data = invoke(["get"]),
+              let track = try? JSONDecoder().decode(IslandMediaTrack.self, from: data),
+              !track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return track
+    }
+
+    func send(_ command: Int, expectedTrack: IslandMediaTrack, musicAppsOnly: Bool) {
+        // The system's Now Playing source can change after the UI was rendered.
+        guard let current = currentTrack(),
+              current.bundleIdentifier == expectedTrack.bundleIdentifier,
+              current.processIdentifier == expectedTrack.processIdentifier,
+              current.isAllowed(musicAppsOnly: musicAppsOnly) else { return }
+        _ = invoke(["send", String(command)])
+    }
+
+    private func invoke(_ arguments: [String]) -> Data? {
+        guard let resources = Bundle.main.resourceURL else { return nil }
+        let script = resources.appendingPathComponent("mediaremote-adapter.pl")
+        let packagedFramework = Bundle.main.privateFrameworksURL?
+            .appendingPathComponent("MediaRemoteAdapter.framework")
+        let framework = [packagedFramework, resources.appendingPathComponent("MediaRemoteAdapter.framework")]
+            .compactMap { $0 }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+        guard FileManager.default.isReadableFile(atPath: script.path),
+              let framework else { return nil }
+
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        process.arguments = [script.path, framework.path] + arguments
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+
+        let timeout = DispatchWorkItem {
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: timeout)
+        defer { timeout.cancel() }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
+    }
+}
+
+@MainActor
+final class IslandMediaPlayback: ObservableObject {
+    @Published private(set) var track: IslandMediaTrack?
+    @Published private(set) var musicAppsOnly = true
+    private(set) var artwork: NSImage?
+    var onPlaybackChange: (() -> Void)?
+    private let readTrack: () async -> IslandMediaTrack?
+
+    init(readTrack: (() async -> IslandMediaTrack?)? = nil) {
+        self.readTrack = readTrack ?? { await IslandMediaAdapter.shared.currentTrack() }
+    }
+
+    func setMusicAppsOnly(_ value: Bool) {
+        guard value != musicAppsOnly else { return }
+        musicAppsOnly = value
+        if track?.isAllowed(musicAppsOnly: value) == false { updateTrack(nil) }
+    }
+
+    func watch(while canPoll: () -> Bool) async {
+        while !Task.isCancelled && canPoll() {
+            await refresh(while: canPoll)
+            guard canPoll() else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        }
+    }
+
+    func send(_ command: Int) async {
+        guard let track, track.isAllowed(musicAppsOnly: musicAppsOnly) else { return }
+        await IslandMediaAdapter.shared.send(command, expectedTrack: track, musicAppsOnly: musicAppsOnly)
+        await refresh()
+    }
+
+    private func refresh(while canApply: () -> Bool = { true }) async {
+        let next = await readTrack()
+        guard !Task.isCancelled, canApply() else { return }
+        updateTrack(next.flatMap { $0.isAllowed(musicAppsOnly: musicAppsOnly) ? $0 : nil })
+    }
+
+    func updateTrack(_ next: IslandMediaTrack?) {
+        guard track != next else { return }
+        let playbackChanged = (track?.playing == true) != (next?.playing == true)
+        if next?.artworkData != track?.artworkData || next?.bundleIdentifier != track?.bundleIdentifier {
+            artwork = Self.thumbnail(next?.artworkData) ?? next?.bundleIdentifier.flatMap { identifier in
+                NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first?.icon
+            }
+        }
+        track = next
+        if playbackChanged { onPlaybackChange?() }
+    }
+
+    private static func thumbnail(_ base64: String?) -> NSImage? {
+        guard let base64, base64.utf8.count <= 12_000_000,
+              let data = Data(base64Encoded: base64),
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 80
+              ] as CFDictionary) else { return nil }
+        return NSImage(cgImage: image, size: .zero)
+    }
+}
+
+struct IslandMediaControls: View {
+    static let height: CGFloat = 52
+    let copy: AppCopy
+    @ObservedObject var media: IslandMediaPlayback
+    @State private var commandInFlight = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            IslandMediaArtwork(artwork: media.artwork, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(media.track?.title ?? (media.musicAppsOnly
+                    ? copy.text("暂无音乐播放", "No music playing")
+                    : copy.text("暂无媒体播放", "Nothing playing")))
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                if let artist = media.track?.artist, !artist.isEmpty {
+                    Text(artist).font(.system(size: 11))
+                        .foregroundStyle(IslandBoardStyle.muted)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            mediaButton("backward.fill", copy.text("上一首", "Previous track"), command: 5)
+            mediaButton(
+                media.track?.playing == true ? "pause.fill" : "play.fill",
+                media.track?.playing == true ? copy.text("暂停", "Pause") : copy.text("播放", "Play"),
+                command: 2
+            )
+            mediaButton("forward.fill", copy.text("下一首", "Next track"), command: 4)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: Self.height)
+        .islandGlass(RoundedRectangle(cornerRadius: 14, style: .continuous),
+            tint: Color(white: 0.075).opacity(0.75),
+            solidTint: Color(white: 0.075))
+    }
+
+    private func mediaButton(_ symbol: String, _ label: String, command: Int) -> some View {
+        Button {
+            commandInFlight = true
+            Task {
+                defer { commandInFlight = false }
+                await media.send(command)
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: IslandChromeMetrics.buttonSize, height: IslandChromeMetrics.buttonSize)
+        }
+        .buttonStyle(IslandUtilityButtonStyle())
+        .accessibilityLabel(label)
+        .disabled(media.track == nil || commandInFlight)
+    }
+}
+
+struct IslandMediaArtwork: View {
+    let artwork: NSImage?
+    let size: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: size / 4)
+        Group {
+            if let artwork {
+                Image(nsImage: artwork).resizable().scaledToFill()
+            } else {
+                Image(systemName: "music.note")
+                    .font(.system(size: size / 2, weight: .medium))
+                    .foregroundStyle(IslandBoardStyle.muted)
+            }
+        }
+        .frame(width: size, height: size)
+        .background(Color(red: 23 / 255, green: 19 / 255, blue: 26 / 255))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
+        .accessibilityHidden(true)
+    }
+}
+
+struct IslandCompactAudioResponse: View {
+    let target: IslandMediaAudioTarget?
+    let reduceMotion: Bool
+    @State private var magnitudes: [Float] = [0, 0, 0, 0, 0]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(magnitudes.indices, id: \.self) { index in
+                Capsule()
+                    .fill(.linearGradient(
+                        colors: [Color(red: 224 / 255, green: 69 / 255, blue: 123 / 255),
+                                 Color(red: 109 / 255, green: 91 / 255, blue: 209 / 255)],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+                    .frame(width: 2, height: 2 + CGFloat(magnitudes[index]) * 12)
+            }
+        }
+        .frame(width: 18, height: 14)
+        .animation(reduceMotion ? nil : .linear(duration: 0.055), value: magnitudes)
+        .task(id: target) {
+            magnitudes = [0, 0, 0, 0, 0]
+            guard let target, #available(macOS 14.2, *) else { return }
+            await IslandMediaAudioCapture.shared.watch(target) { level in
+                guard !Task.isCancelled else { return }
+                // The bars show a short history of measured output levels.
+                let smoothed = magnitudes[4] + (level - magnitudes[4]) * (level > magnitudes[4] ? 0.65 : 0.45)
+                magnitudes = Array(magnitudes.dropFirst()) + [smoothed]
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

@@ -1,0 +1,440 @@
+import AppKit
+import Combine
+import MetalKit
+import SwiftUI
+import XCTest
+@testable import QuotaView
+@testable import QuotaViewCore
+
+final class Island079ReleaseSmokeTests: XCTestCase {
+    func testSystemLevelFeedbackRequiresAChangeOnTheSameDevice() {
+        let level = IslandSystemLevel(target: 2, value: 0.75)
+        XCTAssertFalse(level.changed(from: nil))
+        XCTAssertFalse(level.changed(from: level))
+        XCTAssertFalse(level.changed(from: .init(target: 1, value: 0.25)))
+        XCTAssertTrue(level.changed(from: .init(target: 2, value: 0.50)))
+        XCTAssertTrue(IslandSystemLevel(target: 2, value: 0, muted: true).changed(from: .init(target: 2, value: 0)))
+        XCTAssertEqual(IslandSystemLevelKind.normalized(-0.2), 0)
+        XCTAssertEqual(IslandSystemLevelKind.normalized(1.2), 1)
+        XCTAssertNil(IslandSystemLevelKind.normalized(.nan))
+    }
+
+    func testChangingStoredGainWhileMutedDoesNotShowAnAdjustment() {
+        let muted = IslandSystemLevel(target: 2, value: 0.75, muted: true)
+        XCTAssertEqual(muted.displayValue, 0)
+        XCTAssertFalse(muted.changed(from: .init(target: 2, value: 0.5, muted: true)))
+        XCTAssertTrue(muted.changed(from: .init(target: 2, value: 0.75)))
+    }
+
+    func testVolumeKeysStepFromStoredGainWhileMuted() throws {
+        let muted = IslandSystemLevel(target: 2, value: 0.75, muted: true)
+        for (code, modifiers, gain): (Int, NSEvent.ModifierFlags, Double) in [
+            (0, [], 13.0 / 16), (1, [], 11.0 / 16),
+            (0, [.option, .shift], 49.0 / 64), (1, [.option, .shift], 47.0 / 64), (7, [], 0.75)
+        ] {
+            let key = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (code << 16) | 0x0a00, flags: modifiers))
+            XCTAssertEqual(muted.adjustedVolume(using: key), .init(target: 2, value: gain))
+        }
+    }
+
+    func testMediaKeyTakeoverPreservesUnrelatedKeysAndNativeSteps() throws {
+        let down = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (3 << 16) | 0x0a00, flags: []))
+        let up = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (2 << 16) | 0x0a01, flags: [.shift, .option]))
+        let release = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (2 << 16) | 0x0b00, flags: [.command]))
+        XCTAssertFalse(release.pressed)
+        XCTAssertTrue(up.pressed)
+        XCTAssertTrue(up.repeating)
+        XCTAssertEqual(up.kind, .brightness)
+        XCTAssertEqual(down.nextLevel(after: 0.53), 0.5)
+        XCTAssertEqual(down.nextLevel(after: 0.938), 14.0 / 16)
+        XCTAssertEqual(up.nextLevel(after: 0.5), 33.0 / 64)
+        XCTAssertEqual(down.nextLevel(after: 0), 0)
+        XCTAssertEqual(up.nextLevel(after: 1), 1)
+        let volume = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: 0x0a00, flags: []))
+        XCTAssertEqual(volume.kind, .volume)
+        XCTAssertEqual(volume.action, .increase)
+        let mute = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (7 << 16) | 0x0a01, flags: []))
+        XCTAssertEqual(mute.action, .mute)
+        XCTAssertTrue(mute.repeating)
+        let backlight = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (22 << 16) | 0x0a00, flags: []))
+        XCTAssertEqual(backlight.kind, .keyboardBacklight)
+        let shortcut = try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (3 << 16) | 0x0a00, flags: [.command]))
+        XCTAssertEqual(shortcut.kind, .keyboardBacklight)
+        XCTAssertTrue(shortcut.needsSingleDisplay)
+        XCTAssertFalse(try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (3 << 16) | 0x0a00, flags: [.option])).canReplace)
+        XCTAssertFalse(try XCTUnwrap(IslandSystemMediaKey(subtype: 8, data: (3 << 16) | 0x0a00, flags: [.command, .shift])).canReplace)
+        XCTAssertNil(IslandSystemMediaKey(subtype: 7, data: (2 << 16) | 0x0a00, flags: []))
+        XCTAssertNil(IslandSystemMediaKey(subtype: 8, data: (16 << 16) | 0x0a00, flags: []))
+    }
+
+    @MainActor
+    func testIslandSystemLevelFeedbackDefaultsOnAndCanBeDisabled() throws {
+        let suite = "QuotaView.SystemControls.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        defaults.set(false, forKey: "island.systemKeyFeedbackEnabled")
+        XCTAssertTrue(preferences.islandSystemLevelFeedbackEnabled)
+        XCTAssertTrue(AppPreferences(defaults: defaults).islandSystemLevelFeedbackEnabled)
+        XCTAssertTrue(preferences.islandReplacesSystemAdjustmentHUD)
+        defaults.set(false, forKey: "island.replacesSystemBrightnessHUD")
+        XCTAssertFalse(AppPreferences(defaults: defaults).islandReplacesSystemAdjustmentHUD)
+        preferences.islandSystemLevelFeedbackEnabled = false
+        preferences.islandReplacesSystemAdjustmentHUD = true
+        let restored = AppPreferences(defaults: defaults)
+        XCTAssertFalse(restored.islandSystemLevelFeedbackEnabled)
+        XCTAssertTrue(restored.islandReplacesSystemAdjustmentHUD)
+
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+        board.update(display, reduceMotion: true)
+        XCTAssertFalse(board.canReplaceSystemAdjustmentHUD)
+        board.setIslandOnScreen(true)
+        XCTAssertTrue(board.canReplaceSystemAdjustmentHUD)
+        board.preview()
+        XCTAssertTrue(board.canReplaceSystemAdjustmentHUD, "The expanded header can display adjustment feedback")
+        board.configureSystemFeedback(enabled: true, replacesAdjustmentHUD: false)
+        XCTAssertTrue(board.showsSystemAdjustmentFeedback, "The in-app bar also works when the system keeps its own HUD")
+        XCTAssertFalse(board.canReplaceSystemAdjustmentHUD)
+        board.configureSystemFeedback(enabled: true, replacesAdjustmentHUD: true)
+        board.setIslandOnScreen(false)
+        XCTAssertFalse(board.showsSystemAdjustmentFeedback)
+        board.setIslandOnScreen(true)
+        board.collapse()
+        display.privacyMode = true
+        board.update(display, reduceMotion: true)
+        XCTAssertFalse(board.canReplaceSystemAdjustmentHUD)
+    }
+
+    @MainActor
+    func testAdjustmentKeysRequireFreshWindowServerVisibility() {
+        let board = IslandBoardState()
+        board.update(IslandLiveStore().display(english: true, remaining: nil, enabled: true, privacy: false), reduceMotion: true)
+        board.setIslandOnScreen(true)
+        let window: CGWindowID = 42
+        let number = kCGWindowNumber as String
+        let onScreen = kCGWindowIsOnscreen as String
+
+        for (entries, expected): ([[String: Any]]?, Bool) in [
+            (nil, false), ([], false), ([[number: window]], false),
+            ([[number: window, onScreen: false]], false),
+            ([[number: NSNumber(value: 44), onScreen: true], [number: NSNumber(value: window)]], false),
+            ([[number: NSNumber(value: window), onScreen: NSNumber(value: true)]], true)
+        ] {
+            board.verifyWindowOnScreen = { IslandBoardController.isWindowOnScreen(window, entries: entries) }
+            XCTAssertEqual(board.canHandleSystemAdjustmentKey(), expected)
+        }
+        board.setIslandOnScreen(false)
+        XCTAssertFalse(board.canHandleSystemAdjustmentKey())
+    }
+
+    @MainActor
+    func testMediaPollingPausesOffScreenAndDiscardsAnInFlightResult() async {
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: nil, enabled: true, privacy: false)
+        board.update(display, reduceMotion: true)
+        var reads = 0
+        let playback = IslandMediaPlayback {
+            reads += 1
+            board.setIslandOnScreen(false)
+            return .init(title: "Fixture", artist: nil, playing: true, processIdentifier: nil,
+                bundleIdentifier: "com.apple.music", parentApplicationBundleIdentifier: nil, artworkData: nil)
+        }
+        await playback.watch { board.presentsLiveSystemContent }
+        XCTAssertEqual(reads, 0)
+        board.setIslandOnScreen(true)
+        await playback.watch { board.presentsLiveSystemContent }
+        XCTAssertEqual(reads, 1)
+        XCTAssertNil(playback.track)
+
+        board.setIslandOnScreen(true)
+        display.privacyMode = true
+        board.update(display, reduceMotion: true)
+        XCTAssertFalse(board.presentsLiveSystemContent)
+        display.privacyMode = false
+        display.visible = false
+        board.update(display, reduceMotion: true)
+        XCTAssertFalse(board.presentsLiveSystemContent)
+    }
+
+    func testWaveformRetriesWhenThePlayersAudioProcessRegistersLate() async {
+        guard #available(macOS 14.2, *) else { return }
+        var reads = 0
+        let processes = await IslandMediaAudioCapture.waitForProcesses({
+            reads += 1
+            return reads == 1 ? [] : [42]
+        }, interval: .zero)
+        XCTAssertEqual(processes, [42])
+        XCTAssertEqual(reads, 2)
+    }
+
+    @MainActor
+    func testContourExitClosesAnUnpinnedPreviewWithoutAMouseEvent() async {
+        _ = NSApplication.shared
+        let controller = IslandBoardController(presentsWindows: false)
+        controller.state.preview()
+        controller.updateHover(inside: true, allowsOpening: false)
+        let closed = expectation(description: "stationary pointer is outside the settled contour")
+        let observation = controller.state.$presentation.dropFirst().sink { presentation in
+            if presentation == .resting { closed.fulfill() }
+        }
+        controller.updateHover(inside: false, allowsOpening: false)
+        await fulfillment(of: [closed], timeout: 1)
+        withExtendedLifetime(observation) {}
+    }
+
+    @MainActor
+    func testExpandedWidthDefaultsAndPersistenceAreBounded() throws {
+        let suite = "QuotaView.Release079.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.codexIslandExpandedWidth, 680)
+        for (input, expected) in [(420.0, 560.0), (610, 610), (900, 680),
+                                  (.nan, 680), (.infinity, 680), (-.infinity, 680)] {
+            preferences.codexIslandExpandedWidth = input
+            XCTAssertEqual(AppPreferences(defaults: defaults).codexIslandExpandedWidth, expected)
+            XCTAssertEqual(AppPreferences.IslandExpandedWidth.normalized(input), expected)
+        }
+    }
+
+    func testExpandedWidthRespectsPhysicalNotchAndScreenBounds() {
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        for cameraWidth in [0.0, 180, 250, 360] {
+            let leftWidth = (frame.width - cameraWidth) / 2
+            let geometry = IslandNotchGeometry(frame: frame, safeTop: cameraWidth > 0 ? 32 : 0,
+                left: CGRect(x: 0, y: 950, width: leftWidth, height: 32),
+                right: CGRect(x: leftWidth + cameraWidth, y: 950, width: leftWidth, height: 32))
+            XCTAssertEqual(geometry.cameraWidth, cameraWidth)
+            XCTAssertEqual(geometry.expandedWidth(preferred: 560),
+                           min(geometry.maximumExpandedWidth, max(560, cameraWidth + 360)))
+            XCTAssertEqual(geometry.expandedWidth(preferred: 680), geometry.maximumExpandedWidth)
+            XCTAssertEqual(geometry.expandedWidth(preferred: .nan), geometry.maximumExpandedWidth)
+            XCTAssertEqual(geometry.compactWidth(preferred: 680), geometry.compactWidth)
+            XCTAssertEqual(geometry.compactWidth(preferred: 560),
+                           cameraWidth + (geometry.compactWidth - cameraWidth) * geometry.minimumExpandedWidth / geometry.maximumExpandedWidth,
+                           accuracy: 0.001)
+            let playingWidth = geometry.compactWidth(preferred: 680, showsMedia: true)
+            XCTAssertGreaterThan(playingWidth, geometry.compactWidth)
+            XCTAssertLessThanOrEqual(playingWidth, geometry.maximumExpandedWidth)
+            XCTAssertGreaterThan(geometry.compactWidth(preferred: 560, showsMedia: true),
+                                 geometry.compactWidth(preferred: 560))
+        }
+        let narrow = IslandNotchGeometry(frame: CGRect(x: 0, y: 0, width: 600, height: 900))
+        XCTAssertEqual(narrow.expandedWidth(preferred: 560), 552)
+        XCTAssertEqual(narrow.expandedWidth(preferred: 680), 552)
+    }
+
+    @MainActor
+    func testWidthChangesLinkCompactAndExpandedSurfacesAndPreserveUsageNavigation() {
+        let board = IslandBoardState()
+        board.setGeometry(.init(frame: CGRect(x: 0, y: 0, width: 1512, height: 982)))
+        let model = IslandLiveStore()
+        var display = model.display(english: true, remaining: 80, enabled: true, privacy: false)
+        display.state.tasks = [.init(id: 1, renderState: .init(visualState: .working,
+            approximateProgressFraction: nil, windowTitle: "Task", statusTitle: "Running",
+            operation: "", accessibilityLabel: "Running"))]
+        board.update(display, reduceMotion: true)
+        let originalCompact = board.compactWidth
+        let originalReset = board.resetWidth
+        board.pin()
+        display.expandedWidth = 560
+        board.update(display, reduceMotion: true)
+        XCTAssertEqual(board.expandedWidth, 560)
+        let narrowCompact = board.compactWidth
+        XCTAssertLessThan(narrowCompact, originalCompact)
+        board.openUsage()
+        display.expandedWidth = 610
+        board.update(display, reduceMotion: true)
+        XCTAssertEqual(board.surfaceWidth, 610)
+        XCTAssertTrue(board.showsUsage)
+        XCTAssertEqual(board.presentation, .pinned)
+        let usageCompact = board.compactWidth
+        XCTAssertGreaterThan(usageCompact, narrowCompact)
+        board.openReset()
+        XCTAssertEqual(board.surfaceWidth, originalReset)
+        XCTAssertEqual(board.compactWidth, usageCompact)
+        XCTAssertEqual(board.maximumExpandedWidth, 680)
+    }
+
+    @MainActor
+    func testCompactSummaryReclaimsUnusedWidthWhenIdleOrFinished() {
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let physical = IslandNotchGeometry(frame: frame, safeTop: 32,
+            left: CGRect(x: 0, y: 950, width: 666, height: 32),
+            right: CGRect(x: 846, y: 950, width: 666, height: 32))
+        let board = IslandBoardState()
+        let model = IslandLiveStore()
+        var display = model.display(english: false, remaining: 100, enabled: true, privacy: false)
+        display.automaticPopupEnabled = false
+
+        func task(_ status: CodexActivityVisualState, pending: Bool = false) -> CodexMultitaskRenderTask {
+            .init(id: 1, renderState: .init(visualState: status, approximateProgressFraction: nil,
+                windowTitle: "Task", statusTitle: "", operation: "", accessibilityLabel: "Task"),
+                hasPendingRequest: pending)
+        }
+
+        for geometry in [physical, .simulated(in: frame), .init(frame: frame)] {
+            board.setGeometry(geometry)
+            for language in AppPreferences.Language.allCases {
+                display.language = language
+                var sharedWidth: CGFloat?
+                for quota in [nil, 9, 80, 100] as [Int?] {
+                    display.remainingPercent = quota
+                    display.state.tasks = [task(.working)]
+                    board.update(display, reduceMotion: true)
+                    let runningWidth = board.surfaceWidth
+                    for tasks in [[], [task(.completed)], []] {
+                        display.state.tasks = tasks
+                        board.update(display, reduceMotion: true)
+                        let summaryWidth = board.surfaceWidth
+                        if let sharedWidth {
+                            XCTAssertEqual(summaryWidth, sharedWidth, "Idle and completed share a stable width")
+                        } else {
+                            sharedWidth = summaryWidth
+                        }
+                        let quotaWidth = activitySingleLineWidth(text: board.quotaPercent,
+                            font: .monospacedDigitSystemFont(ofSize: 12, weight: .medium))
+                        let statusWidth = activitySingleLineWidth(text: board.compactStatusText,
+                            font: .systemFont(ofSize: 12, weight: .semibold))
+                        XCTAssertLessThan(summaryWidth, runningWidth - 40)
+                        XCTAssertGreaterThanOrEqual(summaryWidth, geometry.cameraWidth + quotaWidth + statusWidth + 40)
+                        if geometry.hasCamera {
+                            XCTAssertGreaterThanOrEqual(board.compactSideWidth, max(quotaWidth, statusWidth))
+                        }
+                    }
+                    display.state.tasks = [task(.completed, pending: true)]
+                    board.update(display, reduceMotion: true)
+                    XCTAssertEqual(board.surfaceWidth, runningWidth, "Pending confirmations keep the task layout")
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testNotchTransitionKeepsShellAndContentOnTheSameTimeline() async throws {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+        display.islandMaterial = .classic
+        board.update(display, reduceMotion: false)
+        board.media.updateTrack(.init(title: "Fixture", artist: nil, playing: true,
+            processIdentifier: nil, bundleIdentifier: "com.apple.music",
+            parentApplicationBundleIdentifier: nil, artworkData: nil))
+        board.updateHiddenMenuBarItems([.init(bundleID: "example.hidden-icon-fixture",
+            name: "Fixture", settingsNames: [], itemCount: 2)])
+        let surface = IslandNotchSurface(state: board)
+        surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+        surface.update(state: board, animated: false)
+        let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+        let hosts = surface.subviews.flatMap(\.subviews).compactMap { $0 as? NSHostingView<IslandBoardView> }
+        XCTAssertEqual(hosts.count, 2)
+        let expandedHost = try XCTUnwrap(hosts.first { !$0.rootView.compactContent })
+
+        for compact in [false, true] {
+            let expandedFrame = expandedHost.frame
+            let iconHeight = board.hiddenMenuBarLayout.height
+            if compact { board.collapse() } else { board.preview() }
+            surface.update(state: board, animated: true)
+            XCTAssertEqual(surface.targetRect.width, board.surfaceWidth)
+            if compact {
+                XCTAssertEqual(expandedHost.frame, expandedFrame, "Keep the fading page at its original frame")
+                XCTAssertEqual(board.taskMediaControlsHeight, IslandMediaControls.height)
+                XCTAssertGreaterThan(iconHeight, 0)
+                XCTAssertEqual(board.hiddenMenuBarLayout.height, iconHeight)
+            }
+            let path = try XCTUnwrap(shell.animation(forKey: "path") as? CABasicAnimation)
+            let timing = try XCTUnwrap(path.timingFunction)
+            XCTAssertEqual(path.duration, IslandSurfaceMotion.duration)
+            var entrance = [Float](repeating: 0, count: 2)
+            var exit = entrance
+            timing.getControlPoint(at: 1, values: &entrance)
+            timing.getControlPoint(at: 2, values: &exit)
+            XCTAssertEqual(CGFloat(entrance[0] + exit[0]), 1, accuracy: 0.001)
+            XCTAssertLessThan(entrance[0], 0.25)
+            XCTAssertEqual(entrance[1], 0)
+            XCTAssertEqual(exit[1], 1)
+            for host in hosts {
+                let opacity = try XCTUnwrap(host.layer?.animation(forKey: "opacity") as? CABasicAnimation)
+                let position = try XCTUnwrap(host.layer?.animation(forKey: "transform") as? CABasicAnimation)
+                XCTAssertEqual(opacity.duration, path.duration)
+                XCTAssertEqual(position.duration, path.duration)
+                XCTAssertEqual(opacity.toValue as? Float, host.rootView.compactContent == compact ? 1 : 0)
+            }
+            let transitions = surface.transitionCount
+            surface.update(state: board, animated: true)
+            XCTAssertEqual(surface.transitionCount, transitions, "An unchanged refresh must not restart the transition")
+        }
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while board.expandedContentFadingOut && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(board.taskMediaControlsHeight, 0)
+        XCTAssertEqual(board.hiddenMenuBarLayout.height, 0)
+
+        board.preview()
+        surface.update(state: board, animated: true)
+        board.collapse()
+        surface.update(state: board, animated: true)
+        XCTAssertTrue(board.expandedContentFadingOut)
+        surface.update(state: board, animated: false)
+        XCTAssertTrue(shell.animationKeys()?.isEmpty ?? true)
+        XCTAssertTrue(hosts.allSatisfy { $0.layer?.animationKeys()?.isEmpty ?? true })
+        XCTAssertEqual(board.taskMediaControlsHeight, 0)
+        XCTAssertEqual(board.hiddenMenuBarLayout.height, 0)
+    }
+
+    @MainActor
+    func testContourSettlesOnceAfterDataRefreshAndReversal() async {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        let model = IslandLiveStore()
+        board.update(model.display(english: true, remaining: 80, enabled: true, privacy: false), reduceMotion: false)
+        let surface = IslandNotchSurface(state: board)
+        surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+        surface.update(state: board, animated: false)
+        let settled = expectation(description: "final contour settled once")
+        settled.assertForOverFulfill = true
+        surface.onContourSettled = { settled.fulfill() }
+        board.preview()
+        surface.update(state: board, animated: true)
+        board.collapse()
+        surface.update(state: board, animated: true)
+        for quota in 81...85 {
+            board.update(model.display(english: true, remaining: quota, enabled: true, privacy: false), reduceMotion: false)
+            surface.update(state: board, animated: true)
+        }
+        await fulfillment(of: [settled], timeout: 1)
+        let canceled = expectation(description: "disable motion invalidates the pending callback")
+        canceled.isInverted = true
+        surface.onContourSettled = { canceled.fulfill() }
+        board.preview()
+        surface.update(state: board, animated: true)
+        surface.update(state: board, animated: false)
+        await fulfillment(of: [canceled], timeout: 0.5)
+        XCTAssertTrue(surface.containsSurfacePoint(CGPoint(x: surface.targetRect.midX, y: surface.targetRect.midY)))
+    }
+
+    @MainActor
+    func testLivePreviewKeepsBudgetAndPausesOffWindow() throws {
+        for effect in [AppPreferences.CodexActivityProgressEffect.stateSmoke, .dropField, .sloshFlow] {
+            let host = CodexActivityStateSmokePreviewHostView(effect: effect)
+            host.frame = CGRect(x: 0, y: 0, width: 210, height: 56)
+            host.update(effect: effect, reduceMotion: false, cornerRadius: 4)
+            host.layoutSubtreeIfNeeded()
+            let metal = try XCTUnwrap(host.subviews.first as? MTKView)
+            XCTAssertEqual(metal.preferredFramesPerSecond, 24)
+            XCTAssertFalse(metal.autoResizeDrawable)
+            XCTAssertEqual(metal.drawableSize, CGSize(width: 210, height: 56))
+            XCTAssertTrue(metal.isPaused, "Detached previews must not render in the background")
+            XCTAssertEqual(host.layer?.cornerRadius, 4)
+            XCTAssertEqual(metal.layer?.cornerRadius, 4)
+            XCTAssertTrue(metal.layer?.masksToBounds == true)
+            XCTAssertNil(host.hitTest(CGPoint(x: 10, y: 10)))
+            host.update(effect: effect, reduceMotion: true, playbackEnabled: false)
+            host.stop()
+            XCTAssertTrue(metal.isPaused)
+        }
+    }
+}

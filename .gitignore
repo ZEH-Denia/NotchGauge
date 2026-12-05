@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+.xcode-derived/
+.worktrees/
+xcuserdata/
+*.xcuserstate
+dist/
+.DS_Store
+
+.codegraph/
+.projectmem/

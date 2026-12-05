@@ -1,0 +1,1452 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D391B1200000000000000001 /* DevinSessionUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D391B1200000000000000003 /* DevinSessionUsage.swift */; };
+		D391B1200000000000000002 /* DevinSessionUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D391B1200000000000000003 /* DevinSessionUsage.swift */; };
+        B08725000000000000000003 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000001 /* AppLocalization.swift */; };
+        B08725000000000000000004 /* AppTranslations.json in Resources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000002 /* AppTranslations.json */; };
+		9D75AF4DF5A10AA66CC69E9A /* BrandAnnouncement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4715B244EE5BA1D1DD18EA8C /* BrandAnnouncement.swift */; };
+		B05200000000000000000003 /* CodexMultitaskIslandMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05200000000000000000003 /* CodexMultitaskIslandMotion.swift */; };
+		B05200000000000000000002 /* CodexMultitaskIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05200000000000000000002 /* CodexMultitaskIsland.swift */; };
+		B05200000000000000000001 /* CodexActivityMultitaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A05200000000000000000001 /* CodexActivityMultitaskState.swift */; };
+		B50000000000000000000001 /* CodexActivityIslandMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000001 /* CodexActivityIslandMotion.swift */; };
+		B10000000000000000000052 /* SOCKS5HTTPBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000052 /* SOCKS5HTTPBridge.swift */; };
+		B10000000000000000000051 /* ProxyConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000051 /* ProxyConfiguration.swift */; };
+		B10000000000000000000001 /* QuotaViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* QuotaViewApp.swift */; };
+		B10000000000000000000002 /* CodexStatusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* CodexStatusStore.swift */; };
+		F2CFC972219747DA80425E15 /* CodexResetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF421910CBB845D6902DB70A /* CodexResetController.swift */; };
+		B10000000000000000000004 /* QuotaViewCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; };
+		B10000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D /* Assets.xcassets */; };
+		B10000000000000000000006 /* CodexAppServerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* CodexAppServerClient.swift */; };
+		4B5D766802074B5BA765B2E2 /* CodexRateLimitReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B18680EBD1E4E29B8A028B0 /* CodexRateLimitReset.swift */; };
+		B10000000000000000000007 /* CodexExecutableLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000005 /* CodexExecutableLocator.swift */; };
+		B10000000000000000000008 /* CodexModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* CodexModels.swift */; };
+		B10000000000000000000009 /* CodexAppServerClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* CodexAppServerClientTests.swift */; };
+		B1000000000000000000000A /* CodexModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* CodexModelsTests.swift */; };
+		B1000000000000000000000B /* QuotaViewCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; };
+		B734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift */; };
+		B1000000000000000000000C /* QuotaViewCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B1000000000000000000000D /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000011 /* AppPreferences.swift */; };
+		B08725000000000000000001 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000001 /* AppLocalization.swift */; };
+		B08725000000000000000002 /* AppTranslations.json in Resources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000002 /* AppTranslations.json */; };
+		B1000000000000000000000F /* SettingsShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000013 /* SettingsShellView.swift */; };
+		B10000000000000000000010 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000014 /* SettingsWindowController.swift */; };
+		B10000000000000000000011 /* AstaSansFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000015 /* AstaSansFont.swift */; };
+		B10000000000000000000012 /* EstimatedCostChartModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000016 /* EstimatedCostChartModel.swift */; };
+		B10000000000000000000013 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000017 /* Fonts */; };
+		B10000000000000000000015 /* DomainModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000019 /* DomainModels.swift */; };
+		B10000000000000000000016 /* ProviderArchitecture.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001A /* ProviderArchitecture.swift */; };
+		B10000000000000000000017 /* RefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001B /* RefreshCoordinator.swift */; };
+		B10000000000000000000018 /* AccountOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001C /* AccountOperations.swift */; };
+		B10000000000000000000019 /* CodexProviderAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001D /* CodexProviderAdapter.swift */; };
+		B1000000000000000000001A /* CurrentCodexPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001E /* CurrentCodexPresentation.swift */; };
+		B1000000000000000000001B /* ArchitectureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000001F /* ArchitectureTests.swift */; };
+		B1000000000000000000001C /* QuotaViewWidgetSnapshotWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000020 /* QuotaViewWidgetSnapshotWriter.swift */; };
+		B1000000000000000000001D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021 /* WidgetSnapshot.swift */; };
+		B1000000000000000000001E /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021 /* WidgetSnapshot.swift */; };
+		B1000000000000000000001F /* QuotaViewWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000022 /* QuotaViewWidget.swift */; };
+		B10000000000000000000021 /* QuotaViewWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000028 /* QuotaViewWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000022 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000029 /* Localizable.xcstrings */; };
+		B10000000000000000000023 /* AstaSansFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000015 /* AstaSansFont.swift */; };
+		B10000000000000000000024 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000017 /* Fonts */; };
+		B10000000000000000000025 /* WidgetAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002A /* WidgetAssets.xcassets */; };
+		B10000000000000000000026 /* CodexActivityModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002B /* CodexActivityModels.swift */; };
+		B10000000000000000000027 /* CodexActivityRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002C /* CodexActivityRuntime.swift */; };
+		B10000000000000000000028 /* CodexActivityIslandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002D /* CodexActivityIslandViews.swift */; };
+		B10000000000000000000029 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002E /* main.swift */; };
+		C1A0DE000000000000000002 /* ClaudeCodeHookMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */; };
+		B1000000000000000000002A /* QuotaViewActivityHook in Embed Helpers */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002F /* QuotaViewActivityHook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		B1000000000000000000002B /* AppUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000030 /* AppUpdateController.swift */; };
+		B1000000000000000000002C /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = P20000000000000000000001 /* Sparkle */; };
+		B1D500000000000000000026 /* Yams in Frameworks */ = {isa = PBXBuildFile; productRef = P20000000000000000000002 /* Yams */; };
+		B1000000000000000000002D /* CodexActivityRippleGlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000031 /* CodexActivityRippleGlow.swift */; };
+		B1000000000000000000002E /* CodexActivityRippleGlowShader.txt in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000032 /* CodexActivityRippleGlowShader.txt */; };
+		B1000000000000000000002F /* StateSmokeMetalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000033 /* StateSmokeMetalView.swift */; };
+		B10000000000000000000030 /* PlanProgressParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000034 /* PlanProgressParser.swift */; };
+		B10000000000000000000031 /* CodexAppServerActivityNotificationDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000035 /* CodexAppServerActivityNotificationDecoder.swift */; };
+		B10000000000000000000032 /* CodexSharedAppServerActivityClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000036 /* CodexSharedAppServerActivityClient.swift */; };
+		B10000000000000000000033 /* CodexLocalRolloutActivityClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000037 /* CodexLocalRolloutActivityClient.swift */; };
+		B10000000000000000000039 /* CodexActivityTaskIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000042 /* CodexActivityTaskIdentity.swift */; };
+		B07300000000000000000013 /* CodexLocalExecutionMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000013 /* CodexLocalExecutionMetadata.swift */; };
+		B07300000000000000000014 /* CodexActivitySubagentIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000014 /* CodexActivitySubagentIdentity.swift */; };
+		B48800000000000000000001 /* CodexActivityConnectionPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000001 /* CodexActivityConnectionPresentation.swift */; };
+		B48800000000000000000002 /* CodexActivityStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000002 /* CodexActivityStore.swift */; };
+		B48800000000000000000003 /* CodexActivityCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000003 /* CodexActivityCopy.swift */; };
+		B48800000000000000000004 /* CodexActivityBridges.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000004 /* CodexActivityBridges.swift */; };
+		B48800000000000000000005 /* CodexActivityHookSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000005 /* CodexActivityHookSupport.swift */; };
+		B48800000000000000000011 /* CodexLocalRolloutDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000011 /* CodexLocalRolloutDiscovery.swift */; };
+		B48800000000000000000012 /* CodexLocalActivityRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48800000000000000000012 /* CodexLocalActivityRecovery.swift */; };
+		B07300000000000000000001 /* IslandApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000001 /* IslandApproval.swift */; };
+		B07300000000000000000002 /* IslandApprovalProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000002 /* IslandApprovalProtocol.swift */; };
+		B07300000000000000000003 /* IslandApprovalTypedContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000003 /* IslandApprovalTypedContent.swift */; };
+		B07300000000000000000004 /* IslandBoardState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000004 /* IslandBoardState.swift */; };
+		B094000000000000000000B1 /* IslandCardCompletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = F094000000000000000000B1 /* IslandCardCompletion.swift */; };
+		B07300000000000000000090 /* IslandResetPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000090 /* IslandResetPage.swift */; };
+		B09200000000000000000003 /* IslandResetDust.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09200000000000000000003 /* IslandResetDust.swift */; };
+		B07300000000000000000005 /* IslandLiveStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000005 /* IslandLiveStore.swift */; };
+		3A7938ADC29C4B0B8FC551A8 /* IslandRequestLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2AD536FD5D4462A3B7F823 /* IslandRequestLifecycle.swift */; };
+		B07300000000000000000006 /* IslandPresentationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000006 /* IslandPresentationModels.swift */; };
+		B09400000000000000000321 /* IslandConversationNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09400000000000000000321 /* IslandConversationNavigation.swift */; };
+		B07300000000000000000007 /* IslandScrollingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000007 /* IslandScrollingText.swift */; };
+		B07300000000000000000008 /* IslandSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000008 /* IslandSession.swift */; };
+		B2AA26A2AB20474F17057C4A /* ClaudeCodeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66EA91A0E5CA4C884CAE0AE5 /* ClaudeCodeSettingsView.swift */; };
+		354528488112B0F1B3C6AC88 /* ClaudeCodeRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD642417FEC058836A0BC3CD /* ClaudeCodeRuntime.swift */; };
+		7DDA0E9B06AA13280259185D /* ClaudeCodeApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567DFFDC41B4757898DFDBCF /* ClaudeCodeApproval.swift */; };
+		523231D07E2001C0EC71AA1C /* ClaudeCodeInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 246B3B9B8E904093E43E6CC3 /* ClaudeCodeInstaller.swift */; };
+		7BAC727FCD13404E2C8C907B /* ClaudeCodeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56247C0A64DE2AF5F0377DCF /* ClaudeCodeBridge.swift */; };
+		B07300000000000000000009 /* IslandTaskDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000009 /* IslandTaskDetail.swift */; };
+		B07500000000000000000031 /* IslandMarkdownResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07500000000000000000031 /* IslandMarkdownResult.swift */; };
+		B0730000000000000000000A /* IslandTaskScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000A /* IslandTaskScrolling.swift */; };
+		B0730000000000000000000B /* CodexLocalPublicContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000B /* CodexLocalPublicContent.swift */; };
+		B0730000000000000000000C /* CodexProviderIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000C /* CodexProviderIcon.png */; };
+		B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F09102000000000000000001 /* QuotaViewAppIcon.png */; };
+		B07400000000000000000001 /* CodexAgentAvatars in Resources */ = {isa = PBXBuildFile; fileRef = F07400000000000000000001 /* CodexAgentAvatars */; };
+		B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000010 /* SettingsIslandPreview.xcassets */; };
+		B07700000000000000000011 /* ProviderIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000011 /* ProviderIcons.xcassets */; };
+		B07300000000000000000011 /* CodexDesktopIPCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000011 /* CodexDesktopIPCClient.swift */; };
+		B07300000000000000000012 /* CodexDesktopRequestProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000012 /* CodexDesktopRequestProjection.swift */; };
+		F8CFDE9DBF8AB09BDC1C0436 /* ClaudeCodeSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82FCD3B84F496710A7CD589 /* ClaudeCodeSupportTests.swift */; };
+		8465EE7F8E52F8799C024713 /* ClaudeCodeUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C0A2A3B4D5BF182FDB3B4A6 /* ClaudeCodeUsage.swift */; };
+		8389AE5F5B3CC1FAD5B1167D /* ClaudeCodeTranscript.swift in Sources */ = {isa = PBXBuildFile; fileRef = C583BA1490B044ED1DF07864 /* ClaudeCodeTranscript.swift */; };
+		916489B01D97822C2A04FCF0 /* ClaudeCodePricing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40AB7B873382334984E07BD2 /* ClaudeCodePricing.swift */; };
+		A7CFAFDF0D4A7FAC16D5FD3A /* NativeAgentInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDEEA9DA1218C93A18C0309C /* NativeAgentInstaller.swift */; };
+		8CC1FE7DA176DCABD3EEA6AF /* NativeAgentDSHPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545DA089A9305D7423476545 /* NativeAgentDSHPlugin.swift */; };
+		D58A00100000000000000001 /* DSHApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = D58A00100000000000000002 /* DSHApproval.swift */; };
+		10AF17967D6FFCBC3878A583 /* NativeAgentRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC444F5D7CD70F5E03B5E18E /* NativeAgentRuntime.swift */; };
+		F124AA046A000A1231449201 /* AntigravityHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F124AA046A000A1231449202 /* AntigravityHistory.swift */; };
+		F125BB046A000A1231459401 /* CodexDesktopQuestionInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = F125BB046A000A1231459402 /* CodexDesktopQuestionInput.swift */; };
+		F124AA046A000A1231449301 /* AntigravityDesktopApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = F124AA046A000A1231449302 /* AntigravityDesktopApproval.swift */; };
+		A047AE046A000A1231449201 /* AgentQuota.swift in Sources */ = {isa = PBXBuildFile; fileRef = A047AE046A000A1231449202 /* AgentQuota.swift */; };
+		B047AE046A000A1231449201 /* NativeQuotaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B047AE046A000A1231449202 /* NativeQuotaClient.swift */; };
+		AD26CA070000009701000001 /* ClaudeTerminalNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD26CA070000009701000002 /* ClaudeTerminalNavigation.swift */; };
+		C047AE046A000A1231449201 /* NativeQuotaResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = C047AE046A000A1231449202 /* NativeQuotaResponse.swift */; };
+		097A0B95FDBE28D1E79D3247 /* AgentIntegrationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53593E6F400A65891EF5512A /* AgentIntegrationSettings.swift */; };
+		B5E96731E5F9B63F719B27A3 /* NativeAgentExternalInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 439F9E01C8649D9219FDF59E /* NativeAgentExternalInstaller.swift */; };
+		1D987DF90941E45054B0CEB3 /* NativeAgentOpenCodePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25BC2F314237CECB3D706F62 /* NativeAgentOpenCodePlugin.swift */; };
+		424E3B3C329C42C7BD1F672A /* DSHInteractionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA53CE1CEAB4D44AC6CD807 /* DSHInteractionAdapter.swift */; };
+		F7A949BC4A7A431AAB0CB333 /* OpenCodeInteractionAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C02DEB7A5194B7B9F0C7A63 /* OpenCodeInteractionAdapter.swift */; };
+		42AB862663C04DE29160BCF6 /* NativeAgentHookNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477DA501CB2502379A625F95 /* NativeAgentHookNormalizer.swift */; };
+		AD26CA070000009701000003 /* ClaudeConversationHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD26CA070000009701000005 /* ClaudeConversationHost.swift */; };
+		5C56C929A6ED683B94977A0D /* NativeAgentHookNormalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477DA501CB2502379A625F95 /* NativeAgentHookNormalizer.swift */; };
+		AD26CA070000009701000004 /* ClaudeConversationHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD26CA070000009701000005 /* ClaudeConversationHost.swift */; };
+		B08730000000000000000001 /* ProviderIconNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = F08730000000000000000001 /* ProviderIconNotices.txt */; };
+		B1D500000000000000000027 /* YamsNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = F1D500000000000000000027 /* YamsNotices.txt */; };
+		2B2D77B0C4F6522288DEC1CD /* CodexActivityIslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20746FCD6F868CF85CF6579 /* CodexActivityIslandController.swift */; };
+		368111F65F13A20B88CB82A0 /* CodexActivityIslandGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43BCDEDEAFBFF5E150942F47 /* CodexActivityIslandGeometry.swift */; };
+		CE31C55DFB2BE8CC62441A00 /* IslandNotchWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7E3D9A9C2856622C7D2250 /* IslandNotchWindow.swift */; };
+		2E84A95D64B746A1A28CE80F /* IslandSystemControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AF54D3D4AE14B3381E99D49 /* IslandSystemControls.swift */; };
+		A20C68F1BB954E6FBBF003AF /* IslandSystemMediaKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20C68F1BB954E6FBBF003AE /* IslandSystemMediaKey.swift */; };
+		A20C68F1BB954E6FBBF003B1 /* IslandKeyboardBacklight.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20C68F1BB954E6FBBF003B0 /* IslandKeyboardBacklight.swift */; };
+		BA932BFC08034E258C123E31 /* IslandMenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA932BFC08034E258C123E30 /* IslandMenuBarController.swift */; };
+		16AE8A4E9B41B4836736A129 /* ActivityIslandCompletionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC2920A597CE34B515514109 /* ActivityIslandCompletionViews.swift */; };
+		CD638C8EB40B9BD1CB790D74 /* ActivityOrbMetalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C44B20C1D848FEECDAF1DF /* ActivityOrbMetalView.swift */; };
+		D2DF13F2B76A7C2A41CC4121 /* StateSmokeSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D761CD8974A6E74D7F4342A /* StateSmokeSimulation.swift */; };
+		17B7C476C26D12261C3DB081 /* IslandUsageChartCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504DE5A4A73BAE0253875045 /* IslandUsageChartCache.swift */; };
+		F288979CE006085BB019B8AE /* ActivitySingleLineTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F50765A2E02DDD955120C6 /* ActivitySingleLineTextView.swift */; };
+		2C822A57EF09EB80C4D4BF09 /* IslandBoardChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B51A7C7235A640283711C56F /* IslandBoardChrome.swift */; };
+		6CC05755B6B8813E6F891FC8 /* IslandBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CADD901EF9DE5F230E072C3 /* IslandBoardView.swift */; };
+		BA932BFC08034E258C123E51 /* IslandHiddenMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA932BFC08034E258C123E50 /* IslandHiddenMenuBar.swift */; };
+		32A34377F122FF2D28F7B0B2 /* IslandResetTicket.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED985B17BA5AF7F3F96F34E3 /* IslandResetTicket.swift */; };
+		7141AA2EE7E9D720A565B3D6 /* IslandTaskCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1E06FDFF407281819FFE79 /* IslandTaskCardView.swift */; };
+		C0830AECF0FD2B7515C0E1E2 /* IslandUsageBento.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DBFE18E073F48FE5E015A32 /* IslandUsageBento.swift */; };
+		F8A040EB69AB4B35808750BD /* IslandMediaControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A040EB69AB4B35808750BE /* IslandMediaControls.swift */; };
+		F8A040EB69AB4B35808750C0 /* IslandMediaAudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A040EB69AB4B35808750C1 /* IslandMediaAudioTap.swift */; };
+		1B8334E7B215F8E2A9879CDF /* CodexActivityStateSmokeShader.txt in Resources */ = {isa = PBXBuildFile; fileRef = E6880C78F788705A30A4419E /* CodexActivityStateSmokeShader.txt */; };
+		2C841B49B54918A3BB55E04E /* SettingsAboutPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF8F1D0B67DFA31DDBF0114F /* SettingsAboutPage.swift */; };
+		48C756061BA85B21ADB6976E /* SettingsCardsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7848EE6EDD09488850A875 /* SettingsCardsPage.swift */; };
+		5FD5F40635716B8F6FAA22FB /* SettingsConnectionsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA8FBC8C5FB711D685B975B /* SettingsConnectionsPage.swift */; };
+		3AA29BE0F4F3C21CAF1D0655 /* SettingsDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F7580397DC8A0B5EEFB2F /* SettingsDesignSystem.swift */; };
+		966E04867B8F1D7DF79C94DF /* SettingsGeneralPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */; };
+		BA932BFC08034E258C123E41 /* SettingsMenuBarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */; };
+		DC1C4DDA0BB58E5D7DF911A6 /* SettingsIslandPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */; };
+		5D1B621A0BDE7ADA654EA9F1 /* SettingsIslandPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */; };
+		2C1ABFD50E38DAD86BCE7686 /* SettingsProxyPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */; };
+		820E9587D69483973B6C6315 /* SettingsUsagePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D96D1D4B44878286584899 /* SettingsUsagePage.swift */; };
+		91294080B9D5FE3DD08B3F79 /* AntigravityAgentAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A689526F764D8B1E52776E9D /* AntigravityAgentAdapter.swift */; };
+		0600810272C1C5F41C8BD3F0 /* DevinAgentAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3D5E18ABEE96C509980E3D /* DevinAgentAdapter.swift */; };
+		7B4BFDF4CF0D27B8E88C8DB6 /* GenericHookAgentAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F289CE4569AAC0575D76630B /* GenericHookAgentAdapter.swift */; };
+		7A297A76C6AF914442BCE2E9 /* NativeAgentHookContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5235ADF6FDC4F26FADB8E164 /* NativeAgentHookContext.swift */; };
+		F1E02C411FB38412924200F2 /* ActivityTitleCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13BC5105B46635E51D4C5459 /* ActivityTitleCache.swift */; };
+		F6AC1D9D101787E4C06B850F /* MultitaskEntryScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F645C1A3123BAF1D456B42B /* MultitaskEntryScheduler.swift */; };
+		DC4A6ECD425ACADDF291C617 /* SubagentActivityTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 985B9EBE5A6C2C0AA401C4B9 /* SubagentActivityTracker.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C10000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000002;
+			remoteInfo = QuotaViewCore;
+		};
+		C10000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000002;
+			remoteInfo = QuotaViewCore;
+		};
+		C10000000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000004;
+			remoteInfo = QuotaViewWidgetExtension;
+		};
+		C10000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000005;
+			remoteInfo = QuotaViewActivityHook;
+		};
+		C734803BB30B421280CC7A00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000001;
+			remoteInfo = QuotaView;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D20000000000000000000001 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				B1000000000000000000000C /* QuotaViewCore.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D20000000000000000000002 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B10000000000000000000021 /* QuotaViewWidgetExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D20000000000000000000003 /* Embed Helpers */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				B1000000000000000000002A /* QuotaViewActivityHook in Embed Helpers */,
+			);
+			name = "Embed Helpers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		D391B1200000000000000003 /* DevinSessionUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevinSessionUsage.swift; sourceTree = "<group>"; };
+		4715B244EE5BA1D1DD18EA8C /* BrandAnnouncement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandAnnouncement.swift; sourceTree = "<group>"; };
+		A05200000000000000000003 /* CodexMultitaskIslandMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexMultitaskIslandMotion.swift; sourceTree = "<group>"; };
+		A05200000000000000000002 /* CodexMultitaskIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexMultitaskIsland.swift; sourceTree = "<group>"; };
+		A05200000000000000000001 /* CodexActivityMultitaskState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityMultitaskState.swift; sourceTree = "<group>"; };
+		F50000000000000000000001 /* CodexActivityIslandMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityIslandMotion.swift; sourceTree = "<group>"; };
+		F10000000000000000000052 /* SOCKS5HTTPBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SOCKS5HTTPBridge.swift; sourceTree = "<group>"; };
+		F10000000000000000000051 /* ProxyConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyConfiguration.swift; sourceTree = "<group>"; };
+		F10000000000000000000001 /* QuotaViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaViewApp.swift; sourceTree = "<group>"; };
+		F10000000000000000000002 /* CodexStatusStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexStatusStore.swift; sourceTree = "<group>"; };
+		AF421910CBB845D6902DB70A /* CodexResetController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexResetController.swift; sourceTree = "<group>"; };
+		F10000000000000000000004 /* CodexAppServerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerClient.swift; sourceTree = "<group>"; };
+		9B18680EBD1E4E29B8A028B0 /* CodexRateLimitReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexRateLimitReset.swift; sourceTree = "<group>"; };
+		F10000000000000000000005 /* CodexExecutableLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexExecutableLocator.swift; sourceTree = "<group>"; };
+		F10000000000000000000006 /* CodexModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexModels.swift; sourceTree = "<group>"; };
+		F10000000000000000000007 /* CodexAppServerClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerClientTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000008 /* CodexModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexModelsTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000009 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		F1000000000000000000000A /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		F1000000000000000000000B /* Core.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Core.xcconfig; sourceTree = "<group>"; };
+		F1000000000000000000000C /* Tests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Tests.xcconfig; sourceTree = "<group>"; };
+		F1000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F1000000000000000000000E /* QuotaViewCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = QuotaViewCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1000000000000000000000F /* NotchGauge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotchGauge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000010 /* QuotaViewTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuotaViewTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000011 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
+		F08725000000000000000001 /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
+		F08725000000000000000002 /* AppTranslations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/AppTranslations.json; sourceTree = "<group>"; };
+		F10000000000000000000013 /* SettingsShellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsShellView.swift; sourceTree = "<group>"; };
+		F10000000000000000000014 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		F10000000000000000000015 /* AstaSansFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AstaSansFont.swift; sourceTree = "<group>"; };
+		F10000000000000000000016 /* EstimatedCostChartModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EstimatedCostChartModel.swift; sourceTree = "<group>"; };
+		F10000000000000000000017 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
+		F10000000000000000000019 /* DomainModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainModels.swift; sourceTree = "<group>"; };
+		F1000000000000000000001A /* ProviderArchitecture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderArchitecture.swift; sourceTree = "<group>"; };
+		F1000000000000000000001B /* RefreshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshCoordinator.swift; sourceTree = "<group>"; };
+		F1000000000000000000001C /* AccountOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountOperations.swift; sourceTree = "<group>"; };
+		F1000000000000000000001D /* CodexProviderAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexProviderAdapter.swift; sourceTree = "<group>"; };
+		F1000000000000000000001E /* CurrentCodexPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentCodexPresentation.swift; sourceTree = "<group>"; };
+		F1000000000000000000001F /* ArchitectureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchitectureTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000020 /* QuotaViewWidgetSnapshotWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaViewWidgetSnapshotWriter.swift; sourceTree = "<group>"; };
+		F10000000000000000000021 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		F10000000000000000000022 /* QuotaViewWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotaViewWidget.swift; sourceTree = "<group>"; };
+		F10000000000000000000023 /* WidgetSnapshotWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotWriterTests.swift; sourceTree = "<group>"; };
+		F10000000000000000000024 /* Widget.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Widget.xcconfig; sourceTree = "<group>"; };
+		F10000000000000000000025 /* QuotaView.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuotaView.entitlements; sourceTree = "<group>"; };
+		F10000000000000000000026 /* QuotaViewWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuotaViewWidget.entitlements; sourceTree = "<group>"; };
+		F10000000000000000000027 /* QuotaViewWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "QuotaViewWidget-Info.plist"; sourceTree = "<group>"; };
+		F734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/QuotaViewFutureContracts/FutureCapabilityContracts.swift; sourceTree = SOURCE_ROOT; };
+		F10000000000000000000028 /* QuotaViewWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuotaViewWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000029 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		F1000000000000000000002A /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WidgetAssets.xcassets; sourceTree = "<group>"; };
+		F1000000000000000000002B /* CodexActivityModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityModels.swift; sourceTree = "<group>"; };
+		F1000000000000000000002C /* CodexActivityRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityRuntime.swift; sourceTree = "<group>"; };
+		F1000000000000000000002D /* CodexActivityIslandViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityIslandViews.swift; sourceTree = "<group>"; };
+		C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeHookMode.swift; sourceTree = "<group>"; };
+		F1000000000000000000002E /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		F1000000000000000000002F /* QuotaViewActivityHook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = QuotaViewActivityHook; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000030 /* AppUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateController.swift; sourceTree = "<group>"; };
+		F10000000000000000000031 /* CodexActivityRippleGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityRippleGlow.swift; sourceTree = "<group>"; };
+		F10000000000000000000032 /* CodexActivityRippleGlowShader.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/CodexActivityRippleGlowShader.txt; sourceTree = "<group>"; };
+		F10000000000000000000033 /* StateSmokeMetalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateSmokeMetalView.swift; sourceTree = "<group>"; };
+		F10000000000000000000034 /* PlanProgressParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanProgressParser.swift; sourceTree = "<group>"; };
+		F10000000000000000000035 /* CodexAppServerActivityNotificationDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerActivityNotificationDecoder.swift; sourceTree = "<group>"; };
+		F10000000000000000000036 /* CodexSharedAppServerActivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexSharedAppServerActivityClient.swift; sourceTree = "<group>"; };
+		F10000000000000000000037 /* CodexLocalRolloutActivityClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalRolloutActivityClient.swift; sourceTree = "<group>"; };
+		F10000000000000000000042 /* CodexActivityTaskIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityTaskIdentity.swift; sourceTree = "<group>"; };
+		F07300000000000000000013 /* CodexLocalExecutionMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalExecutionMetadata.swift; sourceTree = "<group>"; };
+		F07300000000000000000014 /* CodexActivitySubagentIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivitySubagentIdentity.swift; sourceTree = "<group>"; };
+		F48800000000000000000001 /* CodexActivityConnectionPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityConnectionPresentation.swift; sourceTree = "<group>"; };
+		F48800000000000000000002 /* CodexActivityStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityStore.swift; sourceTree = "<group>"; };
+		F48800000000000000000003 /* CodexActivityCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityCopy.swift; sourceTree = "<group>"; };
+		F48800000000000000000004 /* CodexActivityBridges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityBridges.swift; sourceTree = "<group>"; };
+		F48800000000000000000005 /* CodexActivityHookSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityHookSupport.swift; sourceTree = "<group>"; };
+		F48800000000000000000011 /* CodexLocalRolloutDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalRolloutDiscovery.swift; sourceTree = "<group>"; };
+		F48800000000000000000012 /* CodexLocalActivityRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalActivityRecovery.swift; sourceTree = "<group>"; };
+		F07300000000000000000001 /* IslandApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandApproval.swift; sourceTree = "<group>"; };
+		F07300000000000000000002 /* IslandApprovalProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandApprovalProtocol.swift; sourceTree = "<group>"; };
+		F07300000000000000000003 /* IslandApprovalTypedContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandApprovalTypedContent.swift; sourceTree = "<group>"; };
+		F07300000000000000000004 /* IslandBoardState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandBoardState.swift; sourceTree = "<group>"; };
+		F094000000000000000000B1 /* IslandCardCompletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandCardCompletion.swift; sourceTree = "<group>"; };
+		F07300000000000000000090 /* IslandResetPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandResetPage.swift; sourceTree = "<group>"; };
+		F09200000000000000000003 /* IslandResetDust.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandResetDust.swift; sourceTree = "<group>"; };
+		F07300000000000000000005 /* IslandLiveStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandLiveStore.swift; sourceTree = "<group>"; };
+		3F2AD536FD5D4462A3B7F823 /* IslandRequestLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandRequestLifecycle.swift; sourceTree = "<group>"; };
+		F07300000000000000000006 /* IslandPresentationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandPresentationModels.swift; sourceTree = "<group>"; };
+		F09400000000000000000321 /* IslandConversationNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandConversationNavigation.swift; sourceTree = "<group>"; };
+		F07300000000000000000007 /* IslandScrollingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandScrollingText.swift; sourceTree = "<group>"; };
+		F07300000000000000000008 /* IslandSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSession.swift; sourceTree = "<group>"; };
+		66EA91A0E5CA4C884CAE0AE5 /* ClaudeCodeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeSettingsView.swift; sourceTree = "<group>"; };
+		CD642417FEC058836A0BC3CD /* ClaudeCodeRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeRuntime.swift; sourceTree = "<group>"; };
+		567DFFDC41B4757898DFDBCF /* ClaudeCodeApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeApproval.swift; sourceTree = "<group>"; };
+		246B3B9B8E904093E43E6CC3 /* ClaudeCodeInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeInstaller.swift; sourceTree = "<group>"; };
+		56247C0A64DE2AF5F0377DCF /* ClaudeCodeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeBridge.swift; sourceTree = "<group>"; };
+		F07300000000000000000009 /* IslandTaskDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskDetail.swift; sourceTree = "<group>"; };
+		F07500000000000000000031 /* IslandMarkdownResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandMarkdownResult.swift; sourceTree = "<group>"; };
+		F0730000000000000000000A /* IslandTaskScrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskScrolling.swift; sourceTree = "<group>"; };
+		F0730000000000000000000B /* CodexLocalPublicContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalPublicContent.swift; sourceTree = "<group>"; };
+		F0730000000000000000000C /* CodexProviderIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/CodexProviderIcon.png; sourceTree = "<group>"; };
+		F09102000000000000000001 /* QuotaViewAppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/QuotaViewAppIcon.png; sourceTree = "<group>"; };
+		F07400000000000000000001 /* CodexAgentAvatars */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/CodexAgentAvatars; sourceTree = "<group>"; };
+		F07700000000000000000010 /* SettingsIslandPreview.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/SettingsIslandPreview.xcassets; sourceTree = "<group>"; };
+		F07700000000000000000011 /* ProviderIcons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/ProviderIcons.xcassets; sourceTree = "<group>"; };
+		F07300000000000000000011 /* CodexDesktopIPCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDesktopIPCClient.swift; sourceTree = "<group>"; };
+		F07300000000000000000012 /* CodexDesktopRequestProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDesktopRequestProjection.swift; sourceTree = "<group>"; };
+		D82FCD3B84F496710A7CD589 /* ClaudeCodeSupportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeSupportTests.swift; sourceTree = "<group>"; };
+		7C0A2A3B4D5BF182FDB3B4A6 /* ClaudeCodeUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeUsage.swift; sourceTree = "<group>"; };
+		C583BA1490B044ED1DF07864 /* ClaudeCodeTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeTranscript.swift; sourceTree = "<group>"; };
+		40AB7B873382334984E07BD2 /* ClaudeCodePricing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodePricing.swift; sourceTree = "<group>"; };
+		EDEEA9DA1218C93A18C0309C /* NativeAgentInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentInstaller.swift; sourceTree = "<group>"; };
+		545DA089A9305D7423476545 /* NativeAgentDSHPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentDSHPlugin.swift; sourceTree = "<group>"; };
+		D58A00100000000000000002 /* DSHApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSHApproval.swift; sourceTree = "<group>"; };
+		CC444F5D7CD70F5E03B5E18E /* NativeAgentRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentRuntime.swift; sourceTree = "<group>"; };
+		F124AA046A000A1231449202 /* AntigravityHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityHistory.swift; sourceTree = "<group>"; };
+		F125BB046A000A1231459402 /* CodexDesktopQuestionInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDesktopQuestionInput.swift; sourceTree = "<group>"; };
+		F124AA046A000A1231449302 /* AntigravityDesktopApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityDesktopApproval.swift; sourceTree = "<group>"; };
+		A047AE046A000A1231449202 /* AgentQuota.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentQuota.swift; sourceTree = "<group>"; };
+		B047AE046A000A1231449202 /* NativeQuotaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeQuotaClient.swift; sourceTree = "<group>"; };
+		AD26CA070000009701000002 /* ClaudeTerminalNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTerminalNavigation.swift; sourceTree = "<group>"; };
+		C047AE046A000A1231449202 /* NativeQuotaResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeQuotaResponse.swift; sourceTree = "<group>"; };
+		53593E6F400A65891EF5512A /* AgentIntegrationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIntegrationSettings.swift; sourceTree = "<group>"; };
+		439F9E01C8649D9219FDF59E /* NativeAgentExternalInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentExternalInstaller.swift; sourceTree = "<group>"; };
+		25BC2F314237CECB3D706F62 /* NativeAgentOpenCodePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentOpenCodePlugin.swift; sourceTree = "<group>"; };
+		7FA53CE1CEAB4D44AC6CD807 /* DSHInteractionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSHInteractionAdapter.swift; sourceTree = "<group>"; };
+		1C02DEB7A5194B7B9F0C7A63 /* OpenCodeInteractionAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenCodeInteractionAdapter.swift; sourceTree = "<group>"; };
+		477DA501CB2502379A625F95 /* NativeAgentHookNormalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentHookNormalizer.swift; sourceTree = "<group>"; };
+		AD26CA070000009701000005 /* ClaudeConversationHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeConversationHost.swift; sourceTree = "<group>"; };
+		F08730000000000000000001 /* ProviderIconNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/ProviderIconNotices.txt; sourceTree = "<group>"; };
+		F1D500000000000000000027 /* YamsNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/YamsNotices.txt; sourceTree = "<group>"; };
+		C20746FCD6F868CF85CF6579 /* CodexActivityIslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityIslandController.swift; sourceTree = "<group>"; };
+		43BCDEDEAFBFF5E150942F47 /* CodexActivityIslandGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityIslandGeometry.swift; sourceTree = "<group>"; };
+		0E7E3D9A9C2856622C7D2250 /* IslandNotchWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandNotchWindow.swift; sourceTree = "<group>"; };
+		8AF54D3D4AE14B3381E99D49 /* IslandSystemControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSystemControls.swift; sourceTree = "<group>"; };
+		A20C68F1BB954E6FBBF003AE /* IslandSystemMediaKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSystemMediaKey.swift; sourceTree = "<group>"; };
+		A20C68F1BB954E6FBBF003B0 /* IslandKeyboardBacklight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandKeyboardBacklight.swift; sourceTree = "<group>"; };
+		BA932BFC08034E258C123E30 /* IslandMenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandMenuBarController.swift; sourceTree = "<group>"; };
+		CC2920A597CE34B515514109 /* ActivityIslandCompletionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityIslandCompletionViews.swift; sourceTree = "<group>"; };
+		34C44B20C1D848FEECDAF1DF /* ActivityOrbMetalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityOrbMetalView.swift; sourceTree = "<group>"; };
+		7D761CD8974A6E74D7F4342A /* StateSmokeSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateSmokeSimulation.swift; sourceTree = "<group>"; };
+		504DE5A4A73BAE0253875045 /* IslandUsageChartCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandUsageChartCache.swift; sourceTree = "<group>"; };
+		B3F50765A2E02DDD955120C6 /* ActivitySingleLineTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySingleLineTextView.swift; sourceTree = "<group>"; };
+		B51A7C7235A640283711C56F /* IslandBoardChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandBoardChrome.swift; sourceTree = "<group>"; };
+		6CADD901EF9DE5F230E072C3 /* IslandBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandBoardView.swift; sourceTree = "<group>"; };
+		BA932BFC08034E258C123E50 /* IslandHiddenMenuBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandHiddenMenuBar.swift; sourceTree = "<group>"; };
+		ED985B17BA5AF7F3F96F34E3 /* IslandResetTicket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandResetTicket.swift; sourceTree = "<group>"; };
+		BD1E06FDFF407281819FFE79 /* IslandTaskCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskCardView.swift; sourceTree = "<group>"; };
+		9DBFE18E073F48FE5E015A32 /* IslandUsageBento.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandUsageBento.swift; sourceTree = "<group>"; };
+		F8A040EB69AB4B35808750BE /* IslandMediaControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandMediaControls.swift; sourceTree = "<group>"; };
+		F8A040EB69AB4B35808750C1 /* IslandMediaAudioTap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandMediaAudioTap.swift; sourceTree = "<group>"; };
+		E6880C78F788705A30A4419E /* CodexActivityStateSmokeShader.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/CodexActivityStateSmokeShader.txt; sourceTree = "<group>"; };
+		CF8F1D0B67DFA31DDBF0114F /* SettingsAboutPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAboutPage.swift; sourceTree = "<group>"; };
+		DE7848EE6EDD09488850A875 /* SettingsCardsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsCardsPage.swift; sourceTree = "<group>"; };
+		8CA8FBC8C5FB711D685B975B /* SettingsConnectionsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsConnectionsPage.swift; sourceTree = "<group>"; };
+		ED8F7580397DC8A0B5EEFB2F /* SettingsDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsDesignSystem.swift; sourceTree = "<group>"; };
+		404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsGeneralPage.swift; sourceTree = "<group>"; };
+		BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsMenuBarPage.swift; sourceTree = "<group>"; };
+		F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIslandPage.swift; sourceTree = "<group>"; };
+		CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIslandPreview.swift; sourceTree = "<group>"; };
+		A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsProxyPage.swift; sourceTree = "<group>"; };
+		C8D96D1D4B44878286584899 /* SettingsUsagePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUsagePage.swift; sourceTree = "<group>"; };
+		A689526F764D8B1E52776E9D /* AntigravityAgentAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AntigravityAgentAdapter.swift; sourceTree = "<group>"; };
+		AF3D5E18ABEE96C509980E3D /* DevinAgentAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevinAgentAdapter.swift; sourceTree = "<group>"; };
+		F289CE4569AAC0575D76630B /* GenericHookAgentAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenericHookAgentAdapter.swift; sourceTree = "<group>"; };
+		5235ADF6FDC4F26FADB8E164 /* NativeAgentHookContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAgentHookContext.swift; sourceTree = "<group>"; };
+		13BC5105B46635E51D4C5459 /* ActivityTitleCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTitleCache.swift; sourceTree = "<group>"; };
+		8F645C1A3123BAF1D456B42B /* MultitaskEntryScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultitaskEntryScheduler.swift; sourceTree = "<group>"; };
+		985B9EBE5A6C2C0AA401C4B9 /* SubagentActivityTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubagentActivityTracker.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D10000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000004 /* QuotaViewCore.framework in Frameworks */,
+				B1000000000000000000002C /* Sparkle in Frameworks */,
+				B1D500000000000000000026 /* Yams in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1000000000000000000000B /* QuotaViewCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D10000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				G10000000000000000000002 /* Sources */,
+				G10000000000000000000005 /* Tests */,
+				G10000000000000000000006 /* Resources */,
+				G10000000000000000000007 /* Configs */,
+				G1000000000000000000000B /* Support */,
+				G10000000000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		G10000000000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				G10000000000000000000003 /* QuotaView */,
+				G10000000000000000000004 /* QuotaViewCore */,
+				G10000000000000000000009 /* QuotaViewWidgetContract */,
+				G1000000000000000000000A /* QuotaViewWidget */,
+				G1000000000000000000000C /* QuotaViewActivityHook */,
+				G1000000000000000000000D /* QuotaViewActivityHookSupport */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000003 /* QuotaView */ = {
+			isa = PBXGroup;
+			children = (
+				7B4842147B49A6B90FF08215 /* App */,
+				914DED75605C83A590BF6ED3 /* Approval */,
+				E6880C78F788705A30A4419E /* CodexActivityStateSmokeShader.txt */,
+				99C2888B0A73506A566EE574 /* Island */,
+				231718817A81C09365BF7310 /* Runtimes */,
+				F2ED5FFFD54EFEACC75D5CA4 /* Settings */,
+				F0730000000000000000000C /* CodexProviderIcon.png */,
+				F09102000000000000000001 /* QuotaViewAppIcon.png */,
+				F07400000000000000000001 /* CodexAgentAvatars */,
+				F07700000000000000000010 /* SettingsIslandPreview.xcassets */,
+				F07700000000000000000011 /* ProviderIcons.xcassets */,
+				F08730000000000000000001 /* ProviderIconNotices.txt */,
+				F1D500000000000000000027 /* YamsNotices.txt */,
+				F08725000000000000000002 /* AppTranslations.json */,
+				F10000000000000000000032 /* CodexActivityRippleGlowShader.txt */,
+			);
+			path = QuotaView;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000004 /* QuotaViewCore */ = {
+			isa = PBXGroup;
+			children = (
+				7C0A2A3B4D5BF182FDB3B4A6 /* ClaudeCodeUsage.swift */,
+				C583BA1490B044ED1DF07864 /* ClaudeCodeTranscript.swift */,
+				40AB7B873382334984E07BD2 /* ClaudeCodePricing.swift */,
+				F0730000000000000000000B /* CodexLocalPublicContent.swift */,
+				F10000000000000000000037 /* CodexLocalRolloutActivityClient.swift */,
+				F48800000000000000000011 /* CodexLocalRolloutDiscovery.swift */,
+				F48800000000000000000012 /* CodexLocalActivityRecovery.swift */,
+				F10000000000000000000042 /* CodexActivityTaskIdentity.swift */,
+				F07300000000000000000013 /* CodexLocalExecutionMetadata.swift */,
+				F07300000000000000000014 /* CodexActivitySubagentIdentity.swift */,
+				F10000000000000000000035 /* CodexAppServerActivityNotificationDecoder.swift */,
+				F07300000000000000000011 /* CodexDesktopIPCClient.swift */,
+				F07300000000000000000012 /* CodexDesktopRequestProjection.swift */,
+				F10000000000000000000036 /* CodexSharedAppServerActivityClient.swift */,
+				F10000000000000000000052 /* SOCKS5HTTPBridge.swift */,
+				F10000000000000000000051 /* ProxyConfiguration.swift */,
+				F10000000000000000000004 /* CodexAppServerClient.swift */,
+				9B18680EBD1E4E29B8A028B0 /* CodexRateLimitReset.swift */,
+				F10000000000000000000005 /* CodexExecutableLocator.swift */,
+				F10000000000000000000006 /* CodexModels.swift */,
+				F10000000000000000000019 /* DomainModels.swift */,
+				F1000000000000000000001A /* ProviderArchitecture.swift */,
+				F1000000000000000000001B /* RefreshCoordinator.swift */,
+				F1000000000000000000001C /* AccountOperations.swift */,
+				F1000000000000000000001D /* CodexProviderAdapter.swift */,
+				F1000000000000000000002B /* CodexActivityModels.swift */,
+			);
+			path = QuotaViewCore;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000009 /* QuotaViewWidgetContract */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000021 /* WidgetSnapshot.swift */,
+			);
+			path = QuotaViewWidgetContract;
+			sourceTree = "<group>";
+		};
+		G1000000000000000000000A /* QuotaViewWidget */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000022 /* QuotaViewWidget.swift */,
+				F10000000000000000000029 /* Localizable.xcstrings */,
+				F1000000000000000000002A /* WidgetAssets.xcassets */,
+			);
+			path = QuotaViewWidget;
+			sourceTree = "<group>";
+		};
+		G1000000000000000000000C /* QuotaViewActivityHook */ = {
+			isa = PBXGroup;
+			children = (
+				C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */,
+				F1000000000000000000002E /* main.swift */,
+			);
+			path = QuotaViewActivityHook;
+			sourceTree = "<group>";
+		};
+		G1000000000000000000000D /* QuotaViewActivityHookSupport */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000034 /* PlanProgressParser.swift */,
+				477DA501CB2502379A625F95 /* NativeAgentHookNormalizer.swift */,
+				AD26CA070000009701000005 /* ClaudeConversationHost.swift */,
+				D391B1200000000000000003 /* DevinSessionUsage.swift */,
+			);
+			path = QuotaViewActivityHookSupport;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000005 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				D82FCD3B84F496710A7CD589 /* ClaudeCodeSupportTests.swift */,
+				F10000000000000000000007 /* CodexAppServerClientTests.swift */,
+				F10000000000000000000008 /* CodexModelsTests.swift */,
+				F1000000000000000000001F /* ArchitectureTests.swift */,
+				F734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift */,
+				F10000000000000000000023 /* WidgetSnapshotWriterTests.swift */,
+			);
+			path = Tests/QuotaViewCoreTests;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000006 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F1000000000000000000000D /* Assets.xcassets */,
+				F10000000000000000000017 /* Fonts */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000007 /* Configs */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000009 /* Shared.xcconfig */,
+				F1000000000000000000000A /* App.xcconfig */,
+				F1000000000000000000000B /* Core.xcconfig */,
+				F1000000000000000000000C /* Tests.xcconfig */,
+				F10000000000000000000024 /* Widget.xcconfig */,
+			);
+			path = Configs;
+			sourceTree = "<group>";
+		};
+		G1000000000000000000000B /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000000025 /* QuotaView.entitlements */,
+				F10000000000000000000026 /* QuotaViewWidget.entitlements */,
+				F10000000000000000000027 /* QuotaViewWidget-Info.plist */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		G10000000000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F1000000000000000000000F /* NotchGauge.app */,
+				F1000000000000000000000E /* QuotaViewCore.framework */,
+				F10000000000000000000010 /* QuotaViewTests.xctest */,
+				F10000000000000000000028 /* QuotaViewWidgetExtension.appex */,
+				F1000000000000000000002F /* QuotaViewActivityHook */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F2ED5FFFD54EFEACC75D5CA4 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				53593E6F400A65891EF5512A /* AgentIntegrationSettings.swift */,
+				66EA91A0E5CA4C884CAE0AE5 /* ClaudeCodeSettingsView.swift */,
+				CF8F1D0B67DFA31DDBF0114F /* SettingsAboutPage.swift */,
+				DE7848EE6EDD09488850A875 /* SettingsCardsPage.swift */,
+				8CA8FBC8C5FB711D685B975B /* SettingsConnectionsPage.swift */,
+				ED8F7580397DC8A0B5EEFB2F /* SettingsDesignSystem.swift */,
+				404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */,
+				BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */,
+				F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */,
+				CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */,
+				A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */,
+				F10000000000000000000013 /* SettingsShellView.swift */,
+				C8D96D1D4B44878286584899 /* SettingsUsagePage.swift */,
+				F10000000000000000000014 /* SettingsWindowController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		99C2888B0A73506A566EE574 /* Island */ = {
+			isa = PBXGroup;
+			children = (
+				F5BB29B376D0EBB468A7213A /* Core */,
+				3AF1BB982640247D2F05CA8F /* Effects */,
+				17A4BAF300D8A137424D6684 /* State */,
+				9AD73E825B5B89A5BB8A0FFE /* Views */,
+			);
+			path = Island;
+			sourceTree = "<group>";
+		};
+		17A4BAF300D8A137424D6684 /* State */ = {
+			isa = PBXGroup;
+			children = (
+				13BC5105B46635E51D4C5459 /* ActivityTitleCache.swift */,
+				8F645C1A3123BAF1D456B42B /* MultitaskEntryScheduler.swift */,
+				985B9EBE5A6C2C0AA401C4B9 /* SubagentActivityTracker.swift */,
+				A047AE046A000A1231449202 /* AgentQuota.swift */,
+				A05200000000000000000001 /* CodexActivityMultitaskState.swift */,
+				F48800000000000000000002 /* CodexActivityStore.swift */,
+				F10000000000000000000002 /* CodexStatusStore.swift */,
+				F1000000000000000000001E /* CurrentCodexPresentation.swift */,
+				F10000000000000000000016 /* EstimatedCostChartModel.swift */,
+				F07300000000000000000004 /* IslandBoardState.swift */,
+				F07300000000000000000005 /* IslandLiveStore.swift */,
+				F07300000000000000000006 /* IslandPresentationModels.swift */,
+				3F2AD536FD5D4462A3B7F823 /* IslandRequestLifecycle.swift */,
+				504DE5A4A73BAE0253875045 /* IslandUsageChartCache.swift */,
+			);
+			path = State;
+			sourceTree = "<group>";
+		};
+		914DED75605C83A590BF6ED3 /* Approval */ = {
+			isa = PBXGroup;
+			children = (
+				F124AA046A000A1231449302 /* AntigravityDesktopApproval.swift */,
+				567DFFDC41B4757898DFDBCF /* ClaudeCodeApproval.swift */,
+				F125BB046A000A1231459402 /* CodexDesktopQuestionInput.swift */,
+				D58A00100000000000000002 /* DSHApproval.swift */,
+				F07300000000000000000001 /* IslandApproval.swift */,
+				F07300000000000000000002 /* IslandApprovalProtocol.swift */,
+				F07300000000000000000003 /* IslandApprovalTypedContent.swift */,
+			);
+			path = Approval;
+			sourceTree = "<group>";
+		};
+		231718817A81C09365BF7310 /* Runtimes */ = {
+			isa = PBXGroup;
+			children = (
+				5235ADF6FDC4F26FADB8E164 /* NativeAgentHookContext.swift */,
+				F21D2FA65CA79030BB6B1662 /* Adapters */,
+				F124AA046A000A1231449202 /* AntigravityHistory.swift */,
+				56247C0A64DE2AF5F0377DCF /* ClaudeCodeBridge.swift */,
+				246B3B9B8E904093E43E6CC3 /* ClaudeCodeInstaller.swift */,
+				CD642417FEC058836A0BC3CD /* ClaudeCodeRuntime.swift */,
+				AD26CA070000009701000002 /* ClaudeTerminalNavigation.swift */,
+				F48800000000000000000004 /* CodexActivityBridges.swift */,
+				F48800000000000000000005 /* CodexActivityHookSupport.swift */,
+				F1000000000000000000002C /* CodexActivityRuntime.swift */,
+				545DA089A9305D7423476545 /* NativeAgentDSHPlugin.swift */,
+				439F9E01C8649D9219FDF59E /* NativeAgentExternalInstaller.swift */,
+				EDEEA9DA1218C93A18C0309C /* NativeAgentInstaller.swift */,
+				25BC2F314237CECB3D706F62 /* NativeAgentOpenCodePlugin.swift */,
+				CC444F5D7CD70F5E03B5E18E /* NativeAgentRuntime.swift */,
+				B047AE046A000A1231449202 /* NativeQuotaClient.swift */,
+				C047AE046A000A1231449202 /* NativeQuotaResponse.swift */,
+			);
+			path = Runtimes;
+			sourceTree = "<group>";
+		};
+		7B4842147B49A6B90FF08215 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				F08725000000000000000001 /* AppLocalization.swift */,
+				F10000000000000000000011 /* AppPreferences.swift */,
+				F10000000000000000000030 /* AppUpdateController.swift */,
+				F10000000000000000000015 /* AstaSansFont.swift */,
+				4715B244EE5BA1D1DD18EA8C /* BrandAnnouncement.swift */,
+				F10000000000000000000001 /* QuotaViewApp.swift */,
+				F10000000000000000000020 /* QuotaViewWidgetSnapshotWriter.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9AD73E825B5B89A5BB8A0FFE /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B3F50765A2E02DDD955120C6 /* ActivitySingleLineTextView.swift */,
+				F48800000000000000000001 /* CodexActivityConnectionPresentation.swift */,
+				F48800000000000000000003 /* CodexActivityCopy.swift */,
+				F1000000000000000000002D /* CodexActivityIslandViews.swift */,
+				A05200000000000000000002 /* CodexMultitaskIsland.swift */,
+				B51A7C7235A640283711C56F /* IslandBoardChrome.swift */,
+				6CADD901EF9DE5F230E072C3 /* IslandBoardView.swift */,
+				BA932BFC08034E258C123E50 /* IslandHiddenMenuBar.swift */,
+				F07500000000000000000031 /* IslandMarkdownResult.swift */,
+				F07300000000000000000090 /* IslandResetPage.swift */,
+				ED985B17BA5AF7F3F96F34E3 /* IslandResetTicket.swift */,
+				F07300000000000000000007 /* IslandScrollingText.swift */,
+				BD1E06FDFF407281819FFE79 /* IslandTaskCardView.swift */,
+				F07300000000000000000009 /* IslandTaskDetail.swift */,
+				F0730000000000000000000A /* IslandTaskScrolling.swift */,
+				9DBFE18E073F48FE5E015A32 /* IslandUsageBento.swift */,
+				F8A040EB69AB4B35808750BE /* IslandMediaControls.swift */,
+				F8A040EB69AB4B35808750C1 /* IslandMediaAudioTap.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		3AF1BB982640247D2F05CA8F /* Effects */ = {
+			isa = PBXGroup;
+			children = (
+				CC2920A597CE34B515514109 /* ActivityIslandCompletionViews.swift */,
+				34C44B20C1D848FEECDAF1DF /* ActivityOrbMetalView.swift */,
+				F50000000000000000000001 /* CodexActivityIslandMotion.swift */,
+				F10000000000000000000031 /* CodexActivityRippleGlow.swift */,
+				A05200000000000000000003 /* CodexMultitaskIslandMotion.swift */,
+				F094000000000000000000B1 /* IslandCardCompletion.swift */,
+				F09200000000000000000003 /* IslandResetDust.swift */,
+				F10000000000000000000033 /* StateSmokeMetalView.swift */,
+				7D761CD8974A6E74D7F4342A /* StateSmokeSimulation.swift */,
+			);
+			path = Effects;
+			sourceTree = "<group>";
+		};
+		F5BB29B376D0EBB468A7213A /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				C20746FCD6F868CF85CF6579 /* CodexActivityIslandController.swift */,
+				43BCDEDEAFBFF5E150942F47 /* CodexActivityIslandGeometry.swift */,
+				AF421910CBB845D6902DB70A /* CodexResetController.swift */,
+				F09400000000000000000321 /* IslandConversationNavigation.swift */,
+				0E7E3D9A9C2856622C7D2250 /* IslandNotchWindow.swift */,
+				8AF54D3D4AE14B3381E99D49 /* IslandSystemControls.swift */,
+				A20C68F1BB954E6FBBF003AE /* IslandSystemMediaKey.swift */,
+				A20C68F1BB954E6FBBF003B0 /* IslandKeyboardBacklight.swift */,
+				BA932BFC08034E258C123E30 /* IslandMenuBarController.swift */,
+				F07300000000000000000008 /* IslandSession.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		F21D2FA65CA79030BB6B1662 /* Adapters */ = {
+			isa = PBXGroup;
+			children = (
+				A689526F764D8B1E52776E9D /* AntigravityAgentAdapter.swift */,
+				AF3D5E18ABEE96C509980E3D /* DevinAgentAdapter.swift */,
+				F289CE4569AAC0575D76630B /* GenericHookAgentAdapter.swift */,
+				7FA53CE1CEAB4D44AC6CD807 /* DSHInteractionAdapter.swift */,
+				1C02DEB7A5194B7B9F0C7A63 /* OpenCodeInteractionAdapter.swift */,
+			);
+			path = Adapters;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000001 /* QuotaView */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000000002 /* Build configuration list for PBXNativeTarget "QuotaView" */;
+			buildPhases = (
+				S10000000000000000000001 /* Sources */,
+				D10000000000000000000001 /* Frameworks */,
+				D20000000000000000000001 /* Embed Frameworks */,
+				R10000000000000000000001 /* Resources */,
+				D20000000000000000000002 /* Embed App Extensions */,
+				D20000000000000000000003 /* Embed Helpers */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				T10000000000000000000001 /* PBXTargetDependency */,
+				T10000000000000000000003 /* PBXTargetDependency */,
+				T10000000000000000000004 /* PBXTargetDependency */,
+			);
+			name = QuotaView;
+			packageProductDependencies = (
+				P20000000000000000000001 /* Sparkle */,
+				P20000000000000000000002 /* Yams */,
+			);
+			productName = QuotaView;
+			productReference = F1000000000000000000000F /* NotchGauge.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000002 /* QuotaViewCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000000003 /* Build configuration list for PBXNativeTarget "QuotaViewCore" */;
+			buildPhases = (
+				S10000000000000000000002 /* Sources */,
+				D10000000000000000000002 /* Frameworks */,
+				R10000000000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuotaViewCore;
+			productName = QuotaViewCore;
+			productReference = F1000000000000000000000E /* QuotaViewCore.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		A10000000000000000000003 /* QuotaViewTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000000004 /* Build configuration list for PBXNativeTarget "QuotaViewTests" */;
+			buildPhases = (
+				S10000000000000000000003 /* Sources */,
+				D10000000000000000000003 /* Frameworks */,
+				R10000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				T10000000000000000000002 /* PBXTargetDependency */,
+				T734803BB30B421280CC7A00 /* PBXTargetDependency */,
+			);
+			name = QuotaViewTests;
+			productName = QuotaViewTests;
+			productReference = F10000000000000000000010 /* QuotaViewTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A10000000000000000000004 /* QuotaViewWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000000005 /* Build configuration list for PBXNativeTarget "QuotaViewWidgetExtension" */;
+			buildPhases = (
+				S10000000000000000000004 /* Sources */,
+				D10000000000000000000004 /* Frameworks */,
+				R10000000000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuotaViewWidgetExtension;
+			productName = QuotaViewWidgetExtension;
+			productReference = F10000000000000000000028 /* QuotaViewWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000000005 /* QuotaViewActivityHook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000000006 /* Build configuration list for PBXNativeTarget "QuotaViewActivityHook" */;
+			buildPhases = (
+				S10000000000000000000005 /* Sources */,
+				D10000000000000000000005 /* Frameworks */,
+				R10000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuotaViewActivityHook;
+			productName = QuotaViewActivityHook;
+			productReference = F1000000000000000000002F /* QuotaViewActivityHook */;
+			productType = "com.apple.product-type.tool";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
+				TargetAttributes = {
+					A10000000000000000000001 = {
+						CreatedOnToolsVersion = 26.6;
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups = {
+								enabled = 1;
+							};
+						};
+					};
+					A10000000000000000000002 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A10000000000000000000003 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					A10000000000000000000004 = {
+						CreatedOnToolsVersion = 26.6;
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups = {
+								enabled = 1;
+							};
+							com.apple.Sandbox = {
+								enabled = 1;
+							};
+						};
+					};
+					A10000000000000000000005 = {
+						CreatedOnToolsVersion = 26.6;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = L10000000000000000000001 /* Build configuration list for PBXProject "QuotaView" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				zh_CN,
+			);
+			mainGroup = G10000000000000000000001;
+			packageReferences = (
+				P10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				P10000000000000000000002 /* XCRemoteSwiftPackageReference "Yams" */,
+			);
+			productRefGroup = G10000000000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000001 /* QuotaView */,
+				A10000000000000000000002 /* QuotaViewCore */,
+				A10000000000000000000003 /* QuotaViewTests */,
+				A10000000000000000000004 /* QuotaViewWidgetExtension */,
+				A10000000000000000000005 /* QuotaViewActivityHook */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		R10000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1B8334E7B215F8E2A9879CDF /* CodexActivityStateSmokeShader.txt in Resources */,
+				B0730000000000000000000C /* CodexProviderIcon.png in Resources */,
+				B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */,
+				B07400000000000000000001 /* CodexAgentAvatars in Resources */,
+				B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */,
+				B08725000000000000000002 /* AppTranslations.json in Resources */,
+				B07700000000000000000011 /* ProviderIcons.xcassets in Resources */,
+				B08730000000000000000001 /* ProviderIconNotices.txt in Resources */,
+				B1D500000000000000000027 /* YamsNotices.txt in Resources */,
+				B10000000000000000000005 /* Assets.xcassets in Resources */,
+				B10000000000000000000013 /* Fonts in Resources */,
+				B1000000000000000000002E /* CodexActivityRippleGlowShader.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R10000000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R10000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R10000000000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000022 /* Localizable.xcstrings in Resources */,
+                B08725000000000000000004 /* AppTranslations.json in Resources */,
+				B10000000000000000000024 /* Fonts in Resources */,
+				B10000000000000000000025 /* WidgetAssets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		R10000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		S10000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1E02C411FB38412924200F2 /* ActivityTitleCache.swift in Sources */,
+				F6AC1D9D101787E4C06B850F /* MultitaskEntryScheduler.swift in Sources */,
+				DC4A6ECD425ACADDF291C617 /* SubagentActivityTracker.swift in Sources */,
+				91294080B9D5FE3DD08B3F79 /* AntigravityAgentAdapter.swift in Sources */,
+				0600810272C1C5F41C8BD3F0 /* DevinAgentAdapter.swift in Sources */,
+				7B4BFDF4CF0D27B8E88C8DB6 /* GenericHookAgentAdapter.swift in Sources */,
+				7A297A76C6AF914442BCE2E9 /* NativeAgentHookContext.swift in Sources */,
+				2B2D77B0C4F6522288DEC1CD /* CodexActivityIslandController.swift in Sources */,
+				368111F65F13A20B88CB82A0 /* CodexActivityIslandGeometry.swift in Sources */,
+				CE31C55DFB2BE8CC62441A00 /* IslandNotchWindow.swift in Sources */,
+				2E84A95D64B746A1A28CE80F /* IslandSystemControls.swift in Sources */,
+				A20C68F1BB954E6FBBF003AF /* IslandSystemMediaKey.swift in Sources */,
+				A20C68F1BB954E6FBBF003B1 /* IslandKeyboardBacklight.swift in Sources */,
+				BA932BFC08034E258C123E31 /* IslandMenuBarController.swift in Sources */,
+				16AE8A4E9B41B4836736A129 /* ActivityIslandCompletionViews.swift in Sources */,
+				CD638C8EB40B9BD1CB790D74 /* ActivityOrbMetalView.swift in Sources */,
+				D2DF13F2B76A7C2A41CC4121 /* StateSmokeSimulation.swift in Sources */,
+				17B7C476C26D12261C3DB081 /* IslandUsageChartCache.swift in Sources */,
+				F288979CE006085BB019B8AE /* ActivitySingleLineTextView.swift in Sources */,
+				2C822A57EF09EB80C4D4BF09 /* IslandBoardChrome.swift in Sources */,
+				6CC05755B6B8813E6F891FC8 /* IslandBoardView.swift in Sources */,
+				BA932BFC08034E258C123E51 /* IslandHiddenMenuBar.swift in Sources */,
+				32A34377F122FF2D28F7B0B2 /* IslandResetTicket.swift in Sources */,
+				7141AA2EE7E9D720A565B3D6 /* IslandTaskCardView.swift in Sources */,
+				C0830AECF0FD2B7515C0E1E2 /* IslandUsageBento.swift in Sources */,
+				F8A040EB69AB4B35808750BD /* IslandMediaControls.swift in Sources */,
+				F8A040EB69AB4B35808750C0 /* IslandMediaAudioTap.swift in Sources */,
+				2C841B49B54918A3BB55E04E /* SettingsAboutPage.swift in Sources */,
+				48C756061BA85B21ADB6976E /* SettingsCardsPage.swift in Sources */,
+				5FD5F40635716B8F6FAA22FB /* SettingsConnectionsPage.swift in Sources */,
+				3AA29BE0F4F3C21CAF1D0655 /* SettingsDesignSystem.swift in Sources */,
+				966E04867B8F1D7DF79C94DF /* SettingsGeneralPage.swift in Sources */,
+				BA932BFC08034E258C123E41 /* SettingsMenuBarPage.swift in Sources */,
+				DC1C4DDA0BB58E5D7DF911A6 /* SettingsIslandPage.swift in Sources */,
+				5D1B621A0BDE7ADA654EA9F1 /* SettingsIslandPreview.swift in Sources */,
+				2C1ABFD50E38DAD86BCE7686 /* SettingsProxyPage.swift in Sources */,
+				820E9587D69483973B6C6315 /* SettingsUsagePage.swift in Sources */,
+				B0730000000000000000000A /* IslandTaskScrolling.swift in Sources */,
+				B07300000000000000000009 /* IslandTaskDetail.swift in Sources */,
+				B07500000000000000000031 /* IslandMarkdownResult.swift in Sources */,
+				B07300000000000000000008 /* IslandSession.swift in Sources */,
+				B2AA26A2AB20474F17057C4A /* ClaudeCodeSettingsView.swift in Sources */,
+				354528488112B0F1B3C6AC88 /* ClaudeCodeRuntime.swift in Sources */,
+				097A0B95FDBE28D1E79D3247 /* AgentIntegrationSettings.swift in Sources */,
+				10AF17967D6FFCBC3878A583 /* NativeAgentRuntime.swift in Sources */,
+				F124AA046A000A1231449201 /* AntigravityHistory.swift in Sources */,
+				F125BB046A000A1231459401 /* CodexDesktopQuestionInput.swift in Sources */,
+				F124AA046A000A1231449301 /* AntigravityDesktopApproval.swift in Sources */,
+				A047AE046A000A1231449201 /* AgentQuota.swift in Sources */,
+				B047AE046A000A1231449201 /* NativeQuotaClient.swift in Sources */,
+				AD26CA070000009701000001 /* ClaudeTerminalNavigation.swift in Sources */,
+				C047AE046A000A1231449201 /* NativeQuotaResponse.swift in Sources */,
+				42AB862663C04DE29160BCF6 /* NativeAgentHookNormalizer.swift in Sources */,
+				AD26CA070000009701000003 /* ClaudeConversationHost.swift in Sources */,
+				D391B1200000000000000001 /* DevinSessionUsage.swift in Sources */,
+				8CC1FE7DA176DCABD3EEA6AF /* NativeAgentDSHPlugin.swift in Sources */,
+				D58A00100000000000000001 /* DSHApproval.swift in Sources */,
+				1D987DF90941E45054B0CEB3 /* NativeAgentOpenCodePlugin.swift in Sources */,
+				424E3B3C329C42C7BD1F672A /* DSHInteractionAdapter.swift in Sources */,
+				F7A949BC4A7A431AAB0CB333 /* OpenCodeInteractionAdapter.swift in Sources */,
+				A7CFAFDF0D4A7FAC16D5FD3A /* NativeAgentInstaller.swift in Sources */,
+				B5E96731E5F9B63F719B27A3 /* NativeAgentExternalInstaller.swift in Sources */,
+				7DDA0E9B06AA13280259185D /* ClaudeCodeApproval.swift in Sources */,
+				523231D07E2001C0EC71AA1C /* ClaudeCodeInstaller.swift in Sources */,
+				7BAC727FCD13404E2C8C907B /* ClaudeCodeBridge.swift in Sources */,
+				B07300000000000000000007 /* IslandScrollingText.swift in Sources */,
+				B07300000000000000000006 /* IslandPresentationModels.swift in Sources */,
+				B09400000000000000000321 /* IslandConversationNavigation.swift in Sources */,
+				B07300000000000000000005 /* IslandLiveStore.swift in Sources */,
+				3A7938ADC29C4B0B8FC551A8 /* IslandRequestLifecycle.swift in Sources */,
+				B07300000000000000000004 /* IslandBoardState.swift in Sources */,
+				B094000000000000000000B1 /* IslandCardCompletion.swift in Sources */,
+				B07300000000000000000090 /* IslandResetPage.swift in Sources */,
+				B09200000000000000000003 /* IslandResetDust.swift in Sources */,
+				B07300000000000000000003 /* IslandApprovalTypedContent.swift in Sources */,
+				B07300000000000000000002 /* IslandApprovalProtocol.swift in Sources */,
+				B07300000000000000000001 /* IslandApproval.swift in Sources */,
+				9D75AF4DF5A10AA66CC69E9A /* BrandAnnouncement.swift in Sources */,
+				B10000000000000000000001 /* QuotaViewApp.swift in Sources */,
+				B1000000000000000000002B /* AppUpdateController.swift in Sources */,
+				B10000000000000000000002 /* CodexStatusStore.swift in Sources */,
+				F2CFC972219747DA80425E15 /* CodexResetController.swift in Sources */,
+				B1000000000000000000000D /* AppPreferences.swift in Sources */,
+				B08725000000000000000001 /* AppLocalization.swift in Sources */,
+				B1000000000000000000000F /* SettingsShellView.swift in Sources */,
+				B10000000000000000000010 /* SettingsWindowController.swift in Sources */,
+				B10000000000000000000011 /* AstaSansFont.swift in Sources */,
+				B10000000000000000000012 /* EstimatedCostChartModel.swift in Sources */,
+				B1000000000000000000001A /* CurrentCodexPresentation.swift in Sources */,
+				B1000000000000000000001C /* QuotaViewWidgetSnapshotWriter.swift in Sources */,
+				B1000000000000000000001D /* WidgetSnapshot.swift in Sources */,
+				B10000000000000000000027 /* CodexActivityRuntime.swift in Sources */,
+				B05200000000000000000003 /* CodexMultitaskIslandMotion.swift in Sources */,
+				B05200000000000000000002 /* CodexMultitaskIsland.swift in Sources */,
+				B05200000000000000000001 /* CodexActivityMultitaskState.swift in Sources */,
+				B48800000000000000000005 /* CodexActivityHookSupport.swift in Sources */,
+				B48800000000000000000004 /* CodexActivityBridges.swift in Sources */,
+				B48800000000000000000003 /* CodexActivityCopy.swift in Sources */,
+				B48800000000000000000002 /* CodexActivityStore.swift in Sources */,
+				B48800000000000000000001 /* CodexActivityConnectionPresentation.swift in Sources */,
+				B10000000000000000000028 /* CodexActivityIslandViews.swift in Sources */,
+				B50000000000000000000001 /* CodexActivityIslandMotion.swift in Sources */,
+				B1000000000000000000002D /* CodexActivityRippleGlow.swift in Sources */,
+				B1000000000000000000002F /* StateSmokeMetalView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8465EE7F8E52F8799C024713 /* ClaudeCodeUsage.swift in Sources */,
+				8389AE5F5B3CC1FAD5B1167D /* ClaudeCodeTranscript.swift in Sources */,
+				916489B01D97822C2A04FCF0 /* ClaudeCodePricing.swift in Sources */,
+				B0730000000000000000000B /* CodexLocalPublicContent.swift in Sources */,
+				B10000000000000000000033 /* CodexLocalRolloutActivityClient.swift in Sources */,
+				B48800000000000000000011 /* CodexLocalRolloutDiscovery.swift in Sources */,
+				B48800000000000000000012 /* CodexLocalActivityRecovery.swift in Sources */,
+				B10000000000000000000039 /* CodexActivityTaskIdentity.swift in Sources */,
+				B07300000000000000000013 /* CodexLocalExecutionMetadata.swift in Sources */,
+				B07300000000000000000014 /* CodexActivitySubagentIdentity.swift in Sources */,
+				B10000000000000000000031 /* CodexAppServerActivityNotificationDecoder.swift in Sources */,
+				B07300000000000000000011 /* CodexDesktopIPCClient.swift in Sources */,
+				B07300000000000000000012 /* CodexDesktopRequestProjection.swift in Sources */,
+				B10000000000000000000032 /* CodexSharedAppServerActivityClient.swift in Sources */,
+				B10000000000000000000052 /* SOCKS5HTTPBridge.swift in Sources */,
+				B10000000000000000000051 /* ProxyConfiguration.swift in Sources */,
+				B10000000000000000000006 /* CodexAppServerClient.swift in Sources */,
+				4B5D766802074B5BA765B2E2 /* CodexRateLimitReset.swift in Sources */,
+				B10000000000000000000007 /* CodexExecutableLocator.swift in Sources */,
+				B10000000000000000000008 /* CodexModels.swift in Sources */,
+				B10000000000000000000015 /* DomainModels.swift in Sources */,
+				B10000000000000000000016 /* ProviderArchitecture.swift in Sources */,
+				B10000000000000000000017 /* RefreshCoordinator.swift in Sources */,
+				B10000000000000000000018 /* AccountOperations.swift in Sources */,
+				B10000000000000000000019 /* CodexProviderAdapter.swift in Sources */,
+				B10000000000000000000026 /* CodexActivityModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8CFDE9DBF8AB09BDC1C0436 /* ClaudeCodeSupportTests.swift in Sources */,
+				B10000000000000000000009 /* CodexAppServerClientTests.swift in Sources */,
+				B1000000000000000000000A /* CodexModelsTests.swift in Sources */,
+				B1000000000000000000001B /* ArchitectureTests.swift in Sources */,
+				B734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000023 /* AstaSansFont.swift in Sources */,
+				B1000000000000000000001E /* WidgetSnapshot.swift in Sources */,
+				B1000000000000000000001F /* QuotaViewWidget.swift in Sources */,
+                B08725000000000000000003 /* AppLocalization.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		S10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C1A0DE000000000000000002 /* ClaudeCodeHookMode.swift in Sources */,
+				B10000000000000000000029 /* main.swift in Sources */,
+				B10000000000000000000030 /* PlanProgressParser.swift in Sources */,
+				5C56C929A6ED683B94977A0D /* NativeAgentHookNormalizer.swift in Sources */,
+				AD26CA070000009701000004 /* ClaudeConversationHost.swift in Sources */,
+				D391B1200000000000000002 /* DevinSessionUsage.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		T10000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000002 /* QuotaViewCore */;
+			targetProxy = C10000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		T10000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000002 /* QuotaViewCore */;
+			targetProxy = C10000000000000000000002 /* PBXContainerItemProxy */;
+		};
+		T10000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000004 /* QuotaViewWidgetExtension */;
+			targetProxy = C10000000000000000000003 /* PBXContainerItemProxy */;
+		};
+		T10000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000005 /* QuotaViewActivityHook */;
+			targetProxy = C10000000000000000000004 /* PBXContainerItemProxy */;
+		};
+		T734803BB30B421280CC7A00 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000001 /* QuotaView */;
+			targetProxy = C734803BB30B421280CC7A00 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		X10000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		X10000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		X10000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000A /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		X10000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000A /* App.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		X10000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000B /* Core.xcconfig */;
+			buildSettings = {
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		X10000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000B /* Core.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		X10000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000C /* Tests.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		X10000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F1000000000000000000000C /* Tests.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		X10000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000024 /* Widget.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		X1000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000024 /* Widget.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		X1000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		X1000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_HARDENED_RUNTIME = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		L10000000000000000000001 /* Build configuration list for PBXProject "QuotaView" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000000000000000000001 /* Debug */,
+				X10000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000000002 /* Build configuration list for PBXNativeTarget "QuotaView" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000000000000000000003 /* Debug */,
+				X10000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000000003 /* Build configuration list for PBXNativeTarget "QuotaViewCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000000000000000000005 /* Debug */,
+				X10000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000000004 /* Build configuration list for PBXNativeTarget "QuotaViewTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000000000000000000007 /* Debug */,
+				X10000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000000005 /* Build configuration list for PBXNativeTarget "QuotaViewWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X10000000000000000000009 /* Debug */,
+				X1000000000000000000000A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000000006 /* Build configuration list for PBXNativeTarget "QuotaViewActivityHook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				X1000000000000000000000B /* Debug */,
+				X1000000000000000000000C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		P10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.9.2;
+			};
+		};
+		P10000000000000000000002 /* XCRemoteSwiftPackageReference "Yams" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jpsim/Yams";
+			requirement = {
+				kind = exactVersion;
+				version = 6.2.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		P20000000000000000000001 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		P20000000000000000000002 /* Yams */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000002 /* XCRemoteSwiftPackageReference "Yams" */;
+			productName = Yams;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E10000000000000000000001 /* Project object */;
+}

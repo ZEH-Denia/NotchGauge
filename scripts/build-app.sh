@@ -1,0 +1,157 @@
+#!/bin/zsh
+
+set -euo pipefail
+
+if [[ $# -gt 1 || ( $# == 1 && "$1" != "--preview" ) ]]; then
+    print -u2 "Usage: $0 [--preview]"
+    exit 2
+fi
+
+repo="${0:A:h:h}"
+cd "$repo"
+info="$repo/Support/Info.plist"
+derived="${NOTCHGAUGE_DERIVED_DATA:-$repo/.build/notchgauge-distribution}"
+dist="$repo/dist"
+
+plist_value() {
+    /usr/libexec/PlistBuddy -c "Print :$2" "$1"
+}
+
+version="$(plist_value "$info" CFBundleShortVersionString)"
+build="$(plist_value "$info" QuotaViewDisplayBuildNumber)"
+internal_build="$(plist_value "$info" CFBundleVersion)"
+release_name="NotchGauge-v$version-build.$build"
+team="${NOTCHGAUGE_TEAM_ID:-}"
+identity="${CODESIGN_IDENTITY:-}"
+profile="${NOTARY_PROFILE:-}"
+sign_options=(--force)
+
+if [[ "${1:-}" == "--preview" ]]; then
+    release_name="$release_name-preview"
+    group=group.com.zeh.notchgauge
+    sign_options+=(--sign - --timestamp=none)
+else
+    if [[ -z "$identity" || -z "$profile" || ! "$team" =~ '^[A-Z0-9]{10}$' ]]; then
+        print -u2 "Distribution requires CODESIGN_IDENTITY, NOTARY_PROFILE and NOTCHGAUGE_TEAM_ID."
+        print -u2 "Use --preview for an ad-hoc-signed preview without Apple notarization."
+        exit 2
+    fi
+    inventory="$(security find-identity -v -p codesigning)"
+    if ! print -r -- "$inventory" | awk -v id="$identity" '
+        /Developer ID Application:/ && ($2 == id || index($0, "\"" id "\"")) { found++ }
+        END { exit(found != 1) }
+    '; then
+        print -u2 "Provide one valid Developer ID Application identity."
+        exit 2
+    fi
+    group="$team.com.zeh.notchgauge.shared"
+    sign_options+=(--sign "$identity" --options runtime --timestamp)
+fi
+
+mkdir -p "$dist"
+archive="$dist/$release_name.zip"
+checksum="$archive.sha256"
+if [[ -e "$archive" || -e "$checksum" ]]; then
+    print -u2 "Archive or checksum already exists. Increment the build number."
+    exit 2
+fi
+
+stage="$(mktemp -d "$dist/.stage.XXXXXX")"
+trap 'rm -r -- "$stage"' EXIT
+
+xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Release \
+    -xcconfig Configs/Distribution.xcconfig -destination 'generic/platform=macOS' \
+    -derivedDataPath "$derived" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+    NOTCHGAUGE_TEAM_ID="$team" NOTCHGAUGE_APP_GROUP_ID="$group" build
+
+app="$stage/NotchGauge.app"
+/usr/bin/ditto "$derived/Build/Products/Release/NotchGauge.app" "$app"
+contents="$app/Contents"
+frameworks="$contents/Frameworks"
+resources="$contents/Resources"
+widget="$contents/PlugIns/QuotaViewWidgetExtension.appex"
+helper="$contents/Helpers/QuotaViewActivityHook"
+sparkle="$frameworks/Sparkle.framework/Versions/B"
+
+install -m 0644 LICENSE "$resources/LICENSE"
+install -m 0644 LICENSES/MIT.txt "$resources/QuotaView-Legacy-MIT.txt"
+"$repo/scripts/build-media-adapter.sh" "$app"
+
+codesign "${sign_options[@]}" "$sparkle/XPCServices/Installer.xpc"
+codesign "${sign_options[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"
+codesign "${sign_options[@]}" "$sparkle/Autoupdate"
+codesign "${sign_options[@]}" "$sparkle/Updater.app"
+for framework in "$frameworks"/*.framework; do
+    codesign "${sign_options[@]}" "$framework"
+done
+codesign "${sign_options[@]}" "$helper"
+
+sign_with_group() {
+    local bundle="$1" entitlements="$stage/${2:t}"
+    cp "$2" "$entitlements"
+    /usr/libexec/PlistBuddy -c "Set :com.apple.security.application-groups:0 $group" "$entitlements"
+    codesign "${sign_options[@]}" --entitlements "$entitlements" "$bundle"
+}
+
+sign_with_group "$widget" Support/QuotaViewWidget.entitlements
+sign_with_group "$app" Support/QuotaView.entitlements
+
+if [[ "${1:-}" != "--preview" ]]; then
+    details="$(codesign -dv --verbose=4 "$app" 2>&1)"
+    if ! print -r -- "$details" | grep -Fxq "TeamIdentifier=$team"; then
+        print -u2 "Signing certificate does not match NOTCHGAUGE_TEAM_ID."
+        exit 3
+    fi
+    /usr/bin/ditto -c -k --keepParent "$app" "$stage/notary.zip"
+    xcrun notarytool submit "$stage/notary.zip" --keychain-profile "$profile" --wait
+    xcrun stapler staple "$app"
+fi
+
+/usr/bin/ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$release_name.zip"
+/usr/bin/ditto -x -k "$stage/$release_name.zip" "$stage/verify"
+verified="$stage/verify/NotchGauge.app"
+verified_contents="$verified/Contents"
+verified_widget="$verified_contents/PlugIns/QuotaViewWidgetExtension.appex/Contents"
+app_info="$verified_contents/Info.plist"
+widget_info="$verified_widget/Info.plist"
+
+codesign --verify --deep --strict "$verified"
+[[ "$(plist_value "$app_info" CFBundleIdentifier)" == com.zeh.notchgauge ]]
+[[ "$(plist_value "$widget_info" CFBundleIdentifier)" == com.zeh.notchgauge.widget ]]
+[[ "$(plist_value "$app_info" NSHumanReadableCopyright)" == "© 2026 ZEH-Denia" ]]
+[[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == false ]]
+if plist_value "$app_info" SUFeedURL >/dev/null 2>&1 || plist_value "$app_info" SUPublicEDKey >/dev/null 2>&1; then
+    print -u2 "This distribution has no configured automatic update channel."
+    exit 3
+fi
+for plist in "$app_info" "$widget_info"; do
+    [[ "$(plist_value "$plist" CFBundleShortVersionString)" == "$version" ]]
+    [[ "$(plist_value "$plist" CFBundleVersion)" == "$internal_build" ]]
+    [[ "$(plist_value "$plist" QuotaViewDisplayBuildNumber)" == "$build" ]]
+    [[ "$(plist_value "$plist" QuotaViewAppGroupIdentifier)" == "$group" ]]
+done
+for executable in \
+    "$verified_contents/MacOS/QuotaView" \
+    "$verified_widget/MacOS/QuotaViewWidgetExtension" \
+    "$verified_contents/Helpers/QuotaViewActivityHook" \
+    "$verified_contents/Frameworks/Sparkle.framework/Versions/B/Sparkle" \
+    "$verified_contents/Frameworks/QuotaViewCore.framework/Versions/A/QuotaViewCore" \
+    "$verified_contents/Frameworks/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter"; do
+    architectures="$(/usr/bin/lipo -archs "$executable")"
+    [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
+done
+for resource in AppIcon.icns Assets.car LICENSE QuotaView-Legacy-MIT.txt MediaRemoteAdapter-LICENSE.txt mediaremote-adapter.pl; do
+    [[ -s "$verified_contents/Resources/$resource" ]]
+done
+/usr/bin/perl -c "$verified_contents/Resources/mediaremote-adapter.pl"
+
+if [[ "${1:-}" != "--preview" ]]; then
+    xcrun stapler validate "$verified"
+    syspolicy_check distribution "$verified"
+fi
+
+(cd "$stage" && shasum -a 256 "$release_name.zip" > "$release_name.zip.sha256")
+mv -- "$stage/$release_name.zip" "$archive"
+mv -- "$stage/$release_name.zip.sha256" "$checksum"
+print -r -- "$archive"

@@ -1,0 +1,9 @@
+#include "Shared.xcconfig"
+
+PRODUCT_NAME = QuotaViewTests
+PRODUCT_BUNDLE_IDENTIFIER = com.quotaview.tests
+GENERATE_INFOPLIST_FILE = YES
+SKIP_INSTALL = YES
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/NotchGauge.app/Contents/MacOS/QuotaView
+BUNDLE_LOADER = $(TEST_HOST)
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks @loader_path/Frameworks @loader_path/../Frameworks
