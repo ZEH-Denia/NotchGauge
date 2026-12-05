@@ -1,0 +1,6 @@
+Prior releases included 28 avatar images from the dark avatar palette in OpenAI Codex.
+The images are third-party artwork outside the scope of the QuotaView project license.
+NotchGauge 1.0.1 shows a system icon instead of bundling those images.
+
+Provenance and source asset hashes:
+docs/reference/codex-agent-avatar-provenance.json

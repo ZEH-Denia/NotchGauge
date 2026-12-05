@@ -102,26 +102,8 @@ private struct IslandOperationLine: View {
     }
 }
 
-// Codex's native dark avatar palette, selected by its raw thread-ID hash in Core.
-// Keep the provider badge fixed; only the complete child activity line scrolls.
-@MainActor
-enum IslandSubagentAvatarImages {
-    private static var images: [Int: NSImage] = [:]
-    static func image(for avatar: CodexActivitySubagentAvatar) -> NSImage? {
-        if let image = images[avatar.paletteIndex] { return image }
-        #if SWIFT_PACKAGE
-        let bundle = Bundle.module
-        #else
-        let bundle = Bundle.main
-        #endif
-        guard let url = bundle.url(forResource: avatar.assetName, withExtension: "png", subdirectory: "CodexAgentAvatars"),
-              let image = NSImage(contentsOf: url) else { return nil }
-        images[avatar.paletteIndex] = image
-        return image
-    }
-}
-
 struct IslandSubagentStrip: View {
+    private static let childMarker = NSImage(systemSymbolName: "person.crop.circle.fill", accessibilityDescription: nil)
     @Environment(\.appLanguage) private var appLanguage
     let children: [IslandSubagentPresentation]
     let english: Bool
@@ -144,7 +126,7 @@ struct IslandSubagentStrip: View {
         }
         for (index, child) in children.enumerated() {
             if index > 0 { spacer(24) }
-            if let avatar = child.avatar, let image = IslandSubagentAvatarImages.image(for: avatar) {
+            if child.avatar != nil, let image = childMarker {
                 spacer(14, image: image)
                 append(" ")
             }

@@ -28,7 +28,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
     func testAgentDragPreviewCrossesMidpointsAndHoldsItsGapUntilReversed() {
         let order: [IslandAgentProvider] = [.codex, .claudeCode, .dsh, .kimiCode]
         let heights: [IslandAgentProvider: CGFloat] = [.claudeCode: 72]
-        var preview = AgentReorderPreview(agent: .codex, order: order)
+        var preview = SettingsReorderPreview(item: .codex, order: order)
 
         preview.update(at: 88, heights: heights)
         XCTAssertEqual(preview.order, order)
@@ -54,11 +54,11 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let preferences = AppPreferences(defaults: defaults)
         let original = preferences.agentSettingsOrder
-        var preview = AgentReorderPreview(agent: .devinCLI, order: original)
+        var preview = SettingsReorderPreview(item: .devinCLI, order: original)
         preview.update(at: 0, heights: [:])
         XCTAssertEqual(preferences.agentSettingsOrder, original)
         XCTAssertNil(defaults.object(forKey: "preferences.settings.agentOrder"))
-        preferences.moveAgentInSettings(preview.agent, to: try XCTUnwrap(preview.target))
+        preferences.moveAgentInSettings(preview.item, to: try XCTUnwrap(preview.target))
         XCTAssertEqual(preferences.agentSettingsOrder, preview.order)
         XCTAssertEqual(AppPreferences(defaults: defaults).agentSettingsOrder, preview.order)
     }

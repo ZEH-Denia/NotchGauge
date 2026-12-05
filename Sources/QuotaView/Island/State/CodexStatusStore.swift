@@ -27,6 +27,9 @@ final class CodexStatusStore: ObservableObject {
     private let widgetSnapshotWriter: QuotaViewWidgetSnapshotWriter
     private weak var preferences: AppPreferences?
     private var pollingTask: Task<Void, Never>?
+    private var isPolling = false
+    private var retryDelay = Duration.seconds(10)
+    private let sleepForPolling: @Sendable (Duration) async throws -> Void
     private var demandCancellable: AnyCancellable?
     private var widgetLocaleCancellable: AnyCancellable?
     lazy var resetController: CodexResetController = {
@@ -48,11 +51,13 @@ final class CodexStatusStore: ObservableObject {
         demoExecutor: any QuotaActionExecutor =
             DemoQuotaActionExecutor(),
         widgetSnapshotWriter: QuotaViewWidgetSnapshotWriter? = nil,
+        sleepForPolling: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         proxyClientFactory: @escaping @Sendable (ProxyConfiguration) -> CodexAppServerClient = {
             CodexAppServerClient(proxyConfiguration: $0)
         }
     ) {
         self.proxyClientFactory = proxyClientFactory
+        self.sleepForPolling = sleepForPolling
         let provider = provider ?? CodexProviderAdapter(client:
             proxyClientFactory(preferences?.proxyConfiguration ?? .default))
         let showsTokenUsage = preferences.map {
@@ -148,34 +153,31 @@ final class CodexStatusStore: ObservableObject {
     }
 
     func start() {
-        guard pollingTask == nil else {
-            return
-        }
+        guard !isPolling else { return }
+        isPolling = true
+        schedulePoll(after: .zero, reason: .startup)
+    }
 
+    private func schedulePoll(after delay: Duration, reason: RefreshReason = .background) {
+        guard isPolling else { return }
+        pollingTask?.cancel()
         pollingTask = Task { [weak self] in
-            let clock = ContinuousClock()
-            var nextTick = clock.now
-            var isFirstRefresh = true
+            guard let sleep = self?.sleepForPolling else { return }
+            do { try await sleep(delay) } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            pollingTask = nil
+            await refresh(reason: reason, policy: .coalesce)
+        }
+    }
 
-            while !Task.isCancelled {
-                await self?.refresh(
-                    reason: isFirstRefresh ? .startup : .background,
-                    policy: .coalesce
-                )
-                isFirstRefresh = false
-
-                nextTick += .seconds(60)
-                let now = clock.now
-                if nextTick <= now {
-                    nextTick = now + .seconds(60)
-                }
-
-                do {
-                    try await clock.sleep(until: nextTick)
-                } catch {
-                    break
-                }
+    private var shouldRetrySoon: Bool {
+        switch islandUsage.state {
+        case .stale(let error), .unavailable(let error):
+            switch error {
+            case .transient, .timedOut, .unavailable, .processExited: return true
+            default: return false
             }
+        case .loading, .current: return false
         }
     }
 
@@ -183,6 +185,10 @@ final class CodexStatusStore: ObservableObject {
         reason: RefreshReason = .manual,
         policy: RefreshReplacementPolicy = .replace
     ) async {
+        // Manual refresh replaces the waiting poll.
+        pollingTask?.cancel()
+        pollingTask = nil
+        let startedAt = ContinuousClock.now
         let revision = configurationRevision
         let coordinator = self.coordinator
         let previous = providerState.latestSnapshot
@@ -240,6 +246,17 @@ final class CodexStatusStore: ObservableObject {
         if !isRefreshing,
            case .refreshing(let previous) = providerState {
             providerState = .idle(lastSnapshot: previous)
+        }
+        // Coalesced refresh callers can finish together. Arm one timer.
+        if isPolling, !stillRefreshing, pollingTask == nil {
+            if shouldRetrySoon {
+                schedulePoll(after: retryDelay)
+                retryDelay = min(retryDelay * 2, .seconds(60))
+            } else {
+                retryDelay = .seconds(10)
+                let remaining = ContinuousClock.now.duration(to: startedAt + .seconds(60))
+                schedulePoll(after: remaining > .zero ? remaining : .seconds(60))
+            }
         }
     }
 
@@ -328,6 +345,8 @@ final class CodexStatusStore: ObservableObject {
         resetController.cancelConfirmation()
         cancelProxyTest()
         configurationRevision &+= 1
+        isPolling = false
+        retryDelay = .seconds(10)
         pollingTask?.cancel()
         pollingTask = nil
         await coordinator.stop()

@@ -78,58 +78,21 @@ struct IslandBoardView: View {
                             progressEffect: state.display?.effect ?? .dropField, utilities: IslandUtilityActions(state: state))
                             .id(approval.request.id)
                     } else {
-                        if !state.tasksPrecedeMedia { taskMediaControls }
-                        Group {
-                            let layout = IslandTaskListLayout(taskIDs: state.visibleTasks.map(\.id),
-                                detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: state.rowHeights)
-                            let residents = visibility.residentTaskIDs.union(
-                                scrollLink.transitionResidents(layout: layout, viewport: state.listHeight))
-                            ScrollView(.vertical) {
-                                // A variable-height detail makes LazyVStack estimate offscreen rows
-                                // incorrectly. Exact row slots keep rail/visibility geometry deterministic;
-                                // viewport/nearby content stays mounted, with offscreen playback stopped.
-                                VStack(spacing: IslandVibeLayout.rowSpacing) {
-                                    ForEach(state.visibleTasks, id: \.id) { task in
-                                        taskGroup(task, residentTaskIDs: residents).id(task.id)
-                                    }
-                                    if state.visibleTasks.isEmpty {
-                                        Text(state.text("等待任务开始", "Waiting for tasks"))
-                                            .font(.system(size: 12)).foregroundStyle(IslandBoardStyle.muted)
-                                            .frame(maxWidth: .infinity).frame(height: IslandVibeLayout.rowHeight)
-                                    }
-                                }.padding(.leading, IslandVibeLayout.listInset)
-                                    .padding(.trailing, state.taskListTrailingInset)
-                                    .padding(.vertical, IslandVibeLayout.listVerticalInset)
-                                    .background(IslandTaskScrollConfiguration(
-                                        layout: layout,
-                                        active: state.showsExpandedContent && state.display?.visible == true,
-                                            onVisibilityChange: { visibility = $0 }, link: scrollLink, viewportHeight: state.listHeight))
-                            }.scrollIndicators(.never)
-                            .frame(height: state.listHeight)
-                            .overlay {
-                                IslandTaskEdgeOverlay(link: scrollLink)
-                                    .padding(.leading, IslandVibeLayout.listInset)
-                                    .padding(.trailing, state.taskListTrailingInset)
-                                    .allowsHitTesting(false).accessibilityHidden(true)
-                            }
-                            .overlay(alignment: .trailing) {
-                                if state.showsScrollRail {
-                                    IslandTaskScrollRailView(link: scrollLink, label: state.text("任务滚动条", "Task scrollbar"))
-                                        .frame(width: IslandVibeLayout.scrollRailWidth, height: state.listHeight - IslandVibeLayout.rowSpacing)
-                                        .padding(.trailing, IslandVibeLayout.scrollRailTrailingInset)
-                                        .padding(.bottom, IslandVibeLayout.rowSpacing)
+                        ForEach(state.expandedSectionOrder, id: \.self) { section in
+                            switch section {
+                            case .media:
+                                taskMediaControls
+                            case .tasks:
+                                taskList
+                            case .menuBar:
+                                let layout = state.hiddenMenuBarLayout
+                                if layout.height > 0 {
+                                    IslandHiddenMenuBarStrip(items: state.hiddenMenuBarItems, layout: layout,
+                                        copy: AppCopy(language: state.language)) { state.onOpenHiddenMenuBarItem?($0) }
+                                        .padding(.leading, IslandVibeLayout.listInset)
+                                        .padding(.trailing, state.taskListTrailingInset)
                                 }
                             }
-                            // Target rows are mounted in this body; native layout
-                            // restores the anchor before visibility and drawing commit.
-                        }
-                        if state.tasksPrecedeMedia { taskMediaControls }
-                        let hiddenMenuBarLayout = state.hiddenMenuBarLayout
-                        if hiddenMenuBarLayout.height > 0 {
-                            IslandHiddenMenuBarStrip(items: state.hiddenMenuBarItems, layout: hiddenMenuBarLayout,
-                                copy: AppCopy(language: state.language)) { state.onOpenHiddenMenuBarItem?($0) }
-                                .padding(.leading, IslandVibeLayout.listInset)
-                                .padding(.trailing, state.taskListTrailingInset)
                         }
                         IslandChromeFooter {
                             HStack(spacing: 12) {
@@ -210,6 +173,51 @@ struct IslandBoardView: View {
         .transaction { $0.animation = nil }
         .accessibilityHidden(compactContent ? !state.compact : state.compact)
     }
+    private var taskList: some View {
+        let layout = IslandTaskListLayout(taskIDs: state.visibleTasks.map(\.id),
+            detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: state.rowHeights)
+        let residents = visibility.residentTaskIDs.union(
+            scrollLink.transitionResidents(layout: layout, viewport: state.listHeight))
+        return ScrollView(.vertical) {
+            // A variable-height detail makes LazyVStack estimate offscreen rows
+            // incorrectly. Exact row slots keep rail/visibility geometry deterministic;
+            // viewport/nearby content stays mounted, with offscreen playback stopped.
+            VStack(spacing: IslandVibeLayout.rowSpacing) {
+                ForEach(state.visibleTasks, id: \.id) { task in
+                    taskGroup(task, residentTaskIDs: residents).id(task.id)
+                }
+                if state.visibleTasks.isEmpty {
+                    Text(state.text("等待任务开始", "Waiting for tasks"))
+                        .font(.system(size: 12)).foregroundStyle(IslandBoardStyle.muted)
+                        .frame(maxWidth: .infinity).frame(height: IslandVibeLayout.rowHeight)
+                }
+            }.padding(.leading, IslandVibeLayout.listInset)
+                .padding(.trailing, state.taskListTrailingInset)
+                .padding(.vertical, IslandVibeLayout.listVerticalInset)
+                .background(IslandTaskScrollConfiguration(
+                    layout: layout,
+                    active: state.showsExpandedContent && state.display?.visible == true,
+                    onVisibilityChange: { visibility = $0 }, link: scrollLink, viewportHeight: state.listHeight))
+        }.scrollIndicators(.never)
+        .frame(height: state.listHeight)
+        .overlay {
+            IslandTaskEdgeOverlay(link: scrollLink)
+                .padding(.leading, IslandVibeLayout.listInset)
+                .padding(.trailing, state.taskListTrailingInset)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .overlay(alignment: .trailing) {
+            if state.showsScrollRail {
+                IslandTaskScrollRailView(link: scrollLink, label: state.text("任务滚动条", "Task scrollbar"))
+                    .frame(width: IslandVibeLayout.scrollRailWidth, height: state.listHeight - IslandVibeLayout.rowSpacing)
+                    .padding(.trailing, IslandVibeLayout.scrollRailTrailingInset)
+                    .padding(.bottom, IslandVibeLayout.rowSpacing)
+            }
+        }
+        // Target rows are mounted in this body; native layout
+        // restores the anchor before visibility and drawing commit.
+    }
+
     @ViewBuilder private var taskMediaControls: some View {
         if state.taskMediaControlsHeight > 0 {
             IslandMediaControls(copy: AppCopy(language: state.language), media: media)

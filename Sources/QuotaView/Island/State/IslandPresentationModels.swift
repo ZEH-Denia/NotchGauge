@@ -3,6 +3,10 @@ import SwiftUI
 import Combine
 import QuotaViewCore
 
+enum IslandExpandedSection: String, CaseIterable {
+    case media, tasks, menuBar
+}
+
 // Core usage data stays visible; only the two optional charts follow panel preferences.
 struct IslandUsageOptions: Equatable {
     var quota = true

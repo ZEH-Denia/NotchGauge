@@ -63,7 +63,6 @@ let package = Package(
                 .copy("Resources/CodexProviderIcon.png"),
                 .copy("Resources/QuotaViewAppIcon.png"),
                 .process("Resources/AppTranslations.json"),
-                .copy("Resources/CodexAgentAvatars"),
                 usePrecompiledAssets ? .copy("Resources/ProviderIcons.xcassets") : .process("Resources/ProviderIcons.xcassets"),
                 .copy("Resources/ProviderIconNotices.txt"),
                 .copy("Resources/YamsNotices.txt"),

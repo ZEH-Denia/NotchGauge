@@ -142,11 +142,99 @@ final class Island073SmokeTests: XCTestCase {
                 parentApplicationBundleIdentifier: nil, artworkData: nil))
             XCTAssertEqual(board.taskMediaControlsHeight, playing ? IslandMediaControls.height : 0)
             XCTAssertEqual(board.expandedHeight, height + (playing ? IslandMediaControls.height : 0))
-            XCTAssertTrue(board.tasksPrecedeMedia)
         }
         display.privacyMode = true
         board.update(display, reduceMotion: true, now: now)
         XCTAssertEqual(board.taskMediaControlsHeight, 0)
+    }
+
+    @MainActor
+    func testExpandedSectionOrderStaysFixedWhenAIFinishes() {
+        let board = IslandBoardState()
+        let model = IslandLiveStore()
+        let now = Date()
+        start(model, "task-order", "active", at: now)
+        board.update(model.display(english: true, remaining: nil, enabled: true, privacy: false, at: now),
+            reduceMotion: true, now: now)
+        XCTAssertEqual(board.expandedSectionOrder, [.media, .tasks, .menuBar])
+
+        let completedAt = now.addingTimeInterval(1)
+        model.receive(json("turn/completed", ["threadId": "task-order", "turn": ["id": "active", "status": "completed"]]), at: completedAt)
+        board.update(model.display(english: true, remaining: nil, enabled: true, privacy: false, at: completedAt),
+            reduceMotion: true, now: completedAt)
+
+        XCTAssertEqual(board.completedCount, 1)
+        XCTAssertEqual(board.expandedSectionOrder, [.media, .tasks, .menuBar])
+    }
+
+    @MainActor
+    func testCustomExpandedSectionOrderPersistsAcrossSettingsReload() throws {
+        let suite = "NotchGauge.ExpandedSectionOrder.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["menuBar", "menuBar", "unknown"], forKey: "island.expandedSectionOrder")
+
+        let preferences = AppPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.islandExpandedSectionOrder, [.menuBar, .media, .tasks])
+        preferences.moveIslandSection(.menuBar, to: .menuBar)
+        preferences.moveIslandSection(.media, to: .tasks)
+        preferences.moveIslandSection(.tasks, to: .menuBar)
+
+        let saved = AppPreferences(defaults: defaults).islandExpandedSectionOrder
+        XCTAssertEqual(saved, [.tasks, .menuBar, .media])
+        let model = IslandLiveStore()
+        let board = IslandBoardState()
+        var display = model.display(english: true, remaining: nil, enabled: true, privacy: false)
+        display.expandedSectionOrder = saved
+        board.update(display, reduceMotion: true)
+        XCTAssertEqual(board.expandedSectionOrder, saved)
+    }
+
+    @MainActor
+    func testDraggingExpandedSectionPastTwoRowsMaintainsTheirRelativeOrder() throws {
+        let suite = "NotchGauge.ExpandedSectionDrag.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        let original = preferences.islandExpandedSectionOrder
+        var preview = SettingsReorderPreview(item: IslandExpandedSection.menuBar, order: original)
+        preview.update(at: 0, heights: [:])
+
+        XCTAssertEqual(preferences.islandExpandedSectionOrder, original)
+        XCTAssertNil(defaults.object(forKey: "island.expandedSectionOrder"))
+        preferences.moveIslandSection(preview.item, to: try XCTUnwrap(preview.target))
+
+        XCTAssertEqual(preferences.islandExpandedSectionOrder, [.menuBar, .media, .tasks])
+        XCTAssertEqual(preferences.islandExpandedSectionOrder, preview.order)
+        XCTAssertEqual(AppPreferences(defaults: defaults).islandExpandedSectionOrder, [.menuBar, .media, .tasks])
+    }
+
+    @MainActor
+    func testDroppingExpandedSectionUpdatesPinnedBoardImmediately() throws {
+        let suite = "NotchGauge.LiveSectionOrder.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let runtime = CodexActivityRuntime(preferences: preferences, defaults: defaults,
+            defaultDataDirectory: root, automaticHookSetupEnabled: false)
+        let session = runtime.liveIsland
+        defer { session.stop() }
+        let board = session.board.state
+        board.update(session.model.display(english: true, remaining: nil, enabled: false, privacy: false),
+            reduceMotion: true)
+        board.pin()
+        let height = board.expandedHeight
+
+        var preview = SettingsReorderPreview(item: IslandExpandedSection.menuBar,
+            order: preferences.islandExpandedSectionOrder)
+        preview.update(at: 0, heights: [:])
+        XCTAssertEqual(board.expandedSectionOrder, [.media, .tasks, .menuBar])
+        preferences.moveIslandSection(preview.item, to: try XCTUnwrap(preview.target))
+
+        XCTAssertEqual(board.expandedSectionOrder, [.menuBar, .media, .tasks])
+        XCTAssertEqual(board.presentation, .pinned)
+        XCTAssertEqual(board.expandedHeight, height)
     }
 
     @MainActor
@@ -208,7 +296,7 @@ final class Island073SmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testCompactCompletionExpiresWithoutRemovingExpandedTask() {
+    func testCompletionExpiresWhileIslandIsPinnedOpen() throws {
         let model = IslandLiveStore()
         let board = IslandBoardState()
         let completedAt = Date(timeIntervalSince1970: 2_000)
@@ -224,23 +312,36 @@ final class Island073SmokeTests: XCTestCase {
         model.receive(json("turn/completed", ["threadId": "task", "turn": ["id": "first", "status": "completed"]]), at: completedAt)
         refresh(after: delay - 1)
         XCTAssertEqual(board.compactStatusText, "已完成")
+
+        board.pin()
+        let taskID = try XCTUnwrap(board.visibleTasks.first?.id)
+        board.select(taskID)
+        XCTAssertEqual(board.detail?.id, taskID)
+        XCTAssertEqual(board.completedCount, 1)
+
         refresh(after: delay)
-        XCTAssertEqual(board.compactStatusText, "空闲")
+        XCTAssertEqual(board.presentation, .pinned)
+        XCTAssertTrue(board.visibleTasks.isEmpty)
+        XCTAssertEqual(board.completedCount, 0)
+        XCTAssertNil(board.detailID)
         XCTAssertNil(board.focusedTask)
+        XCTAssertEqual(model.tasks.first?.id, taskID)
+
+        board.collapse()
+        XCTAssertEqual(board.compactStatusText, "空闲")
         XCTAssertTrue(board.showsCompactQuota)
         XCTAssertEqual(board.quotaPercent, "67%")
 
         board.preview()
-        XCTAssertEqual(board.focusedTask?.renderState.visualState, .completed)
-        XCTAssertEqual(board.visibleTasks.count, 1)
+        XCTAssertTrue(board.visibleTasks.isEmpty)
         board.collapse()
-        XCTAssertEqual(board.compactStatusText, "空闲")
 
         let nextCompletion = completedAt.addingTimeInterval(delay + 2)
         start(model, "task", "second", at: nextCompletion.addingTimeInterval(-1))
         model.receive(json("turn/completed", ["threadId": "task", "turn": ["id": "second", "status": "completed"]]), at: nextCompletion)
         refresh(after: delay + 2)
         XCTAssertEqual(board.compactStatusText, "已完成")
+        XCTAssertEqual(board.visibleTasks.map(\.id), [taskID])
     }
 
     @MainActor
@@ -289,16 +390,18 @@ final class Island073SmokeTests: XCTestCase {
         refresh(after: 18)
         XCTAssertTrue(board.showsCompactText)
         XCTAssertEqual(board.compactAccessibilityLabel, "思考中, 67%")
+        XCTAssertEqual(board.visibleTasks.map(\.renderState.visualState), [.thinking])
 
         finish("another", "second", after: 19)
         refresh(after: 33)
         XCTAssertTrue(board.showsCompactText)
         XCTAssertEqual(board.compactAccessibilityLabel, "已完成, 67%")
+        XCTAssertEqual(board.visibleTasks.map(\.renderState.visualState), [.completed])
 
         refresh(after: 34)
         XCTAssertFalse(board.showsCompactText)
         XCTAssertEqual(board.compactAccessibilityLabel, "灵动岛")
-        XCTAssertEqual(board.visibleTasks.count, 2)
+        XCTAssertTrue(board.visibleTasks.isEmpty)
     }
 
     @MainActor

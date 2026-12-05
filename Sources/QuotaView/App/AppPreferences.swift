@@ -365,6 +365,16 @@ final class AppPreferences: ObservableObject {
     @Published var islandShowsCompactText: Bool {
         didSet { defaults.set(islandShowsCompactText, forKey: "island.showsCompactText") }
     }
+    @Published private(set) var islandExpandedSectionOrder: [IslandExpandedSection] {
+        didSet { defaults.set(islandExpandedSectionOrder.map(\.rawValue), forKey: "island.expandedSectionOrder") }
+    }
+
+    func moveIslandSection(_ section: IslandExpandedSection, to target: IslandExpandedSection) {
+        if let order = moving(section, to: target, in: islandExpandedSectionOrder) {
+            islandExpandedSectionOrder = order
+        }
+    }
+
     @Published var islandMusicAppsOnly: Bool {
         didSet { defaults.set(islandMusicAppsOnly, forKey: "island.musicAppsOnly") }
     }
@@ -391,12 +401,18 @@ final class AppPreferences: ObservableObject {
     }
 
     func moveAgentInSettings(_ agent: IslandAgentProvider, to target: IslandAgentProvider) {
-        guard agent != target, let source = agentSettingsOrder.firstIndex(of: agent),
-              let destination = agentSettingsOrder.firstIndex(of: target) else { return }
-        var order = agentSettingsOrder
+        if let order = moving(agent, to: target, in: agentSettingsOrder) {
+            agentSettingsOrder = order
+        }
+    }
+
+    private func moving<Item: Equatable>(_ item: Item, to target: Item, in original: [Item]) -> [Item]? {
+        guard item != target, let source = original.firstIndex(of: item),
+              let destination = original.firstIndex(of: target) else { return nil }
+        var order = original
         order.remove(at: source)
-        order.insert(agent, at: destination)
-        agentSettingsOrder = order
+        order.insert(item, at: destination)
+        return order
     }
 
     func allowsIslandInteraction(for provider: IslandAgentProvider) -> Bool {
@@ -731,6 +747,11 @@ final class AppPreferences: ObservableObject {
         islandFloatingUsageEnabled = defaults.object(forKey: "island.floatingUsageEnabled") as? Bool ?? true
         islandOpenOnHover = defaults.storedBool(forKey: "island.openOnHover", defaultValue: true)
         islandShowsCompactText = defaults.storedBool(forKey: "island.showsCompactText", defaultValue: true)
+        let savedSections = (defaults.stringArray(forKey: "island.expandedSectionOrder") ?? [])
+            .compactMap(IslandExpandedSection.init(rawValue:))
+        var seenSections = Set<IslandExpandedSection>()
+        islandExpandedSectionOrder = (savedSections + IslandExpandedSection.allCases)
+            .filter { seenSections.insert($0).inserted }
         islandMusicAppsOnly = defaults.storedBool(forKey: "island.musicAppsOnly", defaultValue: true)
         islandSystemLevelFeedbackEnabled = defaults.storedBool(forKey: "island.systemLevelFeedbackEnabled", defaultValue: true)
         islandReplacesSystemAdjustmentHUD = defaults.storedBool(forKey: "island.replacesSystemAdjustmentHUD",
