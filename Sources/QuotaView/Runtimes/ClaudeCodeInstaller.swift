@@ -36,6 +36,7 @@ struct ClaudeCodeInstaller: Sendable {
                              "SubagentStart", "SubagentStop", "PreCompact", "PostCompact"]
     static let permissionTimeoutSeconds = 3_600
     private static let helperName = "QuotaViewActivityHook"
+    private static let routeName = "ClaudeCodeRoute.json"
 
     let configurationDirectory: URL
     /// Claude Code's global config: `$CLAUDE_CONFIG_DIR/.claude.json`, else `~/.claude.json`.
@@ -65,13 +66,15 @@ struct ClaudeCodeInstaller: Sendable {
         bundledHelperURL = helperURL ?? Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers").appendingPathComponent(Self.helperName)
         let rootIdentifier = String(CodexActivityPrivacy.hashIdentifier(self.configurationDirectory.path).prefix(16))
+        let supportFolder = channelIdentifier == ActivityChannelIdentity.distributionBundleIdentifier
+            ? ActivityChannelIdentity.supportFolder(for: channelIdentifier) : "QuotaView"
         let support = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("QuotaView", isDirectory: true)
+            .appendingPathComponent(supportFolder, isDirectory: true)
             .appendingPathComponent("Channels", isDirectory: true)
             .appendingPathComponent(channelIdentifier, isDirectory: true)
             .appendingPathComponent("claude-" + rootIdentifier, isDirectory: true)
         installedHelperURL = support.appendingPathComponent(Self.helperName)
-        routeURL = support.appendingPathComponent("ClaudeCodeRoute.json")
+        routeURL = support.appendingPathComponent(Self.routeName)
         statusLineSnapshotURL = support.appendingPathComponent("claude-statusline.json")
         originalStatusLineURL = support.appendingPathComponent("claude-statusline-original.json")
     }
@@ -117,6 +120,10 @@ struct ClaudeCodeInstaller: Sendable {
                 if configuration.statusLine, let current = root["statusLine"], !(current is [String: Any]) {
                     throw InstallationError.invalidSettingsFile
                 }
+                let current = root["statusLine"] as? [String: Any]
+                let currentCommand = current?["command"] as? String ?? ""
+                let ownsCurrent = ownsStatusLine(currentCommand)
+                let installStatusLine = configuration.statusLine && (ownsCurrent || !isManagedStatusLine(currentCommand))
                 try installHelper()
                 var hooks = removingOwnedHandlers(from: root["hooks"] as? [String: Any] ?? [:])
                 for event in Self.eventNames {
@@ -129,20 +136,19 @@ struct ClaudeCodeInstaller: Sendable {
                 }
                 root["hooks"] = hooks
                 var forwardCommand: String?
-                if configuration.statusLine {
-                    let current = root["statusLine"] as? [String: Any]
-                    if let current, !ownsStatusLine(current["command"] as? String ?? "") {
+                if installStatusLine {
+                    if let current, !ownsCurrent {
                         try writePrivate(JSONSerialization.data(withJSONObject: current, options: [.sortedKeys]), to: originalStatusLineURL)
                     }
                     forwardCommand = originalStatusLine()?["command"] as? String
                     root["statusLine"] = ["type": "command", "command": statusLineCommand, "padding": 0]
-                } else if let current = root["statusLine"] as? [String: Any], ownsStatusLine(current["command"] as? String ?? "") {
+                } else if ownsCurrent {
                     restoreStatusLine(in: &root)
                 }
                 try writeRoute(configuration, forwardCommand: forwardCommand)
                 do {
                     try writeSettings(root, expectedRevision: snapshot.revision)
-                    if !configuration.statusLine { try? FileManager.default.removeItem(at: originalStatusLineURL) }
+                    if !installStatusLine { try? FileManager.default.removeItem(at: originalStatusLineURL) }
                     return
                 }
                 catch InstallationError.settingsChanged { continue }
@@ -316,6 +322,16 @@ struct ClaudeCodeInstaller: Sendable {
 
     func owns(_ command: String) -> Bool { commandArguments(command, mode: "--claude-code") }
     func ownsStatusLine(_ command: String) -> Bool { commandArguments(command, mode: "--claude-statusline") }
+
+    private func isManagedStatusLine(_ command: String) -> Bool {
+        guard let words = shellWords(command), words.count == 4,
+              words[1] == "--claude-statusline", words[2] == "--configuration",
+              words[0].hasPrefix("/"), words[3].hasPrefix("/") else { return false }
+        let helper = URL(fileURLWithPath: words[0])
+        let route = URL(fileURLWithPath: words[3])
+        return helper.lastPathComponent == Self.helperName && route.lastPathComponent == Self.routeName
+            && helper.deletingLastPathComponent() == route.deletingLastPathComponent()
+    }
 
     private func commandArguments(_ command: String, mode: String) -> Bool {
         guard let words = shellWords(command), words.count == 4 else { return false }
