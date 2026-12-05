@@ -1,6 +1,14 @@
-# QuotaView 版本历史
+# NotchGauge 与 QuotaView 版本历史
 
 本页索引已发布的版本。开发构建与待验收项见[开发交接](HANDOFF.md#工作区与版本定位)。各次发布的资产、签名、公证、回下载及撤回记录保存在[完整版本历史](docs/archive/2026-11-26/VERSION_HISTORY.md)。
+
+## NotchGauge 首个预发布
+
+2026-12-05 发布 NotchGauge 0.9.9 Build 35 预览版（内部 327）。[GitHub 预发布](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v0.9.9-build.35-preview)的标签为 `v0.9.9-build.35-preview`，源码提交为 `1409166736ba395c670fb3162c8e34ad9f5f49c7`。
+
+Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb50c9ccae1c978203d4995ba2f55f140f40a5`。ZIP 和校验文件的公开回下载均与本地原件一致。[ZIP](https://github.com/ZEH-Denia/NotchGauge/releases/download/v0.9.9-build.35-preview/NotchGauge-v0.9.9-build.35-preview.zip) · [SHA-256 文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v0.9.9-build.35-preview/NotchGauge-v0.9.9-build.35-preview.zip.sha256)
+
+预览包使用临时签名，尚无 Apple 公证票据。解压签名、arm64 和 x86_64 架构及媒体适配器加载通过验证。完整 Swift 测试中 942 项通过、13 项按条件跳过。用户可从 GitHub 获取此版。实际 Widget 共享容器、Intel 启动和界面体验仍待实机验收。[源码 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47501765918)
 
 ## 当前最新版本
 
