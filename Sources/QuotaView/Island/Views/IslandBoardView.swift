@@ -164,6 +164,7 @@ struct IslandBoardView: View {
                     }
                     .overlay { Circle().fill(Color(white: 0.12)).frame(width: 7, height: 7) }
                     .frame(width: state.geometry.cameraWidth, height: state.geometry.bandHeight)
+                    .offset(x: compactContent ? state.compactLayout.cameraOffset : 0)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
@@ -380,31 +381,17 @@ struct IslandBoardView: View {
         .help(state.quota)
     }
     private var compactQuotaPercent: some View {
-        compactTimedLabel(Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
-            .lineLimit(1).help(state.quotaPercent))
-    }
-    @ViewBuilder private var compactActivitySymbol: some View {
-        compactOrb
-    }
-    private var compactOrb: some View {
-        IslandSmallActivityOrb(visualState: state.focusedTask?.renderState.visualState ?? .standby,
-            playback: state.playback && state.compact && state.focusedTask.map(IslandBoardState.playsOrb) == true)
-            .frame(width: 30).accessibilityHidden(true)
+        Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
+            .lineLimit(1).help(state.quotaPercent)
     }
     private var compactStatusColor: Color? {
         IslandBoardStyle.compactStatusColor(state.compactVisualState)
     }
     private var compactText: some View {
-        compactTimedLabel(Text(state.compactStatusText)
+        Text(state.compactStatusText)
             .font(.system(size: IslandChromeMetrics.fontSize, weight: .semibold))
             .foregroundStyle(compactStatusColor ?? .white)
-            .lineLimit(1))
-    }
-    private func compactTimedLabel(_ label: some View) -> some View {
-        let visible = state.showsCompactText
-        return label.opacity(visible ? 1 : 0)
-            .allowsHitTesting(visible)
-            .accessibilityHidden(!visible)
+            .lineLimit(1)
     }
     private var compactAccessibilityValue: String {
         guard let track = state.compactMediaTrack else { return "" }
@@ -417,44 +404,23 @@ struct IslandBoardView: View {
         }
     }
     private func compactButton(_ feedback: IslandSystemControls.Feedback?) -> some View {
-        Button { state.preview() } label: {
+        let layout = state.compactLayout
+        return Button { state.preview() } label: {
             Group {
                 if let feedback {
-                    compactSystemLevel(feedback)
+                    compactSystemLevel(feedback, layout: layout)
                 } else if state.compactMediaTrack != nil || state.compactContentIsEmpty {
                     Color.clear.frame(maxWidth: .infinity)
-                } else if state.geometry.hasCamera {
-                    HStack(spacing: 0) {
-                        Group {
-                            if state.showsCompactQuota {
-                                compactQuotaPercent.frame(maxWidth: .infinity, alignment: .trailing)
-                            } else {
-                                HStack(spacing: 10) {
-                                    compactActivitySymbol
-                                    compactText.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                                }
-                            }
-                        }.frame(width: state.compactSideWidth).frame(maxWidth: .infinity).clipped()
-                        Color.clear.frame(width: state.geometry.cameraWidth + IslandVibeLayout.compactCameraClearance)
-                        Group {
-                            if state.showsCompactQuota {
-                                compactText.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                            } else {
-                                compactQuotaPercent
-                            }
-                        }.frame(width: state.compactSideWidth, alignment: .trailing)
-                            .frame(maxWidth: .infinity, alignment: .trailing).clipped()
-                    }
-                } else if state.showsCompactQuota {
-                    HStack(spacing: IslandVibeLayout.compactContentGap) {
-                        compactQuotaPercent
-                        compactText
-                    }.frame(maxWidth: .infinity)
                 } else {
-                    IslandCompactContentLayout {
-                        compactActivitySymbol
-                        compactText
-                        compactQuotaPercent
+                    HStack(spacing: 0) {
+                        HStack(spacing: IslandVibeLayout.compactTaskGap) {
+                            IslandCompactActivitySymbol(state: state).layoutPriority(1)
+                            if state.showsCompactText { compactText }
+                        }.frame(width: layout.leading, alignment: .leading).clipped()
+                        Color.clear.frame(width: layout.gap)
+                        if state.showsCompactText {
+                            compactQuotaPercent.frame(width: layout.trailing, alignment: .trailing).clipped()
+                        }
                     }
                 }
             }.padding(.horizontal, IslandVibeLayout.compactHorizontalInset).frame(height: state.geometry.bandHeight)
@@ -465,16 +431,12 @@ struct IslandBoardView: View {
             .accessibilityLabel(feedback.map(systemLevelTitle) ?? state.compactAccessibilityLabel)
             .accessibilityValue(feedback.map(systemLevelValue) ?? compactAccessibilityValue)
     }
-    private func compactSystemLevel(_ feedback: IslandSystemControls.Feedback) -> some View {
-        let hasCamera = state.geometry.hasCamera
-        let sideWidth = state.compactSideWidth
-        let barWidth = hasCamera ? min(sideWidth, 100) : min(88, max(0, state.compactWidth - 78))
-        return HStack(spacing: 0) {
+    private func compactSystemLevel(_ feedback: IslandSystemControls.Feedback, layout: IslandCompactLayout) -> some View {
+        HStack(spacing: 0) {
             systemLevelIcon(feedback)
-                .frame(width: hasCamera ? sideWidth : nil, alignment: .leading)
-            Color.clear.frame(width: hasCamera ? state.geometry.cameraWidth + IslandVibeLayout.compactCameraClearance : 10)
-            systemLevelTrack(feedback, width: barWidth)
-                .frame(width: hasCamera ? sideWidth : nil, alignment: .trailing)
+                .frame(width: layout.leading, alignment: .leading)
+            Color.clear.frame(width: layout.gap)
+            systemLevelTrack(feedback, width: layout.trailing)
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity)

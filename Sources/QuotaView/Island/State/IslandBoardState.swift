@@ -261,34 +261,49 @@ final class IslandBoardState: ObservableObject {
         return track
     }
     var compactContentIsEmpty: Bool {
-        showsCompactQuota && !showsCompactText && compactMediaTrack == nil
-            && !(showsSystemAdjustmentFeedback && systemControls.feedback != nil)
+        !hasCompactTask && compactMediaTrack == nil && compactSystemFeedback == nil
     }
-    var compactMediaWidth: CGFloat {
-        geometry.compactWidth(preferred: preferredExpandedWidth, showsMedia: true)
+    var compactSystemFeedback: IslandSystemControls.Feedback? {
+        showsSystemAdjustmentFeedback ? systemControls.feedback : nil
     }
-    var compactWidth: CGFloat {
-        let showsMedia = compactMediaTrack != nil
-        if showsMedia { return compactMediaWidth }
-        let normalWidth = geometry.compactWidth(preferred: preferredExpandedWidth)
-        guard showsCompactQuota else { return normalWidth }
+    var compactLayout: IslandCompactLayout {
+        typealias Metrics = IslandVibeLayout
         if compactContentIsEmpty {
-            let cameraFootprint = geometry.cameraWidth + 2 * IslandVibeLayout.compactHorizontalInset
-            return min(normalWidth, max(cameraFootprint, 2 * geometry.bandHeight))
+            return .init(gap: max(geometry.cameraWidth, 2 * (geometry.bandHeight - Metrics.compactHorizontalInset)),
+                         leading: 0, trailing: 0)
         }
-        let fontSize = IslandChromeMetrics.fontSize
-        // Reserve room for the longest quota and status labels across both states.
-        let quotaWidth = ceil(activitySingleLineWidth(text: "100%",
-            font: .monospacedDigitSystemFont(ofSize: fontSize, weight: .medium)))
-        let copy = CodexActivityCopy(language: language)
-        let statusFont = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
-        let idleWidth = activitySingleLineWidth(text: copy.statusTitle(for: .standby), font: statusFont)
-        let completedWidth = activitySingleLineWidth(text: copy.statusTitle(for: .completed), font: statusFont)
-        let statusWidth = ceil(max(idleWidth, completedWidth))
-        let contentWidth = geometry.hasCamera
-            ? geometry.cameraWidth + IslandVibeLayout.compactCameraClearance + 2 * max(quotaWidth, statusWidth)
-            : quotaWidth + IslandVibeLayout.compactContentGap + statusWidth
-        return min(normalWidth, contentWidth + 2 * IslandVibeLayout.compactHorizontalInset)
+        let gap = geometry.hasCamera ? geometry.cameraWidth + Metrics.compactCameraClearance : 12
+        let sideLimit = max(0, (geometry.maximumExpandedWidth - gap) / 2 - Metrics.compactHorizontalInset)
+        let leading: CGFloat
+        let trailing: CGFloat
+        if compactSystemFeedback != nil {
+            leading = 20
+            trailing = 88
+        } else if compactMediaTrack != nil {
+            let fontSize = Metrics.compactMediaFontSize
+            leading = Metrics.compactArtworkWidth + Metrics.compactMediaLeadingGap + Metrics.compactMediaPillWidth
+                + (showsCompactText ? Metrics.compactMediaQuotaGap + compactQuotaWidth(fontSize: fontSize, weight: .semibold) : 0)
+            trailing = Metrics.compactWaveformWidth
+                + (hasCompactTask ? Metrics.compactOrbWidth + Metrics.compactMediaTrailingGap : 0)
+                + (showsCompactText ? compactStatusWidth(fontSize: fontSize) + Metrics.compactMediaTrailingGap : 0)
+        } else {
+            let fontSize = IslandChromeMetrics.fontSize
+            leading = Metrics.compactOrbWidth
+                + (showsCompactText ? Metrics.compactTaskGap + compactStatusWidth(fontSize: fontSize) : 0)
+            trailing = showsCompactText ? compactQuotaWidth(fontSize: fontSize, weight: .medium) : 0
+        }
+        return .init(gap: gap, leading: min(leading, sideLimit), trailing: min(trailing, sideLimit))
+    }
+    var compactWidth: CGFloat { compactLayout.width }
+    private func compactQuotaWidth(fontSize: CGFloat, weight: NSFont.Weight) -> CGFloat {
+        let width = activitySingleLineWidth(text: "100%", font: .monospacedDigitSystemFont(ofSize: fontSize, weight: weight))
+        return max(3 * fontSize, ceil(width) + 1)
+    }
+    private func compactStatusWidth(fontSize: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+        let measured = activitySingleLineWidth(text: compactStatusText, font: font)
+        let fallback = activitySingleLineWidth(text: compactDefaultStatusText, font: font)
+        return min(104, max(3 * fontSize, ceil(max(measured, fallback)) + 1))
     }
     var expandedWidth: CGFloat {
         geometry.expandedWidth(preferred: preferredExpandedWidth)
@@ -296,10 +311,6 @@ final class IslandBoardState: ObservableObject {
     var headerHeight: CGFloat { max(IslandVibeLayout.headerHeight, geometry.bandHeight) }
     var maximumApprovalViewportHeight: CGFloat {
         max(0, availableIslandHeight - headerHeight - IslandApprovalMetrics.fixedHeight)
-    }
-    var compactSideWidth: CGFloat {
-        max(0, (compactWidth - 2 * IslandVibeLayout.compactHorizontalInset
-            - geometry.cameraWidth - IslandVibeLayout.compactCameraClearance) / 2)
     }
     var headerSideWidth: CGFloat { max(0, (surfaceWidth - IslandChromeMetrics.horizontalInset * 2 - geometry.cameraWidth - 16) / 2) }
     private struct CardGeometryKey: Hashable { let model: String; let effort: String; let width: CGFloat }
@@ -418,10 +429,8 @@ final class IslandBoardState: ObservableObject {
         if let selected, Self.isRunning(selected) { return selected }
         return candidates.first(where: Self.isRunning) ?? selected
     }
-    var showsCompactQuota: Bool {
-        tasks.allSatisfy {
-            $0.renderState.visualState == .completed && !Self.needsAttention($0)
-        }
+    var hasCompactTask: Bool {
+        tasks.contains { Self.isRunning($0) || Self.needsAttention($0) }
     }
     private struct CompactCompletion: Equatable {
         let id: Int
@@ -470,6 +479,7 @@ final class IslandBoardState: ObservableObject {
             let work = DispatchWorkItem { [weak self] in
                 guard let self, serial == completionFocusSerial else { return }
                 completionFocusClose = nil; compactCompletion = nil
+                onChange?()
             }
             completionFocusClose = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
@@ -477,10 +487,7 @@ final class IslandBoardState: ObservableObject {
     }
     var showsCompactText: Bool {
         guard let display, display.visible, display.showsCompactText else { return false }
-        return tasks.contains {
-            Self.isRunning($0) || Self.needsAttention($0)
-                || $0.renderState.visualState == .completed
-        }
+        return hasCompactTask
     }
     var compactAccessibilityLabel: String {
         showsCompactText ? "\(compactStatusText), \(quotaPercent)" : text("灵动岛", "Island")
@@ -492,6 +499,9 @@ final class IslandBoardState: ObservableObject {
     var compactStatusText: String {
         if let task = focusedTask, let status = task.compactStatusTitle,
            attentionCount == 0 || Self.needsAttention(task) { return status }
+        return compactDefaultStatusText
+    }
+    private var compactDefaultStatusText: String {
         switch compactVisualState {
         case .awaitingConfirmation: return text("待确认", "Confirm")
         case .working: return text("运行中", "Running")
