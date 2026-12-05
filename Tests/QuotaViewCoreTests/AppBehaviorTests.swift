@@ -4290,6 +4290,51 @@ final class AppBehaviorTests: XCTestCase {
     }
 
     @MainActor
+    func testIslandUsagePollingBacksOffAndRestartsFastRetriesAfterRecovery() async {
+        let suiteName = "QuotaViewTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let sequence = IslandUsageFetchSequence()
+        let delays = IslandUsagePollDelays()
+        let recovered = expectation(description: "Automatic refresh recovered after retries")
+        let recoveredFromManualFailure = expectation(description: "Manual refresh failure triggered a fast retry")
+        let provider = AppStubProvider { _ in
+            switch await sequence.next() {
+            case 0...3, 5: throw ProviderError.timedOut(stage: .fetch)
+            default: return Self.makeFetchResult(resetCredits: 2)
+            }
+        }
+        let store = CodexStatusStore(provider: provider, diagnostics: defaults,
+            widgetSnapshotWriter: Self.disabledWidgetWriter(), sleepForPolling: { delay in
+                switch await delays.record(delay) {
+                case 6:
+                    recovered.fulfill()
+                    try await Task.sleep(for: .seconds(60))
+                case 8:
+                    recoveredFromManualFailure.fulfill()
+                    try await Task.sleep(for: .seconds(60))
+                default: break
+                }
+            })
+        store.start()
+        await fulfillment(of: [recovered], timeout: 3)
+        XCTAssertTrue(store.hasCurrentCodexStatus)
+        await store.refresh()
+        await fulfillment(of: [recoveredFromManualFailure], timeout: 3)
+        XCTAssertTrue(store.hasCurrentCodexStatus)
+        await store.stop()
+
+        let scheduled = await delays.values
+        XCTAssertEqual(Array(scheduled.prefix(5)), [.zero, .seconds(10), .seconds(20), .seconds(40), .seconds(60)])
+        XCTAssertEqual(scheduled.count, 8)
+        if scheduled.count == 8 {
+            XCTAssertEqual(scheduled[6], .seconds(10))
+            XCTAssertGreaterThan(scheduled[5], .seconds(59))
+            XCTAssertGreaterThan(scheduled[7], .seconds(59))
+        }
+    }
+
+    @MainActor
     func testIslandUsageInvalidReadClearsCachedData() async {
         for error in [ProviderError.permissionDenied, .protocolViolation, .unsupportedSchema, .notConfigured] {
             let suiteName = "QuotaViewTests.\(UUID().uuidString)"
@@ -4503,5 +4548,14 @@ private actor IslandUsageFetchSequence {
     func next() -> Int {
         defer { index += 1 }
         return index
+    }
+}
+
+private actor IslandUsagePollDelays {
+    private(set) var values: [Duration] = []
+
+    func record(_ delay: Duration) -> Int {
+        values.append(delay)
+        return values.count
     }
 }

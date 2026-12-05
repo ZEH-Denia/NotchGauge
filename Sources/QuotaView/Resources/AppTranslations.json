@@ -1,4 +1,29 @@
 {
+  "Expanded section order": {
+    "ja": "展開時のセクションの順序",
+    "ko": "펼친 화면의 섹션 순서",
+    "es": "Orden de las secciones al expandir"
+  },
+  "Media": {
+    "ja": "メディア",
+    "ko": "미디어",
+    "es": "Multimedia"
+  },
+  "AI tasks": {
+    "ja": "AI タスク",
+    "ko": "AI 작업",
+    "es": "Tareas de IA"
+  },
+  "Menu bar shortcuts": {
+    "ja": "メニューバーのショートカット",
+    "ko": "메뉴 막대 단축키",
+    "es": "Atajos de la barra de menús"
+  },
+  "Drag to reorder expanded sections": {
+    "ja": "ドラッグして展開時のセクションの順序を変更",
+    "ko": "드래그하여 펼친 화면의 섹션 순서 변경",
+    "es": "Arrastra para reordenar las secciones de la vista expandida"
+  },
   "Open on hover": {
     "ja": "ホバーで開く",
     "ko": "포인터를 올려 열기",
@@ -19,10 +44,10 @@
     "ko": "작업 중에 표시하고 완료 후 설정한 시간이 지나면 숨깁니다.",
     "es": "Muestra el texto durante las tareas y lo oculta al pasar el tiempo elegido después de completarlas."
   },
-  "Text duration after completion": {
-    "ja": "完了後のテキスト表示時間",
-    "ko": "완료 후 텍스트 표시 시간",
-    "es": "Duración del texto tras completar"
+  "Keep completed tasks for": {
+    "ja": "完了したタスクの表示時間",
+    "ko": "완료된 작업 표시 시간",
+    "es": "Tiempo para mostrar tareas completadas"
   },
   "Unpin island": {
     "ja": "アイランドの固定を解除",

@@ -53,10 +53,7 @@ struct IslandHiddenMenuBarStrip: View {
     let copy: AppCopy
     let open: (IslandHiddenMenuBarItem) -> Void
 
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Group {
             if layout.scrolls {
                 ScrollView { rows }.scrollIndicators(.automatic)
@@ -67,17 +64,7 @@ struct IslandHiddenMenuBarStrip: View {
         .frame(height: layout.viewportHeight)
         .padding(.vertical, IslandHiddenMenuBarLayout.verticalInset)
         .frame(width: layout.stripWidth)
-        .background {
-            ZStack {
-                if !reduceTransparency { shape.fill(.ultraThinMaterial) }
-                shape.fill(Color(red: 9 / 255, green: 7 / 255, blue: 10 / 255).opacity(reduceTransparency ? 1 : 0.88))
-            }
-            .shadow(color: .black.opacity(0.65), radius: 15, x: 0, y: 18)
-        }
-        .overlay {
-            shape.strokeBorder(Color(red: 90 / 255, green: 88 / 255, blue: 90 / 255).opacity(0.38))
-                .allowsHitTesting(false)
-        }
+        .islandControlPanelGlass()
         .padding(.bottom, IslandHiddenMenuBarLayout.bottomSpacing)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -107,7 +94,6 @@ private struct IslandHiddenMenuBarButton: View {
     let title: String
     let open: () -> Void
 
-    @State private var hovered = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -116,32 +102,18 @@ private struct IslandHiddenMenuBarButton: View {
                 if let icon = item.icon { Image(nsImage: icon).resizable().scaledToFit() }
                 else { Image(systemName: "app").font(.system(size: IslandHiddenMenuBarLayout.iconSize)) }
             }
+            .foregroundStyle(.white)
             .frame(width: IslandHiddenMenuBarLayout.iconSize, height: IslandHiddenMenuBarLayout.iconSize)
+            .frame(width: IslandHiddenMenuBarLayout.buttonSize, height: IslandHiddenMenuBarLayout.buttonSize)
+            .contentShape(Capsule())
             .accessibilityHidden(true)
         }
-        .buttonStyle(IslandHiddenMenuBarButtonStyle(hovered: hovered, focused: focused))
+        .buttonStyle(.plain)
         .focused($focused)
-        .onHover { hovered = $0 }
+        .overlay {
+            if focused { Capsule().strokeBorder(.white.opacity(0.4), lineWidth: 1.5).allowsHitTesting(false) }
+        }
         .help(title)
         .accessibilityLabel(title)
-    }
-}
-
-private struct IslandHiddenMenuBarButtonStyle: ButtonStyle {
-    let hovered: Bool
-    let focused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        let fill = configuration.isPressed ? Color(red: 23 / 255, green: 21 / 255, blue: 24 / 255)
-            : (hovered || focused) ? Color(red: 33 / 255, green: 31 / 255, blue: 34 / 255) : .clear
-        return configuration.label
-            .foregroundStyle(Color(white: hovered || focused ? 238 / 255 : 204 / 255))
-            .frame(width: IslandHiddenMenuBarLayout.buttonSize, height: IslandHiddenMenuBarLayout.buttonSize)
-            .background(fill, in: shape)
-            .overlay { if focused { shape.strokeBorder(Color(white: 0.39), lineWidth: 1.5).allowsHitTesting(false) } }
-            .contentShape(shape)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
     }
 }

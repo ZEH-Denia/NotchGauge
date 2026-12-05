@@ -92,6 +92,8 @@ sparkle="$frameworks/Sparkle.framework/Versions/B"
 
 install -m 0644 LICENSE "$resources/LICENSE"
 install -m 0644 LICENSES/MIT.txt "$resources/QuotaView-Legacy-MIT.txt"
+install -m 0644 LICENSES/Sparkle.txt "$resources/Sparkle-LICENSE.txt"
+install -m 0644 LICENSES/Yams.txt "$resources/Yams-LICENSE.txt"
 "$repo/scripts/build-media-adapter.sh" "$app"
 
 codesign "${sign_options[@]}" "$sparkle/XPCServices/Installer.xpc"
@@ -178,7 +180,7 @@ for executable in \
     architectures="$(/usr/bin/lipo -archs "$executable")"
     [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
 done
-for resource in AppIcon.icns Assets.car LICENSE QuotaView-Legacy-MIT.txt MediaRemoteAdapter-LICENSE.txt mediaremote-adapter.pl; do
+for resource in AppIcon.icns Assets.car LICENSE QuotaView-Legacy-MIT.txt Sparkle-LICENSE.txt Yams-LICENSE.txt MediaRemoteAdapter-LICENSE.txt mediaremote-adapter.pl; do
     [[ -s "$verified_contents/Resources/$resource" ]]
 done
 /usr/bin/perl -c "$verified_contents/Resources/mediaremote-adapter.pl"

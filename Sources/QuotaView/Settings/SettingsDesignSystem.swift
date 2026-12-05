@@ -260,7 +260,7 @@ extension EnvironmentValues {
     @Entry var settingsDetailIconSize: CGFloat = SettingsLayoutMetrics.detailIconSize
 }
 
-private struct SettingsDetailIcon: View {
+struct SettingsDetailIcon: View {
     let symbol: String
     @Environment(\.settingsDetailIconSize) private var size
 

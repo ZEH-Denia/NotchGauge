@@ -1,98 +1,5 @@
 import ApplicationServices
 import SwiftUI
-import UniformTypeIdentifiers
-
-private struct AgentSettingsDragItem: Codable, Transferable {
-    let agentID: String
-    static let contentType = UTType(exportedAs: "com.quotaview.agent-settings-item", conformingTo: .data)
-
-    static var transferRepresentation: some TransferRepresentation {
-        CodableRepresentation(contentType: contentType)
-            .visibility(.ownProcess)
-    }
-}
-
-/// Hovering moves an empty slot. Only the final drop writes the user's order.
-struct AgentReorderPreview: Equatable {
-    let agent: IslandAgentProvider
-    let original: [IslandAgentProvider]
-    private(set) var order: [IslandAgentProvider]
-
-    init(agent: IslandAgentProvider, order: [IslandAgentProvider]) {
-        self.agent = agent
-        self.original = order
-        self.order = order
-    }
-
-    mutating func update(at y: CGFloat, heights: [IslandAgentProvider: CGFloat]) {
-        guard let current = order.firstIndex(of: agent) else { return }
-        var top: CGFloat = 0
-        var destination = 0
-        for provider in order {
-            let height = heights[provider] ?? SettingsLayoutMetrics.rowMinHeight
-            if provider != agent && y >= top + height / 2 { destination += 1 }
-            top += height + 1 // NativeSettingsDivider
-        }
-        if current != destination {
-            order.remove(at: current)
-            order.insert(agent, at: destination)
-        }
-    }
-
-    var target: IslandAgentProvider? {
-        order.firstIndex(of: agent).map { original[$0] }
-    }
-}
-
-private struct AgentDragCancellation: ViewModifier {
-    let onCancel: () -> Void
-
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.onDragSessionUpdated { session in
-                if case let .ended(operation) = session.phase, operation != .move { onCancel() }
-            }
-        } else {
-            content
-        }
-    }
-}
-
-private struct AgentListDropDelegate: DropDelegate {
-    @Binding var source: IslandAgentProvider?
-    @Binding var preview: AgentReorderPreview?
-    let preferences: AppPreferences
-    let heights: [IslandAgentProvider: CGFloat]
-
-    func validateDrop(info: DropInfo) -> Bool {
-        source != nil && info.hasItemsConforming(to: [AgentSettingsDragItem.contentType])
-    }
-
-    func dropEntered(info: DropInfo) { update(info) }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        update(info)
-        return DropProposal(operation: .move)
-    }
-
-    private func update(_ info: DropInfo) {
-        guard let source else { return }
-        var next = preview ?? AgentReorderPreview(agent: source, order: preferences.agentSettingsOrder)
-        next.update(at: info.location.y, heights: heights)
-        if next != preview { preview = next }
-    }
-
-    func dropExited(info: DropInfo) { preview = nil }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer { preview = nil; source = nil }
-        guard validateDrop(info: info) else { return false }
-        update(info)
-        guard let preview, preview.original == preferences.agentSettingsOrder, let target = preview.target else { return false }
-        preferences.moveAgentInSettings(preview.agent, to: target)
-        return true
-    }
-}
 
 struct AgentIntegrationSettings<Details: View>: View {
     @ObservedObject var preferences: AppPreferences
@@ -108,10 +15,6 @@ struct AgentIntegrationSettings<Details: View>: View {
     @ObservedObject var copilotCLI: NativeAgentRuntime
     @ObservedObject var devinDesktop: NativeAgentRuntime
     @ObservedObject var devinCLI: NativeAgentRuntime
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragSource: IslandAgentProvider?
-    @State private var dragPreview: AgentReorderPreview?
-    @State private var rowHeights: [IslandAgentProvider: CGFloat] = [:]
     @State private var diagnosing: IslandAgentProvider?
     @State private var accessibilityGranted = AXIsProcessTrusted()
     let openPrivacySettings: () -> Void
@@ -175,117 +78,40 @@ struct AgentIntegrationSettings<Details: View>: View {
     }
 
     private var agentList: some View {
-        let order = dragPreview?.order ?? preferences.agentSettingsOrder
-        return NativeSettingsCard {
-            ForEach(order, id: \.self) { provider in
-                VStack(spacing: 0) {
-                    if provider != order.first { NativeSettingsDivider() }
-                    let isGap = dragPreview?.agent == provider
-                    row(provider)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeights[provider] = $0 }
-                        .opacity(isGap ? 0 : 1)
-                        .background {
-                            if isGap {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.08))
-                                    .padding(.horizontal, 4).padding(.vertical, 2)
-                            }
-                        }
-                }
-            }
+        SettingsReorderCard(savedOrder: { preferences.agentSettingsOrder }, move: preferences.moveAgentInSettings,
+            hint: copy.text("拖动以调整 Agent 顺序", "Drag to reorder agents"), title: { $0.displayName }) { provider in
+            row(provider)
         }
-        .animation(reduceMotion ? nil : .interactiveSpring(response: 0.30, dampingFraction: 0.78), value: order)
-        .onDrop(of: [AgentSettingsDragItem.contentType], delegate: AgentListDropDelegate(
-            source: $dragSource, preview: $dragPreview, preferences: preferences, heights: rowHeights))
-        .task(id: dragSource) {
-            if #available(macOS 26.0, *) { return }
-            guard let source = dragSource else { return }
-            // Earlier SwiftUI has no source-end callback for a cancelled native drag.
-            do {
-                while NSEvent.pressedMouseButtons & 1 != 0 {
-                    try await Task.sleep(for: .milliseconds(120))
-                }
-                // Let the destination receive mouse-up before discarding its preview.
-                try await Task.sleep(for: .milliseconds(120))
-                if dragSource == source { dragPreview = nil; dragSource = nil }
-            } catch { return }
-        }
-        .onDisappear { dragPreview = nil; dragSource = nil }
     }
 
-    private func row(_ provider: IslandAgentProvider) -> some View {
+    @ViewBuilder private func row(_ provider: IslandAgentProvider) -> some View {
         let status = connectionSummary(provider)
         let detailsHint = copy.text("显示连接设置", "Show connection settings")
-        return HStack(spacing: 8) {
-            dragHandle(provider)
-            Button { openAgent(provider) } label: {
-                HStack(spacing: 6) {
-                    HStack(spacing: SettingsLayoutMetrics.iconGap) {
-                        AgentSettingsIcon(provider: provider)
-                        Text(provider.displayName).font(SettingsLayoutMetrics.titleFont)
-                    }
-                    Spacer(minLength: 8)
-                    Image(systemName: status.health.symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(status.health.color)
-                    Text(status.health.label(copy))
-                        .font(SettingsLayoutMetrics.detailFont)
-                        .foregroundStyle(.secondary)
+        Button { openAgent(provider) } label: {
+            HStack(spacing: 6) {
+                HStack(spacing: SettingsLayoutMetrics.iconGap) {
+                    AgentSettingsIcon(provider: provider)
+                    Text(provider.displayName).font(SettingsLayoutMetrics.titleFont)
                 }
-                .padding(.vertical, SettingsLayoutMetrics.rowVerticalInset)
-                .frame(maxWidth: .infinity, minHeight: SettingsLayoutMetrics.rowMinHeight)
-                .contentShape(Rectangle())
+                Spacer(minLength: 8)
+                Image(systemName: status.health.symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(status.health.color)
+                Text(status.health.label(copy))
+                    .font(SettingsLayoutMetrics.detailFont)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .help(detailsHint)
-            .accessibilityLabel(Text(provider.displayName))
-            .accessibilityValue(Text(status.health.label(copy)))
-            .accessibilityHint(Text(detailsHint))
-
-            integrationToggle(provider)
-        }
-        .padding(.leading, SettingsLayoutMetrics.iconInset)
-        .padding(.trailing, SettingsLayoutMetrics.cardInset)
-        .background {
-            // Include the row surface in the native drag image, inside the card's border.
-            SettingsPalette.group.padding(1).allowsHitTesting(false)
-        }
-        .contentShape(Rectangle())
-        .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .onDrag {
-            let item = NSItemProvider()
-            item.register(AgentSettingsDragItem(agentID: provider.rawValue))
-            dragPreview = nil
-            dragSource = provider
-            return item
-        }
-        .modifier(AgentDragCancellation(onCancel: {
-            if dragSource == provider { dragPreview = nil; dragSource = nil }
-        }))
-    }
-
-    private func dragHandle(_ provider: IslandAgentProvider) -> some View {
-        let hint = copy.text("拖动以调整 Agent 顺序", "Drag to reorder agents")
-        return Image(systemName: "line.3.horizontal")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(.secondary)
-            .frame(width: 22, height: SettingsLayoutMetrics.rowMinHeight)
+            .padding(.vertical, SettingsLayoutMetrics.rowVerticalInset)
+            .frame(maxWidth: .infinity, minHeight: SettingsLayoutMetrics.rowMinHeight)
             .contentShape(Rectangle())
-            .help(hint)
-            .accessibilityLabel(Text(provider.displayName + " · " + hint))
-            .accessibilityAdjustableAction { direction in
-                let order = preferences.agentSettingsOrder
-                guard let index = order.firstIndex(of: provider) else { return }
-                let destination: Int
-                switch direction {
-                case .increment: destination = index + 1
-                case .decrement: destination = index - 1
-                @unknown default: return
-                }
-                if order.indices.contains(destination) {
-                    preferences.moveAgentInSettings(provider, to: order[destination])
-                }
-            }
+        }
+        .buttonStyle(.plain)
+        .help(detailsHint)
+        .accessibilityLabel(Text(provider.displayName))
+        .accessibilityValue(Text(status.health.label(copy)))
+        .accessibilityHint(Text(detailsHint))
+
+        integrationToggle(provider)
     }
 
     private func integrationToggle(_ provider: IslandAgentProvider) -> some View {

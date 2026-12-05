@@ -300,6 +300,7 @@ final class IslandNotchSurface: NSView {
     private let taskScrollLink: IslandTaskScrollLink
     private(set) var targetRect = CGRect.zero
     private var lastCompact: Bool?
+    private var lastExpandedSectionOrder: [IslandExpandedSection]?
     private var expandedFadeSerial: UInt64 = 0
     private var contourSerial: UInt64 = 0
     var onContourSettled: (() -> Void)?
@@ -424,7 +425,15 @@ final class IslandNotchSurface: NSView {
             let expandedFrame = CGRect(x: (bounds.width - state.expandedWidth) / 2,
                 y: bounds.height - height, width: state.expandedWidth, height: height)
             if expandedHost.frame != expandedFrame { expandedHost.frame = expandedFrame; layoutCommitCount += 1 }
-            if !state.compact && taskScrollLink.isChangingLayout { expandedHost.layoutSubtreeIfNeeded() }
+            if !state.compact {
+                let orderChanged = lastExpandedSectionOrder != state.expandedSectionOrder
+                if orderChanged {
+                    // The total height can stay the same when the sections move.
+                    lastExpandedSectionOrder = state.expandedSectionOrder
+                    expandedHost.needsLayout = true
+                }
+                if orderChanged || taskScrollLink.isChangingLayout { expandedHost.layoutSubtreeIfNeeded() }
+            }
         }
         CATransaction.commit()
         if floatingUsageHost?.frame != bounds { floatingUsageHost?.frame = bounds }

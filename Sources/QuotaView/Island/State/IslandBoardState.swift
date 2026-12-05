@@ -321,7 +321,15 @@ final class IslandBoardState: ObservableObject {
     var rowWidth: CGFloat { expandedWidth - IslandVibeLayout.listInset - taskListTrailingInset }
     func rowHeight(_ task: CodexMultitaskRenderTask) -> CGFloat { measuredCardHeight(display?.sessionMetadata[task.id], width: rowWidth) }
     var rowHeights: [Int: CGFloat] { Dictionary(uniqueKeysWithValues: visibleTasks.map { ($0.id, rowHeight($0)) }) }
-    var tasksPrecedeMedia: Bool { tasks.contains { Self.isRunning($0) || Self.needsAttention($0) } }
+    var expandedSectionOrder: [IslandExpandedSection] { display?.expandedSectionOrder ?? IslandExpandedSection.allCases }
+
+    func setExpandedSectionOrder(_ order: [IslandExpandedSection]) {
+        guard var updated = display, updated.expandedSectionOrder != order else { return }
+        if !compact && !showsUsage && approval == nil { taskScrollLink.prepareLayoutChange() }
+        updated.expandedSectionOrder = order
+        display = updated
+        onChange?()
+    }
     var taskMediaControlsHeight: CGFloat {
         guard showsExpandedContent, !showsUsage, approval == nil, display?.visible == true,
               compactMediaTrack != nil else { return 0 }
@@ -398,11 +406,8 @@ final class IslandBoardState: ObservableObject {
     }
     var surfaceWidth: CGFloat { compact ? compactWidth : (showsReset ? resetWidth : expandedWidth) }
     var height: CGFloat { compact ? geometry.bandHeight : expandedHeight }
-    private var compactTasks: [CodexMultitaskRenderTask] {
-        tasks.filter { !$0.completionExpiredInCompact || Self.needsAttention($0) }
-    }
     var focusedTask: CodexMultitaskRenderTask? {
-        let candidates = compact ? compactTasks : tasks
+        let candidates = tasks
         let selected = candidates.first { $0.id == display?.state.selectedID } ?? candidates.first
         // Compact focus follows activity without changing the task or detail
         // the user selected in the expanded list.
@@ -414,7 +419,7 @@ final class IslandBoardState: ObservableObject {
         return candidates.first(where: Self.isRunning) ?? selected
     }
     var showsCompactQuota: Bool {
-        compactTasks.allSatisfy {
+        tasks.allSatisfy {
             $0.renderState.visualState == .completed && !Self.needsAttention($0)
         }
     }
@@ -427,7 +432,7 @@ final class IslandBoardState: ObservableObject {
         guard let compactCompletion, runningCount > 0 else { return nil }
         return tasks.first {
             $0.id == compactCompletion.id && $0.renderState.taskIdentity == compactCompletion.identity
-                && $0.renderState.visualState == .completed && !$0.completionExpiredInCompact && !Self.needsAttention($0)
+                && $0.renderState.visualState == .completed && !Self.needsAttention($0)
         }
     }
     private var completionFocusClose: DispatchWorkItem?
@@ -474,7 +479,7 @@ final class IslandBoardState: ObservableObject {
         guard let display, display.visible, display.showsCompactText else { return false }
         return tasks.contains {
             Self.isRunning($0) || Self.needsAttention($0)
-                || ($0.renderState.visualState == .completed && !$0.completionExpiredInCompact)
+                || $0.renderState.visualState == .completed
         }
     }
     var compactAccessibilityLabel: String {
@@ -567,7 +572,9 @@ final class IslandBoardState: ObservableObject {
     }
 
     func update(_ incoming: CodexMultitaskDisplay, reduceMotion: Bool, now: Date = Date()) {
-        let value = incoming
+        var value = incoming
+        value.state.tasks.removeAll { $0.completionExpired && !Self.needsAttention($0) }
+        if value.state.tasks.isEmpty { value.state.allCompleted = false }
         if value.islandFloatingUsageEnabled && !value.privacyMode {
             floatingUsageClock.advance(to: now)
         }
