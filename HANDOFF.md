@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.0.2 正式版
+
+1.0.2 Build 1 已通过 GitHub Releases 公开发布。正式包使用 `com.zeh.notchgauge`。本机开发运行包为 0.9.9 Build 49。上一正式版 `v1.0.1` 保留为回滚入口。[发布资产和核验记录](VERSION_HISTORY.md#notchgauge-102-build-1)
+
 ## NotchGauge 1.0.1 正式版
 
 1.0.1 Build 1 已公开发布。正式包使用 `com.zeh.notchgauge`。本机开发运行包为 0.9.9 Build 47。上一正式版 `v1.0.0`（提交 `4c3e6dd`）保留为回滚入口。发布资产和核验记录见[版本历史](VERSION_HISTORY.md#notchgauge-101-build-1)。
