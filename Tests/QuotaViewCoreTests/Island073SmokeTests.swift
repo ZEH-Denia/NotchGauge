@@ -208,6 +208,100 @@ final class Island073SmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testCompactCompletionExpiresWithoutRemovingExpandedTask() {
+        let model = IslandLiveStore()
+        let board = IslandBoardState()
+        let completedAt = Date(timeIntervalSince1970: 2_000)
+        let delay = TimeInterval(AppPreferences.CodexActivityTiming.defaultHiddenDelayAfterCompact)
+        func refresh(after seconds: TimeInterval) {
+            let now = completedAt.addingTimeInterval(seconds)
+            var display = model.display(english: false, remaining: 67, enabled: true, privacy: false, at: now)
+            display.automaticPopupEnabled = false
+            board.update(display, reduceMotion: true, now: now)
+        }
+
+        start(model, "task", "first", at: completedAt.addingTimeInterval(-1))
+        model.receive(json("turn/completed", ["threadId": "task", "turn": ["id": "first", "status": "completed"]]), at: completedAt)
+        refresh(after: delay - 1)
+        XCTAssertEqual(board.compactStatusText, "已完成")
+        refresh(after: delay)
+        XCTAssertEqual(board.compactStatusText, "空闲")
+        XCTAssertNil(board.focusedTask)
+        XCTAssertTrue(board.showsCompactQuota)
+        XCTAssertEqual(board.quotaPercent, "67%")
+
+        board.preview()
+        XCTAssertEqual(board.focusedTask?.renderState.visualState, .completed)
+        XCTAssertEqual(board.visibleTasks.count, 1)
+        board.collapse()
+        XCTAssertEqual(board.compactStatusText, "空闲")
+
+        let nextCompletion = completedAt.addingTimeInterval(delay + 2)
+        start(model, "task", "second", at: nextCompletion.addingTimeInterval(-1))
+        model.receive(json("turn/completed", ["threadId": "task", "turn": ["id": "second", "status": "completed"]]), at: nextCompletion)
+        refresh(after: delay + 2)
+        XCTAssertEqual(board.compactStatusText, "已完成")
+    }
+
+    @MainActor
+    func testCompactTextSwitchAndDurationFollowActiveAndCompletedTasks() throws {
+        let suite = "NotchGauge.CompactText.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: "island.showsCompactTrailingText")
+        let preferences = AppPreferences(defaults: defaults)
+        let model = IslandLiveStore()
+        let board = IslandBoardState()
+        let now = Date(timeIntervalSince1970: 3_000)
+        func refresh(after seconds: TimeInterval) {
+            let saved = AppPreferences(defaults: defaults)
+            let date = now.addingTimeInterval(seconds)
+            var display = model.display(english: false, remaining: 67, enabled: true, privacy: false,
+                at: date, compactCompletionDuration: TimeInterval(saved.codexActivityHiddenDelayAfterCompact))
+            display.automaticPopupEnabled = false
+            display.showsCompactText = saved.islandShowsCompactText
+            board.update(display, reduceMotion: true, now: date)
+        }
+        func finish(_ thread: String, _ turn: String, after seconds: TimeInterval) {
+            model.receive(json("turn/completed", ["threadId": thread, "turn": ["id": turn, "status": "completed"]]),
+                at: now.addingTimeInterval(seconds))
+        }
+
+        XCTAssertTrue(preferences.islandShowsCompactText)
+        preferences.codexActivityHiddenDelayAfterCompact = 15
+        XCTAssertEqual(AppPreferences(defaults: defaults).codexActivityHiddenDelayAfterCompact, 15)
+        refresh(after: 0)
+        XCTAssertFalse(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "灵动岛")
+
+        start(model, "task", "first", at: now)
+        refresh(after: 0)
+        XCTAssertTrue(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "思考中, 67%")
+        preferences.islandShowsCompactText = false
+        refresh(after: 1)
+        XCTAssertFalse(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "灵动岛")
+
+        preferences.islandShowsCompactText = true
+        start(model, "another", "second", at: now.addingTimeInterval(2))
+        finish("task", "first", after: 3)
+        refresh(after: 18)
+        XCTAssertTrue(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "思考中, 67%")
+
+        finish("another", "second", after: 19)
+        refresh(after: 33)
+        XCTAssertTrue(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "已完成, 67%")
+
+        refresh(after: 34)
+        XCTAssertFalse(board.showsCompactText)
+        XCTAssertEqual(board.compactAccessibilityLabel, "灵动岛")
+        XCTAssertEqual(board.visibleTasks.count, 2)
+    }
+
+    @MainActor
     func testCompactStatusDistinguishesAnswerWaitAndInterruptedTurn() {
         let model = IslandLiveStore()
         let now = Date()

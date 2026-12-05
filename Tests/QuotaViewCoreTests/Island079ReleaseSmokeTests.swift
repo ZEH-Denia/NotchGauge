@@ -258,7 +258,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testCompactSummaryReclaimsUnusedWidthWhenIdleOrFinished() {
+    func testCompactCompletionSummaryReclaimsUnusedWidth() {
         let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
         let physical = IslandNotchGeometry(frame: frame, safeTop: 32,
             left: CGRect(x: 0, y: 950, width: 666, height: 32),
@@ -284,30 +284,246 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                     display.state.tasks = [task(.working)]
                     board.update(display, reduceMotion: true)
                     let runningWidth = board.surfaceWidth
-                    for tasks in [[], [task(.completed)], []] {
-                        display.state.tasks = tasks
-                        board.update(display, reduceMotion: true)
-                        let summaryWidth = board.surfaceWidth
-                        if let sharedWidth {
-                            XCTAssertEqual(summaryWidth, sharedWidth, "Idle and completed share a stable width")
-                        } else {
-                            sharedWidth = summaryWidth
-                        }
-                        let quotaWidth = activitySingleLineWidth(text: board.quotaPercent,
-                            font: .monospacedDigitSystemFont(ofSize: 12, weight: .medium))
-                        let statusWidth = activitySingleLineWidth(text: board.compactStatusText,
-                            font: .systemFont(ofSize: 12, weight: .semibold))
-                        XCTAssertLessThan(summaryWidth, runningWidth - 40)
-                        XCTAssertGreaterThanOrEqual(summaryWidth, geometry.cameraWidth + quotaWidth + statusWidth + 40)
-                        if geometry.hasCamera {
-                            XCTAssertGreaterThanOrEqual(board.compactSideWidth, max(quotaWidth, statusWidth))
-                        }
+                    display.state.tasks = [task(.completed)]
+                    board.update(display, reduceMotion: true)
+                    let summaryWidth = board.surfaceWidth
+                    if let sharedWidth {
+                        XCTAssertEqual(summaryWidth, sharedWidth, "Completion width stays stable across quota updates")
+                    } else {
+                        sharedWidth = summaryWidth
+                    }
+                    let quotaWidth = activitySingleLineWidth(text: board.quotaPercent,
+                        font: .monospacedDigitSystemFont(ofSize: 12, weight: .medium))
+                    let statusWidth = activitySingleLineWidth(text: board.compactStatusText,
+                        font: .systemFont(ofSize: 12, weight: .semibold))
+                    XCTAssertLessThan(summaryWidth, runningWidth - 40)
+                    XCTAssertGreaterThanOrEqual(summaryWidth, geometry.cameraWidth + quotaWidth + statusWidth + 40)
+                    if geometry.hasCamera {
+                        XCTAssertGreaterThanOrEqual(board.compactSideWidth, max(quotaWidth, statusWidth))
                     }
                     display.state.tasks = [task(.completed, pending: true)]
                     board.update(display, reduceMotion: true)
                     XCTAssertEqual(board.surfaceWidth, runningWidth, "Pending confirmations keep the task layout")
                 }
             }
+        }
+    }
+
+    @MainActor
+    func testEmptyCompactContourNarrowsEquallyFromBothSides() {
+        _ = NSApplication.shared
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let hardware = IslandNotchGeometry(frame: frame, safeTop: 32,
+            left: CGRect(x: 0, y: 950, width: 666, height: 32),
+            right: CGRect(x: 846, y: 950, width: 666, height: 32))
+        for geometry in [hardware, .simulated(in: frame), .init(frame: frame)] {
+            let board = IslandBoardState()
+            board.setGeometry(geometry)
+            let surface = IslandNotchSurface(state: board)
+            surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+            var display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
+            display.automaticPopupEnabled = false
+            display.islandMaterial = .classic
+            display.state.tasks = [.init(id: 1, renderState: .init(visualState: .completed,
+                approximateProgressFraction: 1, windowTitle: "Task", statusTitle: "Completed",
+                operation: "", accessibilityLabel: "Task completed"))]
+            board.update(display, reduceMotion: false)
+            surface.update(state: board, animated: false)
+            let withText = surface.targetRect
+
+            display.state.tasks[0].completionExpiredInCompact = true
+            board.update(display, reduceMotion: false)
+            surface.update(state: board, animated: true)
+            let empty = surface.targetRect
+            XCTAssertFalse(board.showsCompactText)
+            XCTAssertLessThan(empty.width, withText.width)
+            XCTAssertGreaterThanOrEqual(empty.width, geometry.cameraWidth)
+            XCTAssertEqual(empty.midX, withText.midX, accuracy: 0.001)
+            XCTAssertEqual(empty.minX - withText.minX, withText.maxX - empty.maxX, accuracy: 0.001)
+            XCTAssertEqual(surface.transitionCount, 1)
+
+            board.media.updateTrack(.init(title: "Fixture", artist: nil, playing: true,
+                processIdentifier: nil, bundleIdentifier: "com.apple.music",
+                parentApplicationBundleIdentifier: nil, artworkData: nil))
+            let mediaWidth = board.compactWidth
+            XCTAssertGreaterThan(mediaWidth, empty.width)
+            display.state.tasks[0].completionExpiredInCompact = false
+            board.update(display, reduceMotion: true)
+            XCTAssertEqual(board.compactWidth, mediaWidth)
+            display.state.tasks[0].completionExpiredInCompact = true
+            board.update(display, reduceMotion: true)
+            XCTAssertFalse(board.showsCompactText)
+            XCTAssertEqual(board.compactWidth, mediaWidth)
+            board.media.updateTrack(nil)
+            XCTAssertEqual(board.compactWidth, empty.width)
+
+            display.showsCompactText = false
+            display.state.tasks = [.init(id: 2, renderState: .init(visualState: .working,
+                approximateProgressFraction: nil, windowTitle: "Running", statusTitle: "Working",
+                operation: "", accessibilityLabel: "Running task"))]
+            board.update(display, reduceMotion: false)
+            XCTAssertFalse(board.showsCompactText)
+            XCTAssertGreaterThan(board.compactWidth, empty.width, "An active orb is visible with the text switch off")
+            surface.stop()
+        }
+    }
+
+    @MainActor
+    func testMediaOnlyIslandKeepsRoomUntilPlaybackPausesOrStops() throws {
+        _ = NSApplication.shared
+        let frame = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let hardware = IslandNotchGeometry(frame: frame, safeTop: 32,
+            left: CGRect(x: 0, y: 950, width: 666, height: 32),
+            right: CGRect(x: 846, y: 950, width: 666, height: 32))
+        let playing = IslandMediaTrack(title: "First track", artist: nil, playing: true,
+            processIdentifier: 42, bundleIdentifier: "com.apple.music",
+            parentApplicationBundleIdentifier: nil, artworkData: nil)
+        let paused = IslandMediaTrack(title: playing.title, artist: nil, playing: false,
+            processIdentifier: playing.processIdentifier, bundleIdentifier: playing.bundleIdentifier,
+            parentApplicationBundleIdentifier: nil, artworkData: nil)
+        let next = IslandMediaTrack(title: "Next track", artist: nil, playing: true,
+            processIdentifier: playing.processIdentifier, bundleIdentifier: playing.bundleIdentifier,
+            parentApplicationBundleIdentifier: nil, artworkData: nil)
+
+        for geometry in [hardware, .simulated(in: frame), .init(frame: frame)] {
+            let board = IslandBoardState()
+            board.setGeometry(geometry)
+            let surface = IslandNotchSurface(state: board)
+            surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+            defer { surface.stop() }
+            var display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
+            display.islandMaterial = .classic
+            display.automaticPopupEnabled = false
+            board.setIslandOnScreen(true)
+
+            for showsText in [true, false] {
+                display.showsCompactText = showsText
+                board.update(display, reduceMotion: true)
+                XCTAssertTrue(board.tasks.isEmpty)
+                XCTAssertFalse(board.tasksPrecedeMedia)
+                XCTAssertTrue(board.compactContentIsEmpty)
+                surface.update(state: board, animated: false)
+                let idle = surface.targetRect
+
+                board.media.updateTrack(playing)
+                XCTAssertFalse(board.showsCompactText)
+                XCTAssertEqual(board.compactMediaTrack, playing)
+                XCTAssertEqual(try XCTUnwrap(board.compactMediaTrack?.audioTarget).processIdentifier, 42)
+                XCTAssertFalse(board.compactContentIsEmpty)
+                surface.update(state: board, animated: false)
+                let withMedia = surface.targetRect
+                XCTAssertGreaterThan(withMedia.width, idle.width)
+                XCTAssertEqual(idle.minX - withMedia.minX, withMedia.maxX - idle.maxX, accuracy: 0.001)
+
+                board.preview()
+                XCTAssertEqual(board.taskMediaControlsHeight, IslandMediaControls.height)
+                board.media.updateTrack(paused)
+                XCTAssertNil(board.compactMediaTrack)
+                XCTAssertEqual(board.taskMediaControlsHeight, 0)
+                board.collapse()
+                surface.update(state: board, animated: false)
+                XCTAssertEqual(surface.targetRect, idle)
+
+                board.media.updateTrack(playing)
+                XCTAssertEqual(board.compactWidth, withMedia.width)
+                board.media.updateTrack(next)
+                XCTAssertEqual(board.compactMediaTrack, next)
+                XCTAssertEqual(board.compactWidth, withMedia.width)
+
+                display.privacyMode = true
+                board.update(display, reduceMotion: true)
+                XCTAssertNil(board.compactMediaTrack)
+                XCTAssertEqual(board.compactWidth, idle.width)
+                display.privacyMode = false
+                board.update(display, reduceMotion: true)
+                XCTAssertEqual(board.compactMediaTrack, next)
+                XCTAssertEqual(board.compactWidth, withMedia.width)
+
+                board.media.updateTrack(nil)
+                surface.update(state: board, animated: false)
+                XCTAssertEqual(surface.targetRect, idle)
+            }
+        }
+    }
+
+    @MainActor
+    func testMediaOnlyIslandHonorsMusicAppRestriction() {
+        let board = IslandBoardState()
+        let display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
+        board.update(display, reduceMotion: true)
+        let idleWidth = board.compactWidth
+        for (source, parent, allowed): (String, String?, Bool) in [
+            ("com.apple.Music", nil, true),
+            ("com.netease.163music", nil, true),
+            ("com.spotify.client", nil, true),
+            ("com.spotify.client.helper", "com.spotify.client", true),
+            ("com.google.Chrome", nil, false),
+            ("com.apple.QuickTimePlayerX", nil, false),
+            ("com.google.Chrome", "com.apple.music", false)
+        ] {
+            let track = IslandMediaTrack(title: "Track", artist: nil, playing: true,
+                processIdentifier: 42, bundleIdentifier: source,
+                parentApplicationBundleIdentifier: parent, artworkData: nil)
+            XCTAssertEqual(track.isAllowed(musicAppsOnly: true), allowed, source)
+            XCTAssertTrue(track.isAllowed(musicAppsOnly: false), source)
+
+            board.media.setMusicAppsOnly(false)
+            board.media.updateTrack(track)
+            XCTAssertGreaterThan(board.compactWidth, idleWidth, source)
+            board.media.setMusicAppsOnly(true)
+            XCTAssertEqual(board.compactMediaTrack, allowed ? track : nil, source)
+            if !allowed { XCTAssertEqual(board.compactWidth, idleWidth, source) }
+        }
+    }
+
+    @MainActor
+    func testCompactMediaMovesAndClipsWithTheContourInBothMaterials() throws {
+        _ = NSApplication.shared
+        for material in [AppPreferences.IslandMaterial.classic, .liquidGlass] {
+            let board = IslandBoardState()
+            var display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
+            display.islandMaterial = material
+            board.update(display, reduceMotion: false)
+            let surface = IslandNotchSurface(state: board)
+            surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+            defer { surface.stop() }
+            surface.update(state: board, animated: false)
+            let media = try XCTUnwrap(surface.subviews.flatMap(\.subviews).first {
+                $0.subviews.count == 2 && $0.layer?.mask is CAShapeLayer
+            })
+            let mask = try XCTUnwrap(media.layer?.mask as? CAShapeLayer)
+            let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+            let sides = media.subviews.sorted { $0.frame.midX < $1.frame.midX }
+            let track = IslandMediaTrack(title: "Fixture", artist: nil, playing: true,
+                processIdentifier: 42, bundleIdentifier: "com.apple.music",
+                parentApplicationBundleIdentifier: nil, artworkData: nil)
+
+            for playing in [true, false] {
+                let prior = sides.map { $0.frame.midX }
+                board.media.updateTrack(playing ? track : nil)
+                surface.update(state: board, animated: true)
+                let contour = try XCTUnwrap(shell.animation(forKey: "path") as? CABasicAnimation)
+                let clip = try XCTUnwrap(mask.animation(forKey: "path") as? CABasicAnimation)
+                XCTAssertEqual(clip.duration, contour.duration)
+                XCTAssertEqual(mask.path?.boundingBox.width, surface.targetRect.width)
+                for (side, oldX) in zip(sides, prior) {
+                    let layer = try XCTUnwrap(side.layer)
+                    XCTAssertEqual(layer.animation(forKey: "position")?.duration, contour.duration)
+                    XCTAssertEqual(layer.animation(forKey: "opacity")?.duration, contour.duration)
+                    XCTAssertEqual(layer.opacity, playing ? 1 : 0)
+                    let center = surface.targetRect.midX
+                    if playing {
+                        XCTAssertGreaterThan(abs(side.frame.midX - center), abs(oldX - center))
+                    } else {
+                        XCTAssertLessThan(abs(side.frame.midX - center), abs(oldX - center))
+                    }
+                }
+            }
+
+            board.media.updateTrack(track)
+            surface.update(state: board, animated: false)
+            XCTAssertNil(mask.animation(forKey: "path"))
+            XCTAssertTrue(sides.allSatisfy { $0.layer?.opacity == 1 && $0.layer?.animationKeys() == nil })
         }
     }
 

@@ -33,6 +33,13 @@ extension SettingsView {
                         symbol: "cursorarrow",
                         isOn: $preferences.islandOpenOnHover)
                     NativeSettingsDivider()
+                    preferenceToggle(copy.text("收起态同步显示文字", "Show compact text together"),
+                        subtitle: copy.text("任务进行中显示，完成后按设定时间隐藏。", "Show during tasks and hide after the selected time."),
+                        symbol: "text.aligncenter",
+                        isOn: $preferences.islandShowsCompactText)
+                    NativeSettingsDivider()
+                    compactTextDurationSettings
+                    NativeSettingsDivider()
                     preferenceToggle(copy.text("悬浮用量胶囊", "Floating usage capsule"),
                         symbol: "chart.pie.fill",
                         isOn: $preferences.islandFloatingUsageEnabled)
@@ -66,6 +73,17 @@ extension SettingsView {
                 }
             }
 
+        }
+    }
+
+    private var compactTextDurationSettings: some View {
+        let title = copy.text("完成后保留时间", "Text duration after completion")
+        let range = AppPreferences.CodexActivityTiming.hiddenDelayAfterCompactRange
+        return NativeSettingsRow(title: title, symbol: "timer") {
+            SettingsValueMenu(title: title, selection: $preferences.codexActivityHiddenDelayAfterCompact,
+                options: stride(from: range.lowerBound, through: range.upperBound, by: AppPreferences.CodexActivityTiming.step)
+                    .map { ($0, copy.text("\($0) 秒", "\($0) s")) })
+                .disabled(!preferences.islandShowsCompactText)
         }
     }
 

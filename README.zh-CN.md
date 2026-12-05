@@ -29,9 +29,9 @@ open .xcode-derived/Build/Products/Debug/NotchGauge.app
 
 ## 打包
 
-安装 [CMake](https://cmake.org/download/) 后，运行 `./scripts/build-app.sh --preview`。Universal ZIP 和 SHA-256 校验文件会生成在 `dist/`。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验解压后的 App 和 Widget。
+安装 [CMake](https://cmake.org/download/) 后，运行 `./scripts/build-app.sh --preview --dmg`。Universal DMG 和 SHA-256 校验文件会生成在 `dist/`。省略 `--dmg` 可生成 ZIP。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验包内的 App 和 Widget。
 
-预发布包采用临时签名，尚无 Apple 公证票据。生成公证包时，设置 `CODESIGN_IDENTITY` 为 Developer ID Application 签名身份、`NOTCHGAUGE_TEAM_ID` 为 Apple 团队 ID、`NOTARY_PROFILE` 为本机 notarytool 配置，再运行 `./scripts/build-app.sh`。发行版的 Bundle ID 为 `com.zeh.notchgauge`。新版通过 GitHub Releases 获取。
+预发布包采用临时签名，尚无 Apple 公证票据。生成公证 DMG 时，设置 `CODESIGN_IDENTITY` 为 Developer ID Application 签名身份、`NOTCHGAUGE_TEAM_ID` 为 Apple 团队 ID、`NOTARY_PROFILE` 为本机 notarytool 配置，再运行 `./scripts/build-app.sh --dmg`。发行版的 Bundle ID 为 `com.zeh.notchgauge`。新版通过 GitHub Releases 获取。
 
 ## 上游与许可证
 

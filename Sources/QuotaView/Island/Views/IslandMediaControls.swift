@@ -228,7 +228,63 @@ struct IslandMediaArtwork: View {
     }
 }
 
-struct IslandCompactAudioResponse: View {
+struct IslandCompactMediaSide: View {
+    @ObservedObject var state: IslandBoardState
+    @ObservedObject private var media: IslandMediaPlayback
+    let leading: Bool
+    @State private var outgoingArtwork: NSImage?
+
+    init(state: IslandBoardState, leading: Bool) {
+        self.state = state
+        self.media = state.media
+        self.leading = leading
+    }
+
+    var body: some View {
+        Group {
+            if leading {
+                HStack(spacing: 7) {
+                    IslandMediaArtwork(artwork: state.compactMediaTrack == nil ? outgoingArtwork : media.artwork, size: 20)
+                    HStack(spacing: 4) {
+                        Capsule().fill(Color(red: 224 / 255, green: 69 / 255, blue: 123 / 255))
+                            .overlay(alignment: .leading) {
+                                if let remaining = state.display?.remainingPercent {
+                                    Capsule().fill(Color(red: 108 / 255, green: 86 / 255, blue: 200 / 255))
+                                        .frame(width: 14 * CGFloat(min(100, max(0, remaining))) / 100)
+                                }
+                            }
+                            .frame(width: 14, height: 3.5)
+                        Text(state.quotaPercent).font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(Color(red: 109 / 255, green: 91 / 255, blue: 209 / 255))
+                            .opacity(state.showsCompactText ? 1 : 0)
+                    }
+                }
+                .onChange(of: state.compactMediaTrack, initial: true) { _, track in
+                    if track != nil { outgoingArtwork = media.artwork }
+                }
+            } else {
+                HStack(spacing: 9) {
+                    Text(state.compactStatusText)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(IslandBoardStyle.compactStatusColor(state.compactVisualState)
+                            ?? Color(red: 214 / 255, green: 208 / 255, blue: 218 / 255))
+                        .lineLimit(1)
+                        .opacity(state.showsCompactText ? 1 : 0)
+                    IslandCompactAudioResponse(
+                        target: state.compact && state.presentsLiveSystemContent ? state.compactMediaTrack?.audioTarget : nil,
+                        reduceMotion: state.reduceMotion
+                    )
+                }
+            }
+        }
+        .fixedSize()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: leading ? .leading : .trailing)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct IslandCompactAudioResponse: View {
     let target: IslandMediaAudioTarget?
     let reduceMotion: Bool
     @State private var magnitudes: [Float] = [0, 0, 0, 0, 0]
@@ -248,8 +304,8 @@ struct IslandCompactAudioResponse: View {
         .frame(width: 18, height: 14)
         .animation(reduceMotion ? nil : .linear(duration: 0.055), value: magnitudes)
         .task(id: target) {
-            magnitudes = [0, 0, 0, 0, 0]
             guard let target, #available(macOS 14.2, *) else { return }
+            magnitudes = [0, 0, 0, 0, 0]
             await IslandMediaAudioCapture.shared.watch(target) { level in
                 guard !Task.isCancelled else { return }
                 // The bars show a short history of measured output levels.

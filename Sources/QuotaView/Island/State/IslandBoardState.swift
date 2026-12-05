@@ -260,10 +260,22 @@ final class IslandBoardState: ObservableObject {
         guard display?.privacyMode != true, let track = media.track, track.playing == true else { return nil }
         return track
     }
+    var compactContentIsEmpty: Bool {
+        showsCompactQuota && !showsCompactText && compactMediaTrack == nil
+            && !(showsSystemAdjustmentFeedback && systemControls.feedback != nil)
+    }
+    var compactMediaWidth: CGFloat {
+        geometry.compactWidth(preferred: preferredExpandedWidth, showsMedia: true)
+    }
     var compactWidth: CGFloat {
         let showsMedia = compactMediaTrack != nil
-        let normalWidth = geometry.compactWidth(preferred: preferredExpandedWidth, showsMedia: showsMedia)
-        guard showsCompactQuota, !showsMedia else { return normalWidth }
+        if showsMedia { return compactMediaWidth }
+        let normalWidth = geometry.compactWidth(preferred: preferredExpandedWidth)
+        guard showsCompactQuota else { return normalWidth }
+        if compactContentIsEmpty {
+            let cameraFootprint = geometry.cameraWidth + 2 * IslandVibeLayout.compactHorizontalInset
+            return min(normalWidth, max(cameraFootprint, 2 * geometry.bandHeight))
+        }
         let fontSize = IslandChromeMetrics.fontSize
         // Reserve room for the longest quota and status labels across both states.
         let quotaWidth = ceil(activitySingleLineWidth(text: "100%",
@@ -386,19 +398,23 @@ final class IslandBoardState: ObservableObject {
     }
     var surfaceWidth: CGFloat { compact ? compactWidth : (showsReset ? resetWidth : expandedWidth) }
     var height: CGFloat { compact ? geometry.bandHeight : expandedHeight }
+    private var compactTasks: [CodexMultitaskRenderTask] {
+        tasks.filter { !$0.completionExpiredInCompact || Self.needsAttention($0) }
+    }
     var focusedTask: CodexMultitaskRenderTask? {
-        let selected = tasks.first { $0.id == display?.state.selectedID } ?? tasks.first
+        let candidates = compact ? compactTasks : tasks
+        let selected = candidates.first { $0.id == display?.state.selectedID } ?? candidates.first
         // Compact focus follows activity without changing the task or detail
         // the user selected in the expanded list.
         guard compact else { return selected }
         if let selected, Self.needsAttention(selected) { return selected }
-        if let attention = tasks.first(where: Self.needsAttention) { return attention }
+        if let attention = candidates.first(where: Self.needsAttention) { return attention }
         if let completed = compactCompletionTask { return completed }
         if let selected, Self.isRunning(selected) { return selected }
-        return tasks.first(where: Self.isRunning) ?? selected
+        return candidates.first(where: Self.isRunning) ?? selected
     }
     var showsCompactQuota: Bool {
-        tasks.isEmpty || tasks.allSatisfy {
+        compactTasks.allSatisfy {
             $0.renderState.visualState == .completed && !Self.needsAttention($0)
         }
     }
@@ -411,7 +427,7 @@ final class IslandBoardState: ObservableObject {
         guard let compactCompletion, runningCount > 0 else { return nil }
         return tasks.first {
             $0.id == compactCompletion.id && $0.renderState.taskIdentity == compactCompletion.identity
-                && $0.renderState.visualState == .completed && !Self.needsAttention($0)
+                && $0.renderState.visualState == .completed && !$0.completionExpiredInCompact && !Self.needsAttention($0)
         }
     }
     private var completionFocusClose: DispatchWorkItem?
@@ -453,6 +469,16 @@ final class IslandBoardState: ObservableObject {
             completionFocusClose = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
         }
+    }
+    var showsCompactText: Bool {
+        guard let display, display.visible, display.showsCompactText else { return false }
+        return tasks.contains {
+            Self.isRunning($0) || Self.needsAttention($0)
+                || ($0.renderState.visualState == .completed && !$0.completionExpiredInCompact)
+        }
+    }
+    var compactAccessibilityLabel: String {
+        showsCompactText ? "\(compactStatusText), \(quotaPercent)" : text("灵动岛", "Island")
     }
     var compactVisualState: CodexActivityVisualState {
         if attentionCount > 0 { return .awaitingConfirmation }

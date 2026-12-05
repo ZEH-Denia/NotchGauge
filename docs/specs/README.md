@@ -1,5 +1,29 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 本地开发版 Build 41
+
+收起态媒体封面与波形跟随轮廓展开、收回并淡出。轮廓裁切覆盖整个过渡，媒体内容留在岛内。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-41)
+
+## NotchGauge 本地开发版 Build 40
+
+无内容的收起态轮廓以屏幕刘海中心为锚点收窄，无刘海时以屏幕中心为锚点。任务、媒体及系统调节提示按各自的内容宽度显示。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-40)
+
+## NotchGauge 本地开发版 Build 39
+
+收起态两侧文字共用显示开关和完成停留时间。任务进行中同步显示，任务完成后按用户选择的时长同步隐藏。设置位于「灵动岛」的「布局与显示」。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-39)
+
+## NotchGauge 本地开发版 Build 38
+
+「显示收起态右侧文字」控制收起态右侧文字的显隐，左侧内容与媒体波形继续显示。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-38)
+
+## NotchGauge 本地开发版 Build 37
+
+「灵动岛」的「布局与显示」可关闭收起态的「已完成」文字。偏好默认开启并持久化，开启时沿用原有停留时间。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-37)
+
+## NotchGauge 本地开发版 Build 36
+
+任务完成后，收起态沿用现有隐藏时间，默认保留「已完成」100 秒。到期后按其余任务状态更新，展开列表仍可查看完成卡片。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-36)
+
 ## NotchGauge Build 35
 
 Build 35 修复 [Agent 接入](agent-integrations.md)、[系统调节](island-system-controls.md) 和[菜单栏管理](menu-bar-management.md)的发布前问题。独立打包方式见 [README](../../README.zh-CN.md#打包)。构建与待验收项见[开发交接](../../HANDOFF.md#notchgauge-099-build-35)。

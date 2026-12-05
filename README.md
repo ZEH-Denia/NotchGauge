@@ -29,9 +29,9 @@ Run `swift test` with Swift 6.4 or later for the command-line test suite. To con
 
 ## Package for distribution
 
-Install [CMake](https://cmake.org/download/) and run `./scripts/build-app.sh --preview` to build a Universal ZIP and SHA-256 checksum in `dist/`. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the extracted app and widget.
+Install [CMake](https://cmake.org/download/) and run `./scripts/build-app.sh --preview --dmg` to build a Universal DMG and SHA-256 checksum in `dist/`. Omit `--dmg` to build a ZIP. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the packaged app and widget.
 
-Preview downloads use ad-hoc signing and carry no Apple notarization ticket. For a notarized build, run `./scripts/build-app.sh` with `CODESIGN_IDENTITY` set to a Developer ID Application identity, `NOTCHGAUGE_TEAM_ID` set to its Apple team ID, and `NOTARY_PROFILE` set to a local notarytool profile. Distribution uses the `com.zeh.notchgauge` bundle ID. Get new versions from GitHub Releases.
+Preview downloads use ad-hoc signing and carry no Apple notarization ticket. For a notarized DMG, run `./scripts/build-app.sh --dmg` with `CODESIGN_IDENTITY` set to a Developer ID Application identity, `NOTCHGAUGE_TEAM_ID` set to its Apple team ID, and `NOTARY_PROFILE` set to a local notarytool profile. Distribution uses the `com.zeh.notchgauge` bundle ID. Get new versions from GitHub Releases.
 
 ## Upstream and license
 

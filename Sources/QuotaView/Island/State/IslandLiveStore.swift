@@ -1594,7 +1594,7 @@ final class IslandLiveStore {
             tasks[i].progressUpdatedAt = now
         }
     }
-    func display(english: Bool, remaining: Int?, enabled: Bool, privacy: Bool, at now: Date = Date(), language selectedLanguage: AppPreferences.Language? = nil, cardOptions: IslandTaskCardOptions = .init()) -> CodexMultitaskDisplay {
+    func display(english: Bool, remaining: Int?, enabled: Bool, privacy: Bool, at now: Date = Date(), language selectedLanguage: AppPreferences.Language? = nil, cardOptions: IslandTaskCardOptions = .init(), compactCompletionDuration: TimeInterval = TimeInterval(AppPreferences.CodexActivityTiming.defaultHiddenDelayAfterCompact)) -> CodexMultitaskDisplay {
         let language = selectedLanguage ?? (english ? .english : .simplifiedChinese)
         let appCopy = AppCopy(language: language)
         advanceConfirmationPresentation(at: now, visible: enabled && !privacy)
@@ -1659,10 +1659,13 @@ final class IslandLiveStore {
                     ? status + " · " + (request?.question.value(language) ?? "") : operation),
                 tokenUsageTitle: cardOptions.tokens ? task.tokens.map { CodexActivityTokenUsageFormatter.string(for: $0) + " tok" } : nil,
                 accessibilityLabel: "\(title), \(status)")
+            let completionExpired = presentationStatus == .completed && (task.endedAt.map {
+                now.timeIntervalSince($0) >= compactCompletionDuration
+            } ?? false)
             return .init(id: task.id, renderState: render, playbackEnabled: !task.terminal || task.status == .completed, hasPendingRequest: settlement == nil && !task.requests.isEmpty, provider: provider,
                          outputRate: cardOptions.outputRate ? (task.status == .completed ? task.averageOutputRate :
                             (!task.terminal ? task.outputRate : nil)) : nil, cardOptions: cardOptions,
-                         compactStatusTitle: compactStatus)
+                         compactStatusTitle: compactStatus, completionExpiredInCompact: completionExpired)
         }
         let connectionCopy = AppCopy(language: language)
         return .init(state: .init(tasks: items, selectedID: selectedID, allCompleted: !visibleTasks.isEmpty && visibleTasks.allSatisfy(\.terminal), compact: true, receiptStartedAt: nil),
