@@ -25,7 +25,7 @@ xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Debug \
 open .xcode-derived/Build/Products/Debug/NotchGauge.app
 ```
 
-With Swift 6.3 or later, run `swift test --build-system swiftbuild` to compile the asset catalogs used by the command-line tests. To connect an existing local agent, open Settings and choose **Agent integration**. macOS may request Accessibility access for the features you enable.
+Run `swift test` with Swift 6.4 or later for the command-line test suite. To connect an existing local agent, open Settings and choose **Agent integration**. macOS may request Accessibility access for the features you enable.
 
 ## Package for distribution
 

@@ -10,7 +10,7 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 预览包使用临时签名，尚无 Apple 公证票据。解压签名、arm64 和 x86_64 架构及媒体适配器加载通过验证。完整 Swift 测试中 942 项通过、13 项按条件跳过。实际 Widget 共享容器、Intel 启动和界面体验仍待实机验收。
 
-首轮 GitHub CI 的 Xcode 构建通过，SwiftPM 测试在旧默认构建系统中未编译图标目录。后续 CI 显式使用 Swift Build 编译测试资源。[首轮 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47501765918) · [当前 CI](https://github.com/ZEH-Denia/NotchGauge/actions/workflows/ci.yml)
+首轮 GitHub CI 的 Xcode 构建通过，SwiftPM 测试在旧构建系统中未编译图标目录。CI 改为在执行原生 SwiftPM 测试前用 Xcode 的 `actool` 编译资源。[首轮 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47501765918) · [当前 CI](https://github.com/ZEH-Denia/NotchGauge/actions/workflows/ci.yml)
 
 ## 当前最新版本
 
