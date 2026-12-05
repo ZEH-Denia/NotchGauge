@@ -25,14 +25,6 @@ struct IslandNotchGeometry: Equatable {
         if requested == AppPreferences.IslandExpandedWidth.defaultValue { return maximumExpandedWidth }
         return min(maximumExpandedWidth, max(minimumExpandedWidth, CGFloat(requested)))
     }
-    func compactWidth(preferred: Double, showsMedia: Bool = false) -> CGFloat {
-        let maximum = maximumExpandedWidth
-        guard maximum > 0 else { return 0 }
-        let scale = expandedWidth(preferred: preferred) / maximum
-        // The camera gap is fixed hardware. Scale only the space beside it.
-        let mediaAllowance: CGFloat = showsMedia ? 48 : 0
-        return min(maximum, cameraWidth + (compactWidth - cameraWidth + mediaAllowance) * scale)
-    }
     var maximumExpandedHeight: CGFloat { max(0, screenFrame.maxY - usableBottomY - IslandVibeLayout.screenBottomClearance) }
     init(frame: CGRect, safeTop: CGFloat = 0, left: CGRect? = nil, right: CGRect? = nil, simulated: Bool = false, visibleFrame: CGRect? = nil) {
         screenFrame = frame
@@ -291,8 +283,8 @@ final class IslandNotchSurface: NSView {
     private let floatingUsageGeometry = IslandGlassGeometry(value: .init(rect: .zero, radius: 0, compact: true), degree: 0)
     private var floatingUsageHost: NSHostingView<IslandFloatingUsageCapsule>?
     private let content = NSView()
-    private let compactMedia = NSView()
-    private let compactMediaClip = CAShapeLayer()
+    private let compactContent = NSView()
+    private let compactClip = CAShapeLayer()
     private let mediaLeading: NSHostingView<IslandCompactMediaSide>
     private let mediaTrailing: NSHostingView<IslandCompactMediaSide>
     private let compactHost: NSHostingView<IslandBoardView>
@@ -336,16 +328,16 @@ final class IslandNotchSurface: NSView {
         addSubview(glassContainer)
         addSubview(content); content.layer?.mask = clipping
         content.addSubview(expandedHost)
-        compactMedia.wantsLayer = true
-        compactMedia.layer?.mask = compactMediaClip
-        content.addSubview(compactMedia)
+        compactContent.wantsLayer = true
+        compactContent.layer?.mask = compactClip
+        content.addSubview(compactContent)
         for host in [mediaLeading, mediaTrailing] {
             host.sizingOptions = []
             host.wantsLayer = true
             host.layer?.opacity = 0
-            compactMedia.addSubview(host)
+            compactContent.addSubview(host)
         }
-        content.addSubview(compactHost)
+        compactContent.addSubview(compactHost)
         let usageHost = NSHostingView(rootView: IslandFloatingUsageCapsule(state: state, geometry: floatingUsageGeometry))
         usageHost.sizingOptions = []
         floatingUsageHost = usageHost
@@ -397,21 +389,21 @@ final class IslandNotchSurface: NSView {
         } else if (!animated || !state.compact) && state.expandedContentFadingOut {
             state.expandedContentFadingOut = false
         }
-        let newRect = CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0,
-                             width: state.surfaceWidth, height: state.height)
+        let compactLayout = state.compactLayout
+        let newRect = state.compact ? compactLayout.rect(centerX: bounds.midX, y: 0, height: state.height)
+            : CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0, width: state.surfaceWidth, height: state.height)
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         let usesGlass = state.display?.islandMaterial != .classic && !reduceTransparency
         let changed = targetRect != newRect || lastCompact != state.compact || content.frame != bounds
             || glassContainer.isHidden == usesGlass
         let radius: CGFloat = state.compact ? 13 : 24
-        let compactFrame = CGRect(x: (bounds.width - state.compactWidth) / 2,
-                                  y: bounds.height - state.geometry.bandHeight,
-                                  width: state.compactWidth, height: state.geometry.bandHeight)
+        let compactFrame = compactLayout.rect(centerX: bounds.midX,
+            y: bounds.height - state.geometry.bandHeight, height: state.geometry.bandHeight)
         // content is unflipped. Its hosted views are laid out once at final size.
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if confirmationGlow.frame != bounds { confirmationGlow.frame = bounds }
         if content.frame != bounds { content.frame = bounds }
-        if compactMedia.frame != content.bounds { compactMedia.frame = content.bounds }
+        if compactContent.frame != content.bounds { compactContent.frame = content.bounds }
         if glassContainer.frame != bounds { glassContainer.frame = bounds }
         glassContainer.isHidden = !usesGlass
         // The native material owns each card's outline. Do not flatten these
@@ -450,7 +442,7 @@ final class IslandNotchSurface: NSView {
             reduceMotion: state.reduceMotion || state.display?.playbackEnabled != true,
             playbackVisible: state.display?.visible == true && window != nil)
         confirmationGlow.updateIslandConfirmationPulse(animated: state.playback)
-        synchronizeCompactMedia(state: state, frame: compactFrame,
+        synchronizeCompactMedia(state: state, frame: compactFrame, layout: compactLayout,
             animated: animated && state.display?.privacyMode != true)
         guard changed else { return }
         let oldPath = shell.presentation()?.path ?? shell.path
@@ -459,7 +451,7 @@ final class IslandNotchSurface: NSView {
         var mirror = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
         let maskPath = path.copy(using: &mirror)!
         let oldMask = clipping.presentation()?.path ?? clipping.path
-        let oldMediaMask = compactMediaClip.presentation()?.path ?? compactMediaClip.path
+        let oldCompactMask = compactClip.presentation()?.path ?? compactClip.path
         let duration = IslandSurfaceMotion.duration
         let sourceInset = CodexActivityIslandCompletionGlowGeometry.sourceInset
         let glowPath = shapePath(rect: newRect.insetBy(dx: sourceInset, dy: sourceInset), radius: radius - sourceInset)
@@ -467,7 +459,7 @@ final class IslandNotchSurface: NSView {
             duration: animated && !confirmationGlow.isHidden ? duration : nil)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         shell.path = path; shell.shadowPath = path; clipping.path = maskPath
-        compactMediaClip.path = maskPath
+        compactClip.path = maskPath
         // The classic shadowPath paints a full dark silhouette beneath clear glass.
         // Native glass already supplies its own depth; avoid doubling that backing.
         shell.shadowOpacity = usesGlass ? 0 : (state.compact ? 0.10 : 0.26)
@@ -487,8 +479,8 @@ final class IslandNotchSurface: NSView {
             animate(layer: shell, key: "path", from: oldPath, to: path, duration: duration)
             animate(layer: shell, key: "shadowPath", from: oldPath, to: path, duration: duration)
             animate(layer: clipping, key: "path", from: oldMask, to: maskPath, duration: duration)
-            if let oldMediaMask {
-                animate(layer: compactMediaClip, key: "path", from: oldMediaMask, to: maskPath, duration: duration)
+            if let oldCompactMask {
+                animate(layer: compactClip, key: "path", from: oldCompactMask, to: maskPath, duration: duration)
             }
             CATransaction.commit()
         }
@@ -511,24 +503,24 @@ final class IslandNotchSurface: NSView {
         compactHost.setAccessibilityHidden(!state.compact)
         expandedHost.setAccessibilityHidden(state.compact)
     }
-    private func synchronizeCompactMedia(state: IslandBoardState, frame: CGRect, animated: Bool) {
-        let hasSystemFeedback = state.showsSystemAdjustmentFeedback && state.systemControls.feedback != nil
-        let opacity: Float = state.compact && state.compactMediaTrack != nil && !hasSystemFeedback ? 1 : 0
+    private func synchronizeCompactMedia(state: IslandBoardState, frame: CGRect, layout: IslandCompactLayout, animated: Bool) {
+        let hasMediaLayout = state.compactMediaTrack != nil && state.compactSystemFeedback == nil
+        let opacity: Float = state.compact && hasMediaLayout ? 1 : 0
         let inset = IslandVibeLayout.compactHorizontalInset
-        let gap = state.geometry.hasCamera ? state.geometry.cameraWidth + IslandVibeLayout.compactCameraClearance : 12
-        // Keep each side's layout at a stable width. Only its anchor and opacity
-        // travel with the contour, including while the outgoing media fades.
-        let sideWidth = max(0, (state.compactMediaWidth - gap) / 2 - inset)
-        for (host, x) in [(mediaLeading, frame.minX + inset), (mediaTrailing, frame.maxX - inset - sideWidth)] {
+        // Keep the outgoing media at its last content width while it fades under the moving clip.
+        let leadingWidth = hasMediaLayout ? layout.leading : mediaLeading.frame.width
+        let trailingWidth = hasMediaLayout ? layout.trailing : mediaTrailing.frame.width
+        for (host, x, width) in [(mediaLeading, frame.minX + inset, leadingWidth),
+                                 (mediaTrailing, frame.maxX - inset - trailingWidth, trailingWidth)] {
             guard let layer = host.layer else { continue }
-            let next = CGRect(x: x, y: frame.minY, width: sideWidth, height: frame.height)
+            let next = CGRect(x: x, y: frame.minY, width: width, height: frame.height)
             guard next != host.frame || layer.opacity != opacity else {
                 if !animated { layer.removeAllAnimations() }
                 continue
             }
             let priorPosition = layer.presentation()?.position ?? layer.position
             let priorOpacity = layer.presentation()?.opacity ?? layer.opacity
-            let moved = host.frame.origin != next.origin
+            let moved = host.frame.origin != next.origin || host.frame.size != next.size
             let faded = layer.opacity != opacity
             CATransaction.begin(); CATransaction.setDisableActions(true)
             host.frame = next
@@ -586,17 +578,17 @@ final class IslandNotchSurface: NSView {
         let local = convert(point, from: superview)
         guard containsSurfacePoint(local) else { return nil }
         let host: NSView = lastCompact == true ? compactHost : expandedHost
-        return host.hitTest(convert(local, to: content))
+        return host.hitTest(convert(local, to: host.superview))
     }
     var hasActiveAnimations: Bool {
-        [shell, clipping, compactMediaClip, mediaLeading.layer, mediaTrailing.layer,
+        [shell, clipping, compactClip, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }
             .contains { !($0.animationKeys() ?? []).isEmpty }
             || (confirmationGlow.layer?.sublayers ?? []).contains { !($0.animationKeys() ?? []).isEmpty }
     }
     func cancelAnimations() {
         contourSerial &+= 1
-        [shell, clipping, compactMediaClip, mediaLeading.layer, mediaTrailing.layer,
+        [shell, clipping, compactClip, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }.forEach { $0.removeAllAnimations() }
         confirmationGlow.cancelIslandContourAnimations()
     }
