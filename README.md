@@ -14,6 +14,18 @@ NotchGauge is independently maintained by ZEH-Denia and developed from [Duoasaâ€
 - Use media controls and see volume, display brightness and keyboard backlight changes in the notch. The packaged app includes MediaRemoteAdapter for track information and playback controls.
 - Hide, restore and reorder menu bar items from the notch or Settings. Menu bar management requires macOS 27 or later.
 
+## Install on macOS
+
+Download the Universal DMG and its SHA-256 checksum from [GitHub Releases](https://github.com/ZEH-Denia/NotchGauge/releases). Open the DMG and drag NotchGauge to **Applications**.
+
+NotchGauge 1.0.0 is ad-hoc signed and has no Apple notarization ticket. If macOS says it cannot verify the developer or check the app for malicious software, confirm you downloaded the DMG from this repository and that its SHA-256 matches the release checksum. Then follow these steps.
+
+1. Try to open NotchGauge in **Applications** and dismiss the alert.
+2. Open **System Settings â†’ Privacy & Security**, scroll to **Security**, and click **Open Anyway** for NotchGauge.
+3. Click **Open** when prompted and authenticate if macOS asks.
+
+This creates an exception for NotchGauge. If macOS reports that the app is damaged or contains malware, stop and check the download. [Apple Support](https://support.apple.com/en-us/102445)
+
 ## Build from source
 
 With Xcode and Swift 6, run the following commands from the repository root. The app targets macOS 14 or later.
