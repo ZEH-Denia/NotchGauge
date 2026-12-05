@@ -14,6 +14,18 @@ NotchGauge 由 ZEH-Denia 独立维护，基于 [Duoasa 的 QuotaView](https://gi
 - 在灵动岛控制媒体，并查看音量、屏幕亮度、键盘背光变化。发行包内置 MediaRemoteAdapter，提供曲目信息和播放控制。
 - 在灵动岛或设置中隐藏、恢复和调整菜单栏图标顺序。菜单栏管理需要 macOS 27 或更新版本。
 
+## 安装
+
+从 [GitHub Releases](https://github.com/ZEH-Denia/NotchGauge/releases) 下载 Universal DMG 和 SHA-256 校验文件。打开 DMG，把 NotchGauge 拖到「应用程序」。
+
+NotchGauge 1.0.0 使用临时签名，未经过 Apple 公证。如果首次打开时提示「无法验证开发者」或「Apple 无法检查是否包含恶意软件」，先确认 DMG 来自本仓库，且 SHA-256 与发布页提供的校验值一致，再按以下步骤操作。
+
+1. 在「应用程序」中尝试打开 NotchGauge，关闭拦截提示。
+2. 打开「系统设置 → 隐私与安全性」，滚动到「安全性」，在 NotchGauge 旁点击「仍要打开」。
+3. 再次弹出提示时点「打开」，按系统提示验证身份。
+
+此操作为 NotchGauge 添加单独例外。如果 macOS 提示应用已损坏或含有恶意软件，请停止打开并核对下载文件。[Apple 支持](https://support.apple.com/zh-cn/102445)
+
 ## 从源码构建
 
 安装带 Swift 6 的 Xcode，在仓库根目录运行以下命令。应用最低支持 macOS 14。
