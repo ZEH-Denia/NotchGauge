@@ -1,0 +1,7 @@
+// NotchGauge distribution. The packaging script supplies the signing team
+// and App Group. Regular Xcode builds keep the existing development identity.
+QUOTAVIEW_APP_BUNDLE_ID = com.zeh.notchgauge
+QUOTAVIEW_WIDGET_BUNDLE_ID = com.zeh.notchgauge.widget
+QUOTAVIEW_APP_GROUP_ID = $(NOTCHGAUGE_APP_GROUP_ID)
+QUOTAVIEW_APP_DISPLAY_NAME = NotchGauge
+DEVELOPMENT_TEAM = $(NOTCHGAUGE_TEAM_ID)

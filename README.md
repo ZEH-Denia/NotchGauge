@@ -1,0 +1,40 @@
+<p align="center"><img src="Resources/NotchGauge-Icon.png" width="128" height="128" alt="NotchGauge icon"></p>
+
+# NotchGauge
+
+[简体中文](README.zh-CN.md) · [Download](https://github.com/ZEH-Denia/NotchGauge/releases) · [GPL-3.0-only](LICENSE)
+
+NotchGauge is a macOS notch dashboard for AI coding activity and usage. It brings agent tasks, remaining quotas and reset times into one place, with media controls and system status available from the same panel.
+
+NotchGauge is independently maintained by ZEH-Denia and developed from [Duoasa’s QuotaView](https://github.com/Duoasa/QuotaView). The fork starts from [QuotaView 0.9.9 Build 3](https://github.com/Duoasa/QuotaView/commit/7c54abd0ed511dd7f39c1738db631b3c760ad303).
+
+## What you can do
+
+- Check active agent tasks, remaining quota and reset times. Data depends on each configured agent and its local connection.
+- Use media controls and see volume, display brightness and keyboard backlight changes in the notch. The packaged app includes MediaRemoteAdapter for track information and playback controls.
+- Hide, restore and reorder menu bar items from the notch or Settings. Menu bar management requires macOS 27 or later.
+
+## Build from source
+
+With Xcode and Swift 6, run the following commands from the repository root. The app targets macOS 14 or later.
+
+```sh
+xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath .xcode-derived \
+  CODE_SIGNING_ALLOWED=NO build
+open .xcode-derived/Build/Products/Debug/NotchGauge.app
+```
+
+For the command-line test suite, run `swift test`. To connect an existing local agent, open Settings and choose **Agent integration**. macOS may request Accessibility access for the features you enable.
+
+## Package for distribution
+
+Install [CMake](https://cmake.org/download/) and run `./scripts/build-app.sh --preview` to build a Universal ZIP and SHA-256 checksum in `dist/`. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the extracted app and widget.
+
+Preview downloads use ad-hoc signing and carry no Apple notarization ticket. For a notarized build, run `./scripts/build-app.sh` with `CODESIGN_IDENTITY` set to a Developer ID Application identity, `NOTCHGAUGE_TEAM_ID` set to its Apple team ID, and `NOTARY_PROFILE` set to a local notarytool profile. Distribution uses the `com.zeh.notchgauge` bundle ID. Get new versions from GitHub Releases.
+
+## Upstream and license
+
+Upstream work is copyright © 2026 Duoasa. NotchGauge continues under the [GNU General Public License, version 3 only](LICENSE). Historical [MIT license notices](LICENSES/MIT.txt) and separately licensed components and assets retain their original terms.
+
+Fork changes through 2026-12-05 include the NotchGauge name and icon, menu bar management, wider agent quota integration, and media and system status in the notch.
