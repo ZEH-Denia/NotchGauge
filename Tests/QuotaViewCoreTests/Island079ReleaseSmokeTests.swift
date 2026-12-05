@@ -302,8 +302,10 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                         XCTAssertGreaterThanOrEqual(board.compactSideWidth, max(quotaWidth, statusWidth))
                     }
                     display.state.tasks = [task(.completed, pending: true)]
+                    display.state.tasks[0].completionExpired = true
                     board.update(display, reduceMotion: true)
                     XCTAssertEqual(board.surfaceWidth, runningWidth, "Pending confirmations keep the task layout")
+                    XCTAssertEqual(board.visibleTasks.map(\.id), [1])
                 }
             }
         }
@@ -331,7 +333,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             surface.update(state: board, animated: false)
             let withText = surface.targetRect
 
-            display.state.tasks[0].completionExpiredInCompact = true
+            display.state.tasks[0].completionExpired = true
             board.update(display, reduceMotion: false)
             surface.update(state: board, animated: true)
             let empty = surface.targetRect
@@ -347,10 +349,10 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 parentApplicationBundleIdentifier: nil, artworkData: nil))
             let mediaWidth = board.compactWidth
             XCTAssertGreaterThan(mediaWidth, empty.width)
-            display.state.tasks[0].completionExpiredInCompact = false
+            display.state.tasks[0].completionExpired = false
             board.update(display, reduceMotion: true)
             XCTAssertEqual(board.compactWidth, mediaWidth)
-            display.state.tasks[0].completionExpiredInCompact = true
+            display.state.tasks[0].completionExpired = true
             board.update(display, reduceMotion: true)
             XCTAssertFalse(board.showsCompactText)
             XCTAssertEqual(board.compactWidth, mediaWidth)
@@ -400,7 +402,6 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 display.showsCompactText = showsText
                 board.update(display, reduceMotion: true)
                 XCTAssertTrue(board.tasks.isEmpty)
-                XCTAssertFalse(board.tasksPrecedeMedia)
                 XCTAssertTrue(board.compactContentIsEmpty)
                 surface.update(state: board, animated: false)
                 let idle = surface.targetRect

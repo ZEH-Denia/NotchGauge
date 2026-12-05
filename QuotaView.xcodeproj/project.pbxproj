@@ -106,7 +106,6 @@
 		B0730000000000000000000B /* CodexLocalPublicContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000B /* CodexLocalPublicContent.swift */; };
 		B0730000000000000000000C /* CodexProviderIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000C /* CodexProviderIcon.png */; };
 		B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F09102000000000000000001 /* QuotaViewAppIcon.png */; };
-		B07400000000000000000001 /* CodexAgentAvatars in Resources */ = {isa = PBXBuildFile; fileRef = F07400000000000000000001 /* CodexAgentAvatars */; };
 		B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000010 /* SettingsIslandPreview.xcassets */; };
 		B07700000000000000000011 /* ProviderIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000011 /* ProviderIcons.xcassets */; };
 		B07300000000000000000011 /* CodexDesktopIPCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000011 /* CodexDesktopIPCClient.swift */; };
@@ -165,6 +164,7 @@
 		966E04867B8F1D7DF79C94DF /* SettingsGeneralPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */; };
 		BA932BFC08034E258C123E41 /* SettingsMenuBarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */; };
 		DC1C4DDA0BB58E5D7DF911A6 /* SettingsIslandPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */; };
+		54F83EC8809F485DAB8DC8CB /* SettingsReorderCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64F83EC8809F485DAB8DC8CB /* SettingsReorderCard.swift */; };
 		5D1B621A0BDE7ADA654EA9F1 /* SettingsIslandPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */; };
 		2C1ABFD50E38DAD86BCE7686 /* SettingsProxyPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */; };
 		820E9587D69483973B6C6315 /* SettingsUsagePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D96D1D4B44878286584899 /* SettingsUsagePage.swift */; };
@@ -352,7 +352,6 @@
 		F0730000000000000000000B /* CodexLocalPublicContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalPublicContent.swift; sourceTree = "<group>"; };
 		F0730000000000000000000C /* CodexProviderIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/CodexProviderIcon.png; sourceTree = "<group>"; };
 		F09102000000000000000001 /* QuotaViewAppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/QuotaViewAppIcon.png; sourceTree = "<group>"; };
-		F07400000000000000000001 /* CodexAgentAvatars */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/CodexAgentAvatars; sourceTree = "<group>"; };
 		F07700000000000000000010 /* SettingsIslandPreview.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/SettingsIslandPreview.xcassets; sourceTree = "<group>"; };
 		F07700000000000000000011 /* ProviderIcons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/ProviderIcons.xcassets; sourceTree = "<group>"; };
 		F07300000000000000000011 /* CodexDesktopIPCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDesktopIPCClient.swift; sourceTree = "<group>"; };
@@ -409,6 +408,7 @@
 		404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsGeneralPage.swift; sourceTree = "<group>"; };
 		BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsMenuBarPage.swift; sourceTree = "<group>"; };
 		F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIslandPage.swift; sourceTree = "<group>"; };
+		64F83EC8809F485DAB8DC8CB /* SettingsReorderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsReorderCard.swift; sourceTree = "<group>"; };
 		CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsIslandPreview.swift; sourceTree = "<group>"; };
 		A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsProxyPage.swift; sourceTree = "<group>"; };
 		C8D96D1D4B44878286584899 /* SettingsUsagePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUsagePage.swift; sourceTree = "<group>"; };
@@ -500,7 +500,6 @@
 				F2ED5FFFD54EFEACC75D5CA4 /* Settings */,
 				F0730000000000000000000C /* CodexProviderIcon.png */,
 				F09102000000000000000001 /* QuotaViewAppIcon.png */,
-				F07400000000000000000001 /* CodexAgentAvatars */,
 				F07700000000000000000010 /* SettingsIslandPreview.xcassets */,
 				F07700000000000000000011 /* ProviderIcons.xcassets */,
 				F08730000000000000000001 /* ProviderIconNotices.txt */,
@@ -650,6 +649,7 @@
 				404BED1A2BEDA410249FF7B7 /* SettingsGeneralPage.swift */,
 				BA932BFC08034E258C123E40 /* SettingsMenuBarPage.swift */,
 				F4E0B37A63A44E9CE982DAD5 /* SettingsIslandPage.swift */,
+				64F83EC8809F485DAB8DC8CB /* SettingsReorderCard.swift */,
 				CB368679BBB4DD28BCCC4CA1 /* SettingsIslandPreview.swift */,
 				A4F11DE26B3B257D9B04808B /* SettingsProxyPage.swift */,
 				F10000000000000000000013 /* SettingsShellView.swift */,
@@ -991,7 +991,6 @@
 				1B8334E7B215F8E2A9879CDF /* CodexActivityStateSmokeShader.txt in Resources */,
 				B0730000000000000000000C /* CodexProviderIcon.png in Resources */,
 				B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */,
-				B07400000000000000000001 /* CodexAgentAvatars in Resources */,
 				B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */,
 				B08725000000000000000002 /* AppTranslations.json in Resources */,
 				B07700000000000000000011 /* ProviderIcons.xcassets in Resources */,
@@ -1076,6 +1075,7 @@
 				966E04867B8F1D7DF79C94DF /* SettingsGeneralPage.swift in Sources */,
 				BA932BFC08034E258C123E41 /* SettingsMenuBarPage.swift in Sources */,
 				DC1C4DDA0BB58E5D7DF911A6 /* SettingsIslandPage.swift in Sources */,
+				54F83EC8809F485DAB8DC8CB /* SettingsReorderCard.swift in Sources */,
 				5D1B621A0BDE7ADA654EA9F1 /* SettingsIslandPreview.swift in Sources */,
 				2C1ABFD50E38DAD86BCE7686 /* SettingsProxyPage.swift in Sources */,
 				820E9587D69483973B6C6315 /* SettingsUsagePage.swift in Sources */,

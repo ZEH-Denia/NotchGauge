@@ -147,6 +147,7 @@ final class CodexActivityRuntime: ObservableObject {
     private(set) lazy var devinCLI = NativeAgentRuntime(provider: .devinCLI, preferences: preferences, island: liveIsland, defaults: defaults)
 
     private var preferenceCancellable: AnyCancellable?
+    private var expandedSectionOrderCancellable: AnyCancellable?
     private var observationTask: Task<Void, Never>?
     private var desktopIPCClient: CodexDesktopIPCClient
     private var desktopObservationTask: Task<Void, Never>?
@@ -376,6 +377,8 @@ final class CodexActivityRuntime: ObservableObject {
                     self?.render()
                 }
         }
+        expandedSectionOrderCancellable = preferences.$islandExpandedSectionOrder
+            .sink { [weak self] order in self?.liveIsland.expandedSectionOrder = order }
         preferenceCancellable = preferences.objectWillChange
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in

@@ -1665,7 +1665,7 @@ final class IslandLiveStore {
             return .init(id: task.id, renderState: render, playbackEnabled: !task.terminal || task.status == .completed, hasPendingRequest: settlement == nil && !task.requests.isEmpty, provider: provider,
                          outputRate: cardOptions.outputRate ? (task.status == .completed ? task.averageOutputRate :
                             (!task.terminal ? task.outputRate : nil)) : nil, cardOptions: cardOptions,
-                         compactStatusTitle: compactStatus, completionExpiredInCompact: completionExpired)
+                         compactStatusTitle: compactStatus, completionExpired: completionExpired)
         }
         let connectionCopy = AppCopy(language: language)
         return .init(state: .init(tasks: items, selectedID: selectedID, allCompleted: !visibleTasks.isEmpty && visibleTasks.allSatisfy(\.terminal), compact: true, receiptStartedAt: nil),

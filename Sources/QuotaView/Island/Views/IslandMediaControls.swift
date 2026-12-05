@@ -182,9 +182,7 @@ struct IslandMediaControls: View {
         }
         .padding(.horizontal, 10)
         .frame(height: Self.height)
-        .islandGlass(RoundedRectangle(cornerRadius: 14, style: .continuous),
-            tint: Color(white: 0.075).opacity(0.75),
-            solidTint: Color(white: 0.075))
+        .islandControlPanelGlass()
     }
 
     private func mediaButton(_ symbol: String, _ label: String, command: Int) -> some View {

@@ -368,7 +368,7 @@ struct CodexMultitaskRenderTask: Equatable {
     var outputRate: CodexOutputRateSample?
     var cardOptions = IslandTaskCardOptions()
     var compactStatusTitle: String?
-    var completionExpiredInCompact = false
+    var completionExpired = false
     var title: String { renderState.windowTitle }
     var color: NSColor {
         renderState.visualState == .completed ? .systemGreen : renderState.visualState.activityAccentColor
@@ -441,6 +441,7 @@ struct CodexMultitaskDisplay: Equatable {
     var islandFloatingUsageEnabled = false
     var islandOpenOnHover = true
     var showsCompactText = true
+    var expandedSectionOrder = IslandExpandedSection.allCases
     var islandGlassDegree: Double = AppPreferences.IslandGlassDegree.defaultValue
     var islandMaterial: AppPreferences.IslandMaterial = .liquidGlass
     var islandGlassAppearance: AppPreferences.IslandGlassAppearance = .dark

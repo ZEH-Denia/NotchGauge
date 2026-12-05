@@ -1,8 +1,28 @@
 # QuotaView SDD 注册表
 
-## NotchGauge 1.0.0 正式版
+## NotchGauge 本地开发版 Build 47
 
-1.0.0 Build 1 包含收起态媒体同步过渡，提供 Universal DMG。发布和安装说明见[开发交接](../../HANDOFF.md#notchgauge-100-正式版)。
+Codex 额度暂时读取失败后从 10 秒开始重试，连续失败时延长间隔，成功后恢复每分钟刷新。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-47)
+
+## NotchGauge 本地开发版 Build 46
+
+菜单栏快捷键整栏共用液态玻璃底板，单个图标使用无底色的按钮。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-46)
+
+## NotchGauge 本地开发版 Build 45
+
+在设置中拖拽放下时，当前展开页立即应用新区块顺序。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-45)
+
+## NotchGauge 本地开发版 Build 44
+
+展开区块与 Agent 列表共用拖拽排序。在有效位置放下后保存，悬停期间只预览顺序。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-44)
+
+## NotchGauge 本地开发版 Build 43
+
+普通展开页的媒体、AI 任务和菜单栏快捷键使用保存的顺序。菜单栏快捷键沿用媒体的液态玻璃样式。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-43)
+
+## NotchGauge 本地开发版 Build 42
+
+收起态和展开列表共用「完成后保留时间」。完成卡片到期后从展开列表和计数移除。保留待确认条目及原会话记录。[构建与验证](../../HANDOFF.md#notchgauge-本地开发版-build-42)
 
 ## NotchGauge 本地开发版 Build 41
 

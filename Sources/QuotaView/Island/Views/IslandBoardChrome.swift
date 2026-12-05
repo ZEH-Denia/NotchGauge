@@ -208,6 +208,12 @@ extension View {
     func islandGlass<Outline: InsettableShape>(_ outline: Outline, tint: Color = .black.opacity(0.28), solidTint: Color = Color(white: 0.14), clearSurface: Bool = false) -> some View {
         modifier(IslandGlassSurface(outline: outline, tint: tint, solidTint: solidTint, clearSurface: clearSurface))
     }
+
+    func islandControlPanelGlass() -> some View {
+        let fill = Color(white: 0.075)
+        return islandGlass(RoundedRectangle(cornerRadius: 14, style: .continuous),
+            tint: fill.opacity(0.75), solidTint: fill)
+    }
 }
 
 // Center fitting titles on the island, but let overflowing titles use the
