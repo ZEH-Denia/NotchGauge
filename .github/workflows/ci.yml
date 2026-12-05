@@ -28,8 +28,22 @@ jobs:
         run: swift --version
 
       - name: Run tests
-        # Swift Build compiles asset catalogs for the SwiftPM test bundle.
-        run: swift test --build-system swiftbuild
+        # The native runner loads Sparkle. Supply the image catalog and bundle
+        # identifier that its resource-copy rules do not generate.
+        run: |
+          swift build --build-system native --build-tests
+          bin_path="$(swift build --build-system native --show-bin-path)"
+          catalog="$(find "$bin_path/QuotaView_QuotaView.bundle" -type d -name ProviderIcons.xcassets -print -quit)"
+          test -n "$catalog"
+          resources="$(dirname "$catalog")"
+          if [ ! -f "$resources/Info.plist" ]; then
+            plutil -create xml1 "$resources/Info.plist"
+            plutil -insert CFBundleIdentifier -string com.zeh.notchgauge.swiftpm.resources "$resources/Info.plist"
+            plutil -insert CFBundlePackageType -string BNDL "$resources/Info.plist"
+          fi
+          xcrun actool --compile "$resources" --platform macosx --minimum-deployment-target 14.0 \
+            "$catalog" "$resources/SettingsIslandPreview.xcassets"
+          swift test --build-system native --skip-build
 
       - name: Run native question closure contract fixtures
         run: PYTHONDONTWRITEBYTECODE=1 python3 Prototypes/NativeQuestionBridgeContract/smoke.py

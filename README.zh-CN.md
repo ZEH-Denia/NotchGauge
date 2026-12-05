@@ -25,7 +25,7 @@ xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Debug \
 open .xcode-derived/Build/Products/Debug/NotchGauge.app
 ```
 
-使用 Swift 6.3 或更新版本运行 `swift test --build-system swiftbuild`，编译测试所需的资源目录。打开「设置」中的「Agent 接入」连接本机 Agent。启用相关功能时，macOS 可能请求辅助功能权限。
+使用 Swift 6.4 或更新版本运行 `swift test`，执行命令行测试。在「设置」中打开「Agent 接入」连接本机 Agent。启用相关功能时，macOS 可能请求辅助功能权限。
 
 ## 打包
 
