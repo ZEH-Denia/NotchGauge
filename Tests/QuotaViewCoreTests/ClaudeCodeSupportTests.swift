@@ -170,14 +170,14 @@ final class ClaudeCodeSupportTests: XCTestCase {
 
     // MARK: Installer
 
-    private func installer() throws -> ClaudeCodeInstaller {
+    private func installer(support: String = "support") throws -> ClaudeCodeInstaller {
         let helper = temporary.appendingPathComponent("bundle/QuotaViewActivityHook")
         try FileManager.default.createDirectory(at: helper.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("#!/bin/sh\n".utf8).write(to: helper)
         chmod(helper.path, 0o755)
         return ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"), authenticationToken: "token",
             configurationDirectory: temporary.appendingPathComponent("claude", isDirectory: true),
-            supportDirectory: temporary.appendingPathComponent("support", isDirectory: true), helperURL: helper, environment: [:])
+            supportDirectory: temporary.appendingPathComponent(support, isDirectory: true), helperURL: helper, environment: [:])
     }
 
     private func settings(_ installer: ClaudeCodeInstaller) throws -> [String: Any] {
@@ -232,6 +232,41 @@ final class ClaudeCodeSupportTests: XCTestCase {
         XCTAssertEqual((root["statusLine"] as? [String: Any])?["command"] as? String, "~/bin/status.sh")
         XCTAssertFalse(FileManager.default.fileExists(atPath: installer.routeURL.path))
         XCTAssertFalse(installer.state().hasOwnedHooks)
+    }
+
+    func testInstallerPreservesAnotherChannelsManagedStatusLine() throws {
+        let first = try installer(support: "development support")
+        let second = try installer(support: "distribution support")
+        try FileManager.default.createDirectory(at: first.configurationDirectory, withIntermediateDirectories: true)
+        let original = ["type": "command", "command": "~/bin/status.sh"]
+        try line(["statusLine": original]).write(to: first.settingsURL)
+        let configuration = ClaudeCodeInstaller.Configuration(interactiveApprovals: false, statusLine: true)
+
+        try first.install(configuration)
+        try second.install(configuration)
+        XCTAssertTrue(first.state().statusLineInstalled)
+        XCTAssertFalse(second.state().statusLineInstalled)
+        XCTAssertTrue(second.state().hooksInstalled)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: second.originalStatusLineURL.path))
+
+        try first.uninstall()
+        XCTAssertEqual(try settings(second)["statusLine"] as? [String: String], original)
+        XCTAssertTrue(second.state().hooksInstalled)
+        try second.install(configuration)
+        XCTAssertTrue(second.state().statusLineInstalled)
+        try second.uninstall()
+        XCTAssertEqual(try settings(second)["statusLine"] as? [String: String], original)
+    }
+
+    func testDistributionHelperUsesNotchGaugeSupportFolder() {
+        let distribution = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
+            authenticationToken: "token", environment: [:], channelIdentifier: "com.zeh.notchgauge")
+        let development = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
+            authenticationToken: "token", environment: [:], channelIdentifier: "com.quotaview.development073")
+        XCTAssertEqual(Array(distribution.installedHelperURL.pathComponents.suffix(5).prefix(3)),
+                       ["NotchGauge", "Channels", "com.zeh.notchgauge"])
+        XCTAssertEqual(Array(development.installedHelperURL.pathComponents.suffix(5).prefix(3)),
+                       ["QuotaView", "Channels", "com.quotaview.development073"])
     }
 
     func testInstallerRejectsInvalidSettingsWithoutWriting() throws {
