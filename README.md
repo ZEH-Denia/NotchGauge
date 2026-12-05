@@ -24,7 +24,18 @@ NotchGauge 1.0.0 is ad-hoc signed and has no Apple notarization ticket. If macOS
 2. Open **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway** for NotchGauge.
 3. Click **Open** when prompted and authenticate if macOS asks.
 
-This creates an exception for NotchGauge. If macOS reports that the app is damaged or contains malware, stop and check the download. [Apple Support](https://support.apple.com/en-us/102445)
+This creates an exception for NotchGauge. [Apple Support](https://support.apple.com/en-us/102445)
+
+### If macOS says NotchGauge is damaged
+
+Confirm the DMG came from this repository and matches the published SHA-256 checksum. After copying the app to **Applications**, run this in Terminal. It verifies the app’s signature before removing its download quarantine flag.
+
+```sh
+codesign --verify --deep --strict "/Applications/NotchGauge.app" &&
+  xattr -dr com.apple.quarantine "/Applications/NotchGauge.app"
+```
+
+Try opening NotchGauge again. If the checksum or signature check fails, download a fresh copy. Stop if macOS reports malware.
 
 ## Build from source
 

@@ -24,7 +24,18 @@ NotchGauge 1.0.0 使用临时签名，未经过 Apple 公证。如果首次打�
 2. 打开「系统设置 → 隐私与安全性」，滚动到「安全性」，在 NotchGauge 旁点击「仍要打开」。
 3. 再次弹出提示时点「打开」，按系统提示验证身份。
 
-此操作为 NotchGauge 添加单独例外。如果 macOS 提示应用已损坏或含有恶意软件，请停止打开并核对下载文件。[Apple 支持](https://support.apple.com/zh-cn/102445)
+此操作为 NotchGauge 添加单独例外。[Apple 支持](https://support.apple.com/zh-cn/102445)
+
+### 如果 macOS 提示「已损坏，无法打开」
+
+先确认 DMG 来自本仓库，且 SHA-256 与发布页提供的校验值一致。把应用拖到「应用程序」后，在终端运行以下命令。命令会先核验应用签名，成功后再移除 NotchGauge 的下载隔离标记。
+
+```sh
+codesign --verify --deep --strict "/Applications/NotchGauge.app" &&
+  xattr -dr com.apple.quarantine "/Applications/NotchGauge.app"
+```
+
+然后重新打开 NotchGauge。如果校验值或签名验证失败，请重新下载。如果 macOS 明确提示恶意软件，请停止打开。
 
 ## 从源码构建
 
