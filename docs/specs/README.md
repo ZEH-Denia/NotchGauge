@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.3 发布候选
+
+未授权时点击菜单栏快捷键会显示非模态权限提示，沿用原有布局，并让其他窗口继续响应。设置和菜单栏入口共用异步授权流程。用户已验收开发版。[开发交接](../../HANDOFF.md#辅助功能权限请求卡顿)
+
 ## NotchGauge 1.1.2 正式版
 
 Codex Pro 100 显示为 Pro 10×，Pro 用量只显示服务端的周额度。周额度缺失时保留可用的套餐信息。Plus 使用实际返回的窗口。1.1.2 已同步发布到 GitHub 与 Sparkle。[开发交接](../../HANDOFF.md#notchgauge-112-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-112)
