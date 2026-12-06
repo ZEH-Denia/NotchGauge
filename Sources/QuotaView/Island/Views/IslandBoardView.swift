@@ -114,6 +114,7 @@ struct IslandBoardView: View {
                             }.lineLimit(1)
                         } trailing: {
                             Text(footerStatus).lineLimit(1).truncationMode(.tail)
+                                .modifier(IslandFooterLabel())
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
                                 .accessibilityHint(footerStatus)
                             IslandUtilityActions(state: state)
