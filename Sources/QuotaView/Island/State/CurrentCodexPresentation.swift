@@ -1,5 +1,8 @@
 import Foundation
 import NotchGaugeCore
+#if canImport(NotchGaugeWidgetContract)
+import NotchGaugeWidgetContract
+#endif
 
 struct DailyTokenActivity: Equatable, Sendable, Identifiable {
     let date: Date
@@ -18,6 +21,8 @@ struct CodexQuotaWindowPresentation: Equatable, Sendable, Identifiable {
     let remainingPercent: Int
     let windowDurationMinutes: Int?
     let resetsAt: Date?
+
+    var isWeekly: Bool { windowDurationMinutes == 7 * 24 * 60 }
 }
 
 struct CurrentCodexPresentation: Equatable, Sendable {
@@ -25,20 +30,22 @@ struct CurrentCodexPresentation: Equatable, Sendable {
         case ready
         case limited
         case exhausted
+        case unknown
 
         var displayName: String {
             switch self {
             case .ready: "可用"
             case .limited: "接近限额"
             case .exhausted: "额度已耗尽"
+            case .unknown: "额度未知"
             }
         }
     }
 
     let availability: Availability
     let planType: String
-    let usedPercent: Int
-    let remainingPercent: Int
+    let usedPercent: Int?
+    let remainingPercent: Int?
     let windowDurationMinutes: Int?
     let resetsAt: Date?
     let quotaWindows: [CodexQuotaWindowPresentation]
@@ -54,8 +61,12 @@ struct CurrentCodexPresentation: Equatable, Sendable {
     let lastUpdatedAt: Date
     var resetCreditExpirations: [Date] = []
 
+    var hasWeeklyOnlyQuota: Bool {
+        OpenAIPlanDisplayName.hasWeeklyOnlyQuota(planType)
+    }
+
     var weeklyRemainingPercent: Int? {
-        quotaWindows.first { $0.windowDurationMinutes == 7 * 24 * 60 }?.remainingPercent
+        quotaWindows.first(where: \.isWeekly)?.remainingPercent
             ?? (windowDurationMinutes == 7 * 24 * 60 ? remainingPercent : nil)
     }
 
@@ -138,26 +149,30 @@ struct CurrentCodexPresentationProjector {
     ) -> CurrentCodexPresentation? {
         let snapshot = result.snapshot
         guard snapshot.providerID == CodexDomainCatalog.providerID,
-              snapshot.availability == .available,
-              let primaryWindow = snapshot.rateWindows.first(
-                where: {
-                    $0.id == CodexDomainCatalog.primaryRateWindowID
-                }
-              ),
-              let usedFraction = primaryWindow.usedFraction,
-              let remainingFraction = primaryWindow.remainingFraction
-        else {
+              snapshot.availability == .available else {
             return nil
         }
 
+        let weeklyOnly = OpenAIPlanDisplayName.hasWeeklyOnlyQuota(snapshot.plan?.rawValue)
+        let quotaWindows = coreQuotaWindows(from: snapshot)
+        let primaryQuota = weeklyOnly
+            ? quotaWindows.first(where: \.isWeekly)
+            : quotaWindows.first { $0.id == CodexDomainCatalog.primaryRateWindowID }
+        guard weeklyOnly || primaryQuota != nil else {
+            return nil
+        }
+
+        let risk = snapshot.rateWindows.first { $0.id == primaryQuota?.id }?.quotaRisk
         let availability: CurrentCodexPresentation.Availability
-        switch primaryWindow.quotaRisk {
+        switch risk {
         case .exhausted:
             availability = .exhausted
         case .warning:
             availability = .limited
-        case .normal, .unknown:
+        case .some(.normal), .some(.unknown):
             availability = .ready
+        case nil:
+            availability = .unknown
         }
 
         let creditBalance = snapshot.balances.first(
@@ -167,7 +182,6 @@ struct CurrentCodexPresentationProjector {
             from: result.historicalObservations
         )
         let latestDailyActivity = tokenActivity.last
-        let quotaWindows = coreQuotaWindows(from: snapshot)
         let sparkQuota = snapshot.rateWindows
             .first(where: {
                 $0.id == CodexDomainCatalog.sparkRateWindowID
@@ -177,14 +191,12 @@ struct CurrentCodexPresentationProjector {
         return CurrentCodexPresentation(
             availability: availability,
             planType: snapshot.plan?.rawValue ?? "unknown",
-            usedPercent: percent(from: usedFraction),
-            remainingPercent: percent(from: remainingFraction),
-            windowDurationMinutes: durationMinutes(
-                primaryWindow.period
-            ),
-            resetsAt: primaryWindow.resetsAt,
-            quotaWindows: quotaWindows,
-            sparkQuota: sparkQuota,
+            usedPercent: primaryQuota?.usedPercent,
+            remainingPercent: primaryQuota?.remainingPercent,
+            windowDurationMinutes: primaryQuota?.windowDurationMinutes,
+            resetsAt: primaryQuota?.resetsAt,
+            quotaWindows: weeklyOnly ? primaryQuota.map { [$0] } ?? [] : quotaWindows,
+            sparkQuota: weeklyOnly && sparkQuota?.isWeekly != true ? nil : sparkQuota,
             creditBalance: decimalString(creditBalance?.value),
             hasCredits: creditBalance?.hasBalance ?? false,
             unlimitedCredits: creditBalance?.isUnlimited ?? false,
