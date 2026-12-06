@@ -140,9 +140,10 @@ private final class IslandGlassGeometry: ObservableObject {
 /// Uses the existing snapshot and session clock; never issues a quota request.
 struct IslandFloatingQuotaPeriods {
     static func windows(_ windows: [CodexQuotaWindowPresentation]) -> [CodexQuotaWindowPresentation?] {
-        let short = windows.first { $0.windowDurationMinutes == 300 }
-        let week = windows.first { $0.windowDurationMinutes == 10080 }
-        return short.map { [$0, week] } ?? [week]
+        guard !windows.isEmpty else { return [nil] }
+        return windows.sorted {
+            ($0.windowDurationMinutes ?? Int.max) < ($1.windowDurationMinutes ?? Int.max)
+        }.map(Optional.some)
     }
 }
 
@@ -154,9 +155,11 @@ private struct IslandFloatingUsageCapsule: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             if state.showsFloatingUsage {
-                IslandUsageCapsuleContent(windows: state.display?.usageSnapshot?.quotaWindows ?? [],
+                let snapshot = state.display?.usageSnapshot
+                IslandUsageCapsuleContent(windows: snapshot?.quotaWindows ?? [],
                     current: state.display?.usageState.isCurrent == true,
-                    english: state.english, now: state.floatingUsageClock.now)
+                    english: state.english, now: state.floatingUsageClock.now,
+                    weeklyOnly: snapshot?.hasWeeklyOnlyQuota == true)
                     .environment(\.appLanguage, state.language)
                 .position(x: geometry.value.rect.midX, y: geometry.value.rect.maxY + 24)
             }
@@ -178,6 +181,7 @@ struct IslandUsageCapsuleContent: View {
     let current: Bool
     let english: Bool
     let now: Date
+    var weeklyOnly = false
     @Environment(\.colorScheme) private var colorScheme
     private var ink: Color { colorScheme == .light ? .black : .white }
     private var solid: Color { Color(white: colorScheme == .dark ? 0.12 : 0.92) }
@@ -187,7 +191,7 @@ struct IslandUsageCapsuleContent: View {
         HStack(spacing: 12) {
             ForEach(periods.indices, id: \.self) { index in
                 if index > 0 { Capsule().fill(ink.opacity(0.22)).frame(width: 1, height: 12) }
-                period(periods[index], short: periods.count == 2 && index == 0)
+                period(periods[index])
             }
         }
         .font(.system(size: 12, weight: .medium)).foregroundStyle(ink)
@@ -195,11 +199,16 @@ struct IslandUsageCapsuleContent: View {
         .modifier(IslandNativeBackdropMaterial(shape: Capsule(), solidTint: solid))
     }
 
-    private func period(_ window: CodexQuotaWindowPresentation?, short: Bool) -> some View {
+    private func period(_ window: CodexQuotaWindowPresentation?) -> some View {
         let percent = current ? window?.remainingPercent : nil
         let copy = AppCopy(language: appLanguage ?? (english ? .english : .simplifiedChinese))
         let countdown = copy.quotaCountdown(until: current ? window?.resetsAt : nil, now: now)
-        let title = (short ? copy.text("5小时", "5h") : copy.text("周额度", "Weekly"))
+        let title = switch window?.windowDurationMinutes {
+        case 300: copy.text("5小时", "5h")
+        case 10080: copy.text("周额度", "Weekly")
+        case .some(let minutes): copy.text("\(minutes)分钟额度", "\(minutes)-minute quota")
+        case nil: weeklyOnly ? copy.text("周额度", "Weekly") : copy.text("额度剩余", "Quota remaining")
+        }
         let value = percent.map { "\(min(100, max(0, $0)))%" } ?? "—"
         return HStack(spacing: 6) {
             IslandQuotaRing(remainingPercent: percent)

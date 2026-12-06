@@ -128,7 +128,7 @@ final class AppBehaviorTests: XCTestCase {
             usedPercent: 10, remainingPercent: 90, windowDurationMinutes: 300, resetsAt: nil)
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([week]), [week])
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([week, short]), [short, week])
-        XCTAssertEqual(IslandFloatingQuotaPeriods.windows([short]), [short, nil])
+        XCTAssertEqual(IslandFloatingQuotaPeriods.windows([short]), [short])
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([]), [nil])
     }
 
@@ -4106,6 +4106,89 @@ final class AppBehaviorTests: XCTestCase {
         )
         XCTAssertEqual(presentation.remainingPercent, 75)
         XCTAssertEqual(presentation.windowDurationMinutes, 10_080)
+    }
+
+    func testProProjectsWeeklyQuotaFromEitherSlot() throws {
+        for plan in ["prolite", "pro_5x", "pro_10x", "pro", "promax"] {
+            let legacy = try Self.projectCodexQuota(plan: plan, primaryMinutes: 300, secondaryMinutes: 10_080)
+            XCTAssertEqual(legacy.planType, plan)
+            XCTAssertEqual(legacy.quotaWindows.map(\.windowDurationMinutes), [10_080])
+            XCTAssertEqual(legacy.remainingPercent, 75)
+            XCTAssertEqual(legacy.weeklyRemainingPercent, 75)
+            XCTAssertNil(legacy.resetsAt)
+            XCTAssertEqual(legacy.availability, .ready)
+            XCTAssertEqual(IslandFloatingQuotaPeriods.windows(legacy.quotaWindows), [legacy.quotaWindows.first])
+
+            let weeklyPrimary = try Self.projectCodexQuota(plan: plan, primaryMinutes: 10_080, secondaryMinutes: nil)
+            XCTAssertEqual(weeklyPrimary.quotaWindows.map(\.windowDurationMinutes), [10_080])
+            XCTAssertEqual(weeklyPrimary.remainingPercent, 55)
+            XCTAssertEqual(weeklyPrimary.resetsAt, Date(timeIntervalSince1970: 1_785_003_600))
+        }
+    }
+
+    func testProProjectsWeeklyQuotaWhenPrimaryIsMissing() throws {
+        let presentation = try Self.projectCodexQuota(plan: "prolite", primaryMinutes: nil, secondaryMinutes: 10_080)
+        XCTAssertEqual(presentation.quotaWindows.map(\.windowDurationMinutes), [10_080])
+        XCTAssertEqual(presentation.remainingPercent, 75)
+    }
+
+    func testProWithOnlyShortQuotaKeepsPlanWithoutReportingShortQuota() throws {
+        let presentation = try Self.projectCodexQuota(plan: "prolite", primaryMinutes: 300, secondaryMinutes: nil)
+        XCTAssertEqual(presentation.planType, "prolite")
+        XCTAssertTrue(presentation.quotaWindows.isEmpty)
+        XCTAssertNil(presentation.remainingPercent)
+        XCTAssertNil(presentation.resetsAt)
+        XCTAssertNil(presentation.weeklyRemainingPercent)
+        let widget = NotchGaugeWidgetSnapshotProjector().makeSnapshot(
+            presentation: presentation, isAvailable: true, localeIdentifier: "en_US", now: Date()
+        )
+        XCTAssertNil(widget.provider?.primaryWindow)
+    }
+
+    func testProWithNoReportedWindowsKeepsTheKnownPlan() throws {
+        let presentation = try Self.projectCodexQuota(plan: "prolite", primaryMinutes: nil, secondaryMinutes: nil)
+        XCTAssertEqual(presentation.planType, "prolite")
+        XCTAssertTrue(presentation.hasWeeklyOnlyQuota)
+        XCTAssertTrue(presentation.quotaWindows.isEmpty)
+        XCTAssertNil(presentation.remainingPercent)
+    }
+
+    func testPlusProjectsOnlyTheWindowsReportedByCodex() throws {
+        let standard = try Self.projectCodexQuota(plan: "plus", primaryMinutes: 300, secondaryMinutes: 10_080)
+        XCTAssertEqual(standard.planType, "plus")
+        XCTAssertEqual(standard.quotaWindows.map(\.windowDurationMinutes), [300, 10_080])
+        XCTAssertEqual(standard.quotaWindows.map(\.remainingPercent), [0, 75])
+        let single = try Self.projectCodexQuota(plan: "plus", primaryMinutes: 90, secondaryMinutes: nil)
+        XCTAssertEqual(single.quotaWindows.map(\.windowDurationMinutes), [90])
+        XCTAssertEqual(single.quotaWindows.map(\.remainingPercent), [55])
+        XCTAssertEqual(IslandFloatingQuotaPeriods.windows(single.quotaWindows), [single.quotaWindows.first])
+    }
+
+    private static func projectCodexQuota(
+        plan: String, primaryMinutes: Int?, secondaryMinutes: Int?
+    ) throws -> CurrentCodexPresentation {
+        let primary = primaryMinutes.map { minutes in
+            let used = minutes == 300 ? 100 : 45
+            return """
+                {"usedPercent": \(used), "windowDurationMins": \(minutes), "resetsAt": 1785003600}
+                """
+        } ?? "null"
+        let secondary = secondaryMinutes.map { minutes in
+            """
+            {"usedPercent": 25, "windowDurationMins": \(minutes)}
+            """
+        } ?? "null"
+        let response = try JSONDecoder().decode(AccountRateLimitsResponse.self, from: Data("""
+            {
+              "rateLimits": {"planType": "\(plan)"},
+              "rateLimitsByLimitId": {"codex": {"primary": \(primary), "secondary": \(secondary)}}
+            }
+            """.utf8))
+        let result = try CodexProviderAdapter.makeResult(payload: .init(
+            rateLimits: response, usage: nil, capturedAt: Date(timeIntervalSince1970: 1_785_000_000),
+            optionalIssues: []
+        ))
+        return try XCTUnwrap(CurrentCodexPresentationProjector().makePresentation(from: result))
     }
 
     func testHistoricalUsageProjectsSortedTokenActivity() throws {

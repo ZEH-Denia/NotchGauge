@@ -14,21 +14,15 @@ public enum WidgetDataAvailability: String, Codable, Sendable {
     case unavailable
 }
 
-/// Converts Codex app-server plan identifiers into the current public names
-/// used by OpenAI. Unknown values deliberately stay undisclosed instead of
-/// being presented as an invented subscription name.
+/// Interprets Codex app-server plan identifiers for quota presentation.
 public enum OpenAIPlanDisplayName {
     public static func resolve(_ rawValue: String?) -> String? {
-        guard let rawValue else {
+        guard let normalized = normalizedIdentifier(rawValue) else {
             return nil
         }
-
-        let normalized = rawValue
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased(with: Locale(identifier: "en_US_POSIX"))
-            .replacingOccurrences(of: "-", with: "_")
-            .replacingOccurrences(of: " ", with: "_")
-
+        if let tier = ProTier(identifier: normalized) {
+            return tier.rawValue
+        }
         switch normalized {
         case "free":
             return "Free"
@@ -36,10 +30,6 @@ public enum OpenAIPlanDisplayName {
             return "Go"
         case "plus":
             return "Plus"
-        case "prolite", "pro_lite", "pro_5x":
-            return "Pro 5x"
-        case "pro", "pro_20x":
-            return "Pro 20x"
         case "team", "self_serve_business_usage_based", "business":
             return "Business"
         case "enterprise_cbp_usage_based", "enterprise":
@@ -50,6 +40,38 @@ public enum OpenAIPlanDisplayName {
             return "API Key"
         default:
             return nil
+        }
+    }
+
+    public static func hasWeeklyOnlyQuota(_ rawValue: String?) -> Bool {
+        normalizedIdentifier(rawValue).flatMap(ProTier.init(identifier:)) != nil
+    }
+
+    private static func normalizedIdentifier(_ rawValue: String?) -> String? {
+        rawValue?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased(with: Locale(identifier: "en_US_POSIX"))
+            .replacingOccurrences(of: "-", with: "_")
+            .replacingOccurrences(of: " ", with: "_")
+            .replacingOccurrences(of: "×", with: "x")
+    }
+
+    private enum ProTier: String {
+        case pro100 = "Pro 10×"
+        case pro200 = "Pro 20x"
+        case pro500 = "Pro 500"
+
+        init?(identifier: String) {
+            switch identifier {
+            case "prolite", "pro_lite", "pro_5x", "pro_10x":
+                self = .pro100
+            case "pro", "pro_20x":
+                self = .pro200
+            case "promax", "pro_max", "pro_500":
+                self = .pro500
+            default:
+                return nil
+            }
         }
     }
 }

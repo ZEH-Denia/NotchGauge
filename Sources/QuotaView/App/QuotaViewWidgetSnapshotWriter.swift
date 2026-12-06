@@ -45,15 +45,13 @@ struct NotchGaugeWidgetSnapshotProjector {
                 providerID: CodexDomainCatalog.providerID.rawValue,
                 displayName: "Codex",
                 plan: normalizedPlan,
-                primaryWindow: WidgetQuotaWindow(
-                    usedFraction: fraction(
-                        fromPercent: presentation.usedPercent
-                    ),
-                    remainingFraction: fraction(
-                        fromPercent: presentation.remainingPercent
-                    ),
-                    resetsAt: presentation.resetsAt
-                ),
+                primaryWindow: presentation.remainingPercent.map { remaining in
+                    WidgetQuotaWindow(
+                        usedFraction: presentation.usedPercent.map(fraction(fromPercent:)),
+                        remainingFraction: fraction(fromPercent: remaining),
+                        resetsAt: presentation.resetsAt
+                    )
+                },
                 auxiliaryMetrics: [
                     WidgetAuxiliaryMetric(
                         id: WidgetAuxiliaryMetricIdentifier
