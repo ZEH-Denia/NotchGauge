@@ -128,7 +128,7 @@ final class AppBehaviorTests: XCTestCase {
             usedPercent: 10, remainingPercent: 90, windowDurationMinutes: 300, resetsAt: nil)
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([week]), [week])
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([week, short]), [short, week])
-        XCTAssertEqual(IslandFloatingQuotaPeriods.windows([short]), [short, nil])
+        XCTAssertEqual(IslandFloatingQuotaPeriods.windows([short]), [short])
         XCTAssertEqual(IslandFloatingQuotaPeriods.windows([]), [nil])
     }
 
@@ -4145,6 +4145,14 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertNil(widget.provider?.primaryWindow)
     }
 
+    func testProWithNoReportedWindowsKeepsTheKnownPlan() throws {
+        let presentation = try Self.projectCodexQuota(plan: "prolite", primaryMinutes: nil, secondaryMinutes: nil)
+        XCTAssertEqual(presentation.planType, "prolite")
+        XCTAssertTrue(presentation.hasWeeklyOnlyQuota)
+        XCTAssertTrue(presentation.quotaWindows.isEmpty)
+        XCTAssertNil(presentation.remainingPercent)
+    }
+
     func testPlusProjectsOnlyTheWindowsReportedByCodex() throws {
         let standard = try Self.projectCodexQuota(plan: "plus", primaryMinutes: 300, secondaryMinutes: 10_080)
         XCTAssertEqual(standard.planType, "plus")
@@ -4153,6 +4161,7 @@ final class AppBehaviorTests: XCTestCase {
         let single = try Self.projectCodexQuota(plan: "plus", primaryMinutes: 90, secondaryMinutes: nil)
         XCTAssertEqual(single.quotaWindows.map(\.windowDurationMinutes), [90])
         XCTAssertEqual(single.quotaWindows.map(\.remainingPercent), [55])
+        XCTAssertEqual(IslandFloatingQuotaPeriods.windows(single.quotaWindows), [single.quotaWindows.first])
     }
 
     private static func projectCodexQuota(

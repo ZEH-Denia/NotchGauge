@@ -29,10 +29,9 @@ final class WidgetContractTests: XCTestCase {
         ]
 
         for (rawValue, expectedName) in expectedNames {
-            XCTAssertEqual(
-                OpenAIPlanDisplayName.resolve(rawValue),
-                expectedName
-            )
+            let displayName = OpenAIPlanDisplayName.resolve(rawValue)
+            XCTAssertEqual(displayName, expectedName)
+            XCTAssertEqual(OpenAIPlanDisplayName.resolve(displayName), expectedName)
         }
         XCTAssertEqual(
             OpenAIPlanDisplayName.resolve("  PRO-LITE  "),
