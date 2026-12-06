@@ -2,6 +2,22 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## 辅助功能权限请求卡顿
+
+2026-12-06 18:54（北京时间），本地分支 `fix/notchgauge-accessibility` 基于 `f6ad9e1`。本机 1.1.2 的系统日志显示授权请求和打开系统设置紧接发生，源码确认权限查询在主线程调用。原流程的隔离探针复现了这条调用路径。实际弹窗无响应时尚未采集线程堆栈。
+
+- `Sources/QuotaView/Settings/AgentIntegrationSettings.swift` 将权限检查和请求移到后台执行，以异步方式打开系统设置。已有权限仍可直接进入设置管理。
+- `Sources/QuotaView/Settings/SettingsIslandPage.swift` 与 `Sources/QuotaView/Island/Core/IslandMenuBarController.swift` 的请求入口共用该流程。
+- `Tests/QuotaViewCoreTests/MenuBarManagementTests.swift` 增加两项回归检查，覆盖权限请求的执行线程、设置打开顺序及仅打开设置。18 项定向测试全部通过。独立探针验证权限检查等待时主线程能继续处理任务。
+- `.build/DevelopmentRuntime/NotchGauge.app` 已完成 arm64 Debug 构建、开发签名和后台启动检查。测试实例已退出，原 1.1.2 正式进程仍在运行。实际弹窗响应由用户验收，修复待发布。
+
+2026-12-06 18:58 后续修复。用户复测确认，未授权时点击应用内快捷键，NotchGauge 显示「需要辅助功能权限」后即无法操作。该路径在调用系统授权之前用 `NSAlert.runModal()` 进入应用级模态会话。
+
+- `IslandMenuBarController.swift` 将快捷键的权限说明改为非模态面板。显示面板后立即结束菜单栏操作的忙碌状态，重复点击复用同一个可见面板。「取消」或关闭窗口可直接退出，「前往授权」进入此前验证的异步流程。
+- `MenuBarManagementTests.swift` 的快捷键提示回归检查在旧代码上失败，更新后通过。19 项定向测试全部通过。开发包已重新构建、通过开发签名验证并后台启动；测试实例已关闭。待在未授权时点击快捷键并确认提示显示期间其他窗口仍能操作。
+
+2026-12-06 19:05，用户确认非模态提示已解决卡顿，要求沿用旧提示的界面。参照原生提示恢复 260 pt 宽度、应用图标、标题与说明层级和按钮顺序。渲染继续使用非模态窗口。离屏量测中英文宽度和换行，窗口高度与旧提示均相差 1 pt。19 项定向测试通过；签名开发版已重建并正常重启。用户随后确认外观，授权将该修复作为 1.1.3（内部 356）更新本机并发布。回滚基线为 `v1.1.2`。
+
 ## NotchGauge 1.1.2 正式版
 
 2026-12-06 18:43（北京时间），1.1.2（内部 355）已发布为 GitHub Latest，并同步上线应用内更新。最低 Codex Pro 档显示 Pro 10×，Pro 显示实际周额度，Plus 按实际窗口显示。回滚基线为 `v1.1.1`。已验收的本机内部 354 可以通过 Sparkle 更新到 355。[发布资产与验证](VERSION_HISTORY.md#notchgauge-112)
