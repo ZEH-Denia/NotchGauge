@@ -67,7 +67,7 @@ extension SettingsView {
                                 subtitle: copy.text("授权后可替换系统调节提示。", "Allow access to replace system adjustment feedback."),
                                 symbol: "accessibility") {
                                 Button(copy.text("请求授权", "Request permission")) {
-                                    openAccessibilitySettings(requestAccess: true)
+                                    Task { await openAccessibilitySettings(requestAccess: true) }
                                 }
                             }
                         }
