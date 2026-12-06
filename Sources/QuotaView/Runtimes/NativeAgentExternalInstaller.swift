@@ -34,7 +34,8 @@ extension NativeAgentInstaller {
                 throw Failure.invalidConfiguration
             }
             result = enabled ? Data((signature + NativeAgentOpenCodePlugin.source
-                .replacingOccurrences(of: "__ROUTE_PATH__", with: jsonString(route.path))).utf8) : nil
+                .replacingOccurrences(of: "__ROUTE_PATH__", with: jsonString(route.path))
+                .replacingOccurrences(of: "__HELPER_PATH__", with: jsonString(helper.path))).utf8) : nil
         } else {
             result = try externalJSON(original, enabled: enabled)
         }

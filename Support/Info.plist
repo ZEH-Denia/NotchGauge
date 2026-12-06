@@ -70,8 +70,6 @@
 	<false/>
 	<key>SURequireSignedFeed</key>
 	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 	<key>SUFeedURL</key>
