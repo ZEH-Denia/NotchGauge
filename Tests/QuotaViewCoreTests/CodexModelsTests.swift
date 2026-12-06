@@ -95,7 +95,7 @@ final class CodexModelsTests: XCTestCase {
                     "credits": null,
                     "individualLimit": null,
                     "spendControlReached": false,
-                    "planType": "plus",
+                    "planType": null,
                     "rateLimitReachedType": null
                   },
                   "rateLimitsByLimitId": null,

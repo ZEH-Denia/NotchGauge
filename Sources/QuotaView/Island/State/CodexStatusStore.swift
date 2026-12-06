@@ -138,7 +138,11 @@ final class CodexStatusStore: ObservableObject {
             return "NotchGauge：\(errorMessage)"
         }
         if let snapshot {
-            return "Codex \(snapshot.availability.displayName)，剩余 \(snapshot.remainingPercent)%"
+            if let remaining = snapshot.remainingPercent {
+                return "Codex \(snapshot.availability.displayName)，剩余 \(remaining)%"
+            }
+            let copy = preferences?.copy ?? AppCopy(language: .simplifiedChinese)
+            return "Codex \(copy.text("实时额度暂不可用", "Live quota unavailable"))"
         }
         return "NotchGauge 正在连接"
     }
@@ -294,12 +298,15 @@ final class CodexStatusStore: ObservableObject {
         let revision = proxyTestRevision
         let client = proxyClientFactory(validated)
         proxyTestState = .testing
-        proxyTestTask = Task { [weak self] in
+        proxyTestTask = Task { [weak self, projector] in
             let result: ProxyConnectionTestState
             do {
                 try Task.checkCancellation()
                 let payload = try await client.fetchPayload(includeUsage: false)
-                _ = try CodexProviderAdapter.makeResult(payload: payload)
+                let quota = try CodexProviderAdapter.makeResult(payload: payload)
+                guard projector.makePresentation(from: quota) != nil else {
+                    throw ProviderError.protocolViolation
+                }
                 result = .success
             } catch {
                 result = .failed(.classify(error))

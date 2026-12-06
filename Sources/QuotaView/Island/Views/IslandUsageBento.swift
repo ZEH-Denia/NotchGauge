@@ -446,10 +446,13 @@ struct IslandUsageBento: View {
         case 300: title = text("5 小时额度", "5-hour quota")
         case 10080: title = text("每周额度", "Weekly quota")
         case .some(let minutes): title = text("\(minutes)分钟额度", "\(minutes)-minute quota")
-        case .none: title = text("额度剩余", "Quota remaining")
+        case .none:
+            title = current?.hasWeeklyOnlyQuota == true
+                ? text("每周额度", "Weekly quota")
+                : text("额度剩余", "Quota remaining")
         }
-        return quotaContent(title: title, percent: window?.remainingPercent ?? current?.remainingPercent,
-                            status: quotaCountdown(window?.resetsAt ?? current?.resetsAt))
+        return quotaContent(title: title, percent: window?.remainingPercent,
+                            status: quotaCountdown(window?.resetsAt))
     }
     /// Unknown Claude windows keep the card and say why the value is missing.
     private func claudeQuotaCard(_ window: CodexQuotaWindowPresentation?, title: String,

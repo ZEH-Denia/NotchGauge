@@ -194,48 +194,31 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
     ) throws -> ProviderFetchResult {
         let limits = payload.rateLimits.rateLimitsByLimitId?["codex"]
             ?? payload.rateLimits.rateLimits
+        let planType = limits.planType ?? payload.rateLimits.rateLimits.planType
 
-        guard let primary = limits.primary,
-              let usedPercent = primary.usedPercent
-        else {
-            throw ProviderError.protocolViolation
-        }
-        guard (0...100).contains(usedPercent) else {
-            throw ProviderError.protocolViolation
-        }
-
-        let usedFraction = Double(usedPercent) / 100
-        let remainingFraction = 1 - usedFraction
         let reached = limits.rateLimitReachedType != nil
             || limits.spendControlReached == true
-        let quotaRisk: QuotaRisk
-
-        if reached || usedPercent >= 100 {
-            quotaRisk = .exhausted
-        } else if usedPercent >= 85 {
-            quotaRisk = .warning
-        } else {
-            quotaRisk = .normal
+        let primary = makeOptionalRateWindow(
+            from: limits.primary,
+            id: CodexDomainCatalog.primaryRateWindowID,
+            titleKey: "codex.quota.primary",
+            reached: reached
+        )
+        // A response may carry the only quota in its secondary slot.
+        let rateWindow = primary ?? makeOptionalRateWindow(
+            from: limits.secondary,
+            id: CodexDomainCatalog.primaryRateWindowID,
+            titleKey: "codex.quota.primary",
+            reached: reached
+        )
+        let hasIdentifiedPlan = planType.map { !$0.isEmpty && $0 != "unknown" } ?? false
+        guard rateWindow != nil || (limits.primary == nil && limits.secondary == nil && hasIdentifiedPlan) else {
+            throw ProviderError.protocolViolation
         }
 
         let capturedAt = payload.capturedAt
-        let rateWindow = RateWindow(
-            id: CodexDomainCatalog.primaryRateWindowID,
-            titleKey: "codex.quota.primary",
-            period: primary.windowDurationMins.map {
-                .duration(minutes: $0)
-            } ?? .providerDefined,
-            startsAt: nil,
-            resetsAt: primary.resetsAt.map {
-                Date(timeIntervalSince1970: TimeInterval($0))
-            },
-            usedFraction: usedFraction,
-            remainingFraction: remainingFraction,
-            sourcePrecision: .providerRounded,
-            quotaRisk: quotaRisk
-        )
         let secondaryRateWindow = makeOptionalRateWindow(
-            from: limits.secondary,
+            from: primary == nil ? nil : limits.secondary,
             id: CodexDomainCatalog.secondaryRateWindowID,
             titleKey: "codex.quota.secondary",
             reached: reached
@@ -244,18 +227,16 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
             from: payload.rateLimits
         )
 
-        var currentMetrics: [MetricSample] = [
-            sample(
-                id: CodexDomainCatalog.usedFractionID,
-                value: .percent(usedFraction),
-                observedAt: capturedAt
-            ),
-            sample(
-                id: CodexDomainCatalog.remainingFractionID,
-                value: .percent(remainingFraction),
-                observedAt: capturedAt
-            )
-        ]
+        var currentMetrics: [MetricSample] = []
+        if let usedFraction = rateWindow?.usedFraction,
+           let remainingFraction = rateWindow?.remainingFraction {
+            currentMetrics.append(contentsOf: [
+                sample(id: CodexDomainCatalog.usedFractionID,
+                       value: .percent(usedFraction), observedAt: capturedAt),
+                sample(id: CodexDomainCatalog.remainingFractionID,
+                       value: .percent(remainingFraction), observedAt: capturedAt)
+            ])
+        }
 
         if let availableCount = payload.rateLimits
             .rateLimitResetCredits?.availableCount {
@@ -335,7 +316,7 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
             )
         }
 
-        let plan = limits.planType
+        let plan = planType
             .map { raw in
                 PlanDescriptor(
                     rawValue: raw,
@@ -349,8 +330,7 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
             availability: .available,
             accountScope: nil,
             plan: plan,
-            rateWindows: [rateWindow]
-                + [secondaryRateWindow, sparkRateWindow].compactMap { $0 },
+            rateWindows: [rateWindow, secondaryRateWindow, sparkRateWindow].compactMap { $0 },
             balances: balances,
             currentMetrics: currentMetrics,
             models: [],
