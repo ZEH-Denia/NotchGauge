@@ -5,6 +5,86 @@ import XCTest
 @testable import NotchGauge
 
 final class MenuBarManagementTests: XCTestCase {
+    private let hiddenAppsKey = "menuBarManagement.hiddenApps"
+    private let shownAppsKey = "menuBarManagement.temporarilyShown"
+
+    @MainActor
+    func testHiddenMenuBarMigrationImportsPersistedDevelopmentShortcuts() throws {
+        try withMenuBarDefaults { stable, development in
+            let owner = SystemMenuBar.Owner(bundleID: "example.menu-buddy", name: "Menu Buddy",
+                                           settingsNames: ["Menu Buddy"], itemCount: 2)
+            let data = try JSONEncoder().encode([owner])
+            development.set(data, forKey: hiddenAppsKey)
+            development.set([owner.bundleID], forKey: shownAppsKey)
+
+            let controller = IslandMenuBarController(preferences: AppPreferences(defaults: stable),
+                defaults: stable, bundleIdentifier: ActivityChannelIdentity.distributionBundleIdentifier,
+                developmentDefaults: { development })
+
+            XCTAssertEqual(controller.hidden, [owner])
+            XCTAssertEqual(stable.data(forKey: hiddenAppsKey), data)
+            XCTAssertTrue(controller.temporarilyShown.isEmpty)
+            XCTAssertNil(stable.object(forKey: shownAppsKey))
+            XCTAssertEqual(development.data(forKey: hiddenAppsKey), data)
+        }
+    }
+
+    @MainActor
+    func testHiddenMenuBarMigrationPreservesStableChoicesAndIntentionalEmptyList() throws {
+        try withMenuBarDefaults { stable, development in
+            let previous = SystemMenuBar.Owner(bundleID: "example.from-development", name: "Development",
+                                               settingsNames: [], itemCount: 1)
+            let current = SystemMenuBar.Owner(bundleID: "example.from-stable", name: "Stable",
+                                              settingsNames: [], itemCount: 1)
+            development.set(try JSONEncoder().encode([previous]), forKey: hiddenAppsKey)
+            for saved in [[current], []] {
+                let data = try JSONEncoder().encode(saved)
+                stable.set(data, forKey: hiddenAppsKey)
+
+                let controller = IslandMenuBarController(preferences: AppPreferences(defaults: stable),
+                    defaults: stable, bundleIdentifier: ActivityChannelIdentity.distributionBundleIdentifier,
+                    developmentDefaults: { development })
+
+                XCTAssertEqual(controller.hidden, saved)
+                XCTAssertEqual(stable.data(forKey: hiddenAppsKey), data)
+            }
+        }
+    }
+
+    @MainActor
+    func testHiddenMenuBarMigrationSkipsDevelopmentBundlesAndMalformedData() throws {
+        try withMenuBarDefaults { stable, development in
+            let owner = SystemMenuBar.Owner(bundleID: "example.menu-buddy", name: "Menu Buddy",
+                                           settingsNames: [], itemCount: 1)
+            development.set(try JSONEncoder().encode([owner]), forKey: hiddenAppsKey)
+            let developmentController = IslandMenuBarController(preferences: AppPreferences(defaults: stable),
+                defaults: stable, bundleIdentifier: ActivityChannelIdentity.developmentBundleIdentifier,
+                developmentDefaults: { development })
+            XCTAssertTrue(developmentController.hidden.isEmpty)
+            XCTAssertNil(stable.object(forKey: hiddenAppsKey))
+
+            development.set(Data("Invalid records".utf8), forKey: hiddenAppsKey)
+            let stableController = IslandMenuBarController(preferences: AppPreferences(defaults: stable),
+                defaults: stable, bundleIdentifier: ActivityChannelIdentity.distributionBundleIdentifier,
+                developmentDefaults: { development })
+            XCTAssertTrue(stableController.hidden.isEmpty)
+            XCTAssertNil(stable.object(forKey: hiddenAppsKey))
+        }
+    }
+
+    @MainActor
+    private func withMenuBarDefaults(_ test: (UserDefaults, UserDefaults) throws -> Void) throws {
+        let stableDomain = "NotchGaugeTests.menuBar.stable." + UUID().uuidString
+        let developmentDomain = "NotchGaugeTests.menuBar.development." + UUID().uuidString
+        let stable = try XCTUnwrap(UserDefaults(suiteName: stableDomain))
+        let development = try XCTUnwrap(UserDefaults(suiteName: developmentDomain))
+        defer {
+            stable.removePersistentDomain(forName: stableDomain)
+            development.removePersistentDomain(forName: developmentDomain)
+        }
+        try test(stable, development)
+    }
+
     @MainActor
     func testSnapshotCountsAnAppsVisibleAndOverflowIconsTogether() {
         let owner = SystemMenuBar.Owner(bundleID: "example.mixed-icons", name: "Example", settingsNames: ["Example"], itemCount: 1)
