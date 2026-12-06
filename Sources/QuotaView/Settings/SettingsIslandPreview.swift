@@ -292,26 +292,21 @@ struct SettingsIslandPreview: View {
     }
 
     private var footer: some View {
-        HStack(alignment: .center, spacing: 8) {
+        IslandChromeFooter {
             Text(copy.text("1 个会话", "1 session")).fixedSize()
-                .padding(.leading, IslandChromeMetrics.labelInset)
-            Spacer(minLength: 0)
+        } trailing: {
             Text(copy.text("1 工作中", "1 working")).fixedSize()
+                .modifier(IslandFooterLabel())
             icon("arrow.clockwise")
             icon("gearshape")
         }
-        .font(IslandChromeMetrics.font).modifier(IslandGlassForeground())
-        .frame(height: IslandChromeMetrics.buttonSize)
-        .padding(.horizontal, IslandChromeMetrics.horizontalInset)
-        .padding(.bottom, IslandChromeMetrics.bottomInset)
-        .modifier(IslandGlassColorScheme())
     }
 
     private func icon(_ name: String) -> some View {
         Button {} label: {
             Image(systemName: name).font(IslandChromeMetrics.iconFont)
                 .frame(width: IslandChromeMetrics.buttonSize, height: IslandChromeMetrics.buttonSize)
-        }.buttonStyle(IslandUtilityButtonStyle(clearSurface: true))
+        }.buttonStyle(IslandUtilityButtonStyle(adaptsToBackdrop: true))
     }
 
 }
