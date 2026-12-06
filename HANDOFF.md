@@ -2,7 +2,15 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
-## NotchGauge 1.1.0 应用内更新（本地待合入）
+## NotchGauge 1.1.0 正式版
+
+2026-12-06 12:13（北京时间），1.1.0（内部 352）已发布为 GitHub Latest。当前稳定版回滚入口为 `v1.0.2-build.2`。本机隔离启动验证使用临时签名的 Universal DMG，开发用 Build 58 独立保留。[发布资产、提交与验证](VERSION_HISTORY.md#notchgauge-110)
+
+- 发布分支合入用量页切换、灵动岛与用量页共用的快中慢线性动画、系统媒体通知驱动的封面更新，以及用户可选的更新检查与自动安装设置。正式分发身份为 `com.zeh.notchgauge`。
+- 发布预检删除了旧的固定检查间隔。OpenCode 退出时使用安装器解析的助手路径，测试夹具同步补齐该路径。Claude 发布路径检查剔除了依赖本机旧目录的断言，独立夹具继续覆盖新旧开发路径。定向测试、963 项 Swift 全量测试与双架构打包通过。
+- 1.1.0 通过 GitHub 提供手动安装。应用内公开更新清单的版本级准入与公证仍待完成。
+
+## NotchGauge 1.1.0 应用内更新开发记录
 
 2026-12-06，分支 `feature/notchgauge-auto-update` 基于 `139ec48`。当前策略为用户自行选择检查时间和安装方式，首次使用仅手动检查。沿用同一未发布的 1.1.0 候选。
 
@@ -14,7 +22,7 @@ NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](V
 - 10:33–10:34，调整 `Support/Info.plist`、`scripts/build-app.sh`、`scripts/generate-appcast.sh` 和中英文 README。更新 `AppBehaviorTests.swift` 后先复现 3 处配置断言失败，修改后 6 项定向测试和 841 条本地化模板检查通过。arm64 Release 编译通过，重新验证了 DMG、ZIP、预览隔离和签名拒绝。证据见 `.build/choiceFinal.log`。
 - 10:35，隔离更新控制器连接本地回环服务。初始手动模式、取消旧计划及预览包均未发出请求。触发定时器和启动检查各请求 1 次，跨进程恢复了星期、时间和安装选择。证据见 `.build/probeChoices.log`。实际自动安装与重启待线上验收。
 
-待正式发布时按 README 生成双架构安装包及签名清单，同步上传到 `v1.1.0`，再核对线上查询、安装和重启。现有 1.0.2 需要手动安装 1.1.0 一次。当前验证使用隔离的 Apple 芯片测试副本。正式版本历史仍以已发布版本为准。
+开发候选验证使用隔离的 Apple 芯片测试副本。正式包由 GitHub Releases 提供手动升级。线上查询、安装和重启需待公开清单通过准入与公证后验证。
 
 ## NotchGauge 1.0.2 Build 2 正式版
 
