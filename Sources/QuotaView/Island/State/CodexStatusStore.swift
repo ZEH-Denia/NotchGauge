@@ -138,7 +138,11 @@ final class CodexStatusStore: ObservableObject {
             return "NotchGauge：\(errorMessage)"
         }
         if let snapshot {
-            return "Codex \(snapshot.availability.displayName)，剩余 \(snapshot.remainingPercent)%"
+            if let remaining = snapshot.remainingPercent {
+                return "Codex \(snapshot.availability.displayName)，剩余 \(remaining)%"
+            }
+            let copy = preferences?.copy ?? AppCopy(language: .simplifiedChinese)
+            return "Codex \(copy.text("实时额度暂不可用", "Live quota unavailable"))"
         }
         return "NotchGauge 正在连接"
     }
