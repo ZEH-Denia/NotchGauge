@@ -298,12 +298,15 @@ final class CodexStatusStore: ObservableObject {
         let revision = proxyTestRevision
         let client = proxyClientFactory(validated)
         proxyTestState = .testing
-        proxyTestTask = Task { [weak self] in
+        proxyTestTask = Task { [weak self, projector] in
             let result: ProxyConnectionTestState
             do {
                 try Task.checkCancellation()
                 let payload = try await client.fetchPayload(includeUsage: false)
-                _ = try CodexProviderAdapter.makeResult(payload: payload)
+                let quota = try CodexProviderAdapter.makeResult(payload: payload)
+                guard projector.makePresentation(from: quota) != nil else {
+                    throw ProviderError.protocolViolation
+                }
                 result = .success
             } catch {
                 result = .failed(.classify(error))

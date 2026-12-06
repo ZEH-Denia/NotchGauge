@@ -137,6 +137,9 @@ def serve(directory):
                     status = 403
                 if mode == "bad":
                     body = b"{}"
+                elif mode in ("empty-plus", "empty-pro"):
+                    plan = "plus" if mode == "empty-plus" else "prolite"
+                    body = json.dumps({"rateLimits": {"planType": plan}}).encode()
                 elif parsed.path == "/fixture":
                     body = json.dumps(RPC_QUOTA).encode()
                 elif "usage" in parsed.path:
