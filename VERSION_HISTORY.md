@@ -16,9 +16,19 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.1.1](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.1)，内部 353，2026-12-06 发布 | [1.1.0](#notchgauge-110) |
+| NotchGauge macOS | [1.1.2](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.2)，内部 355，2026-12-06 发布 | [1.1.1](#notchgauge-111) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.1.2
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.2)，标签 `v1.1.2`，内部 355，源码提交 `1062a0c08f1a8ff9db76d3af2c0ef80a4ceb12a7` |
+| 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.2/NotchGauge-v1.1.2-adhoc.dmg)，30,747,953 字节，SHA-256 `72d32e829bcaef8f4319672ac34a15be0c9fe983eb1841890cc65b92b6ab432e` · [校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.2/NotchGauge-v1.1.2-adhoc.dmg.sha256)，94 字节，SHA-256 `0008cfa837dfd547ffcf4f9ade6906b93433724b8e8c559016011a5b7c26fc6d` · [签名 appcast](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.2/appcast.xml)，1,335 字节，SHA-256 `de1f8f71274074b1f550bc1f97d9256605f8a47bc7e8d9652e68eaf2f4bd4ba0` |
+| 验证 | 31 项定向测试及本地化检查通过。[发布 PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47637772082) 与[发布提交 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47639119386) 均通过。公开资产与本地原件逐字节一致。 |
+| 兼容性 | macOS 14 或更新版本，arm64 与 x86_64，沿用原 App 与 Widget 分发身份。 |
+| 签名与更新 | 采用临时签名，无 Apple 公证票据。GitHub Latest 和 Sparkle 同步上线，清单与 DMG 通过 EdDSA 验签。隔离客户端 353、354 选中 355，355 显示已是最新。 |
 
 ### NotchGauge 1.1.1
 

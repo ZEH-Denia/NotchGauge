@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.2 正式版
+
+Codex Pro 100 显示为 Pro 10×，Pro 用量只显示服务端的周额度。周额度缺失时保留可用的套餐信息。Plus 使用实际返回的窗口。1.1.2 已同步发布到 GitHub 与 Sparkle。[开发交接](../../HANDOFF.md#notchgauge-112-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-112)
+
 ## NotchGauge 1.1.1 正式版
 
 正式版首次读取菜单栏快捷键时，可以迁移开发版保存的隐藏图标记录。正式版已有或已清空的列表优先，临时显示状态留在各自的偏好域。1.1.1 已通过 GitHub 和 Sparkle 同步发布。[开发交接](../../HANDOFF.md#notchgauge-111-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-111)

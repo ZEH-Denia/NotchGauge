@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.2 正式版
+
+2026-12-06 18:43（北京时间），1.1.2（内部 355）已发布为 GitHub Latest，并同步上线应用内更新。最低 Codex Pro 档显示 Pro 10×，Pro 显示实际周额度，Plus 按实际窗口显示。回滚基线为 `v1.1.1`。已验收的本机内部 354 可以通过 Sparkle 更新到 355。[发布资产与验证](VERSION_HISTORY.md#notchgauge-112)
+
 ## NotchGauge 1.1.1 正式版
 
 2026-12-06 13:01（北京时间），1.1.1 已发布为 GitHub Latest，并同步上线应用内更新。正式版缺少隐藏图标列表时，从同一用户的开发版偏好恢复持久记录。正式版已有列表或主动清空的状态继续有效。回滚基线为 `v1.1.0`。[发布资产和验证](VERSION_HISTORY.md#notchgauge-111)
