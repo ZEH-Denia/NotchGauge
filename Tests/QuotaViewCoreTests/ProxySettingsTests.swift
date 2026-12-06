@@ -117,6 +117,14 @@ final class ProxySettingsTests: XCTestCase {
         store.testProxyConnection(config)
         try await waitUntil { store.proxyTestState != .testing }
         XCTAssertEqual(store.proxyTestState, .failed(.invalidResponse))
+        try fixture.mode("empty-plus")
+        store.testProxyConnection(config)
+        try await waitUntil { store.proxyTestState != .testing }
+        XCTAssertEqual(store.proxyTestState, .failed(.invalidResponse))
+        try fixture.mode("empty-pro")
+        store.testProxyConnection(config)
+        try await waitUntil { store.proxyTestState != .testing }
+        XCTAssertEqual(store.proxyTestState, .success)
         try fixture.mode("hang")
         store.testProxyConnection(config)
         try await Task.sleep(for: .milliseconds(100))
