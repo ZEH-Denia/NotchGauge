@@ -17,6 +17,7 @@ repo="${0:A:h:h}"
 cd "$repo"
 info="$repo/Support/Info.plist"
 derived="${NOTCHGAUGE_DERIVED_DATA:-$repo/.build/notchgauge-distribution}"
+derived="${derived:A}"
 dist="$repo/dist"
 
 plist_value() {
@@ -95,6 +96,17 @@ install -m 0644 LICENSES/MIT.txt "$resources/QuotaView-Legacy-MIT.txt"
 install -m 0644 LICENSES/Sparkle.txt "$resources/Sparkle-LICENSE.txt"
 install -m 0644 LICENSES/Yams.txt "$resources/Yams-LICENSE.txt"
 "$repo/scripts/build-media-adapter.sh" "$app"
+
+# The linker's debug map contains absolute object paths. Keep dSYMs in DerivedData.
+for binary in "$contents/MacOS/QuotaView" "$helper" \
+    "$widget/Contents/MacOS/QuotaViewWidgetExtension" \
+    "$frameworks/QuotaViewCore.framework/Versions/A/QuotaViewCore"; do
+    xcrun strip -S "$binary"
+    if LC_ALL=C grep -aFq -- "$repo/" "$binary" || LC_ALL=C grep -aFq -- "$derived/" "$binary"; then
+        print -u2 "Local build path found in ${binary:t}."
+        exit 3
+    fi
+done
 
 codesign "${sign_options[@]}" "$sparkle/XPCServices/Installer.xpc"
 codesign "${sign_options[@]}" --preserve-metadata=entitlements "$sparkle/XPCServices/Downloader.xpc"

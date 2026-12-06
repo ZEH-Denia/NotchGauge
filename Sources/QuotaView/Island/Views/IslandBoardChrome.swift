@@ -249,10 +249,26 @@ extension View {
     }
 }
 
-// Center fitting titles on the island, but let overflowing titles use the
-// actual space between the Orb and statistics instead of a hidden side copy.
+// Regular glass adapts its own labels to the backdrop behind each capsule.
+struct IslandFooterLabel: ViewModifier {
+    var fallbackLeadingInset: CGFloat = 0
+    @Environment(\.islandGlassActive) private var active
+    @Environment(\.islandLiquidGlassEnabled) private var liquidGlassEnabled
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *), liquidGlassEnabled && !reduceTransparency {
+            content.padding(.horizontal, IslandChromeMetrics.labelInset)
+                .frame(height: IslandChromeMetrics.buttonSize)
+                .glassEffect(active ? .regular : .identity, in: Capsule())
+        } else {
+            content.padding(.leading, fallbackLeadingInset)
+                .modifier(IslandGlassForeground())
+        }
+    }
+}
+
 struct IslandChromeFooter<Leading: View, Trailing: View>: View {
-    @Environment(\.islandGlassColorScheme) private var scheme
     let leading: Leading
     let trailing: Trailing
     init(@ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
@@ -260,11 +276,10 @@ struct IslandChromeFooter<Leading: View, Trailing: View>: View {
     }
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            leading.padding(.leading, IslandChromeMetrics.labelInset)
+            leading.modifier(IslandFooterLabel(fallbackLeadingInset: IslandChromeMetrics.labelInset))
             Spacer(minLength: 8)
             trailing
         }.font(IslandChromeMetrics.font)
-            .foregroundStyle((scheme == .light ? Color.black : .white).opacity(0.86))
             .frame(height: IslandChromeMetrics.buttonSize)
             .padding(.horizontal, IslandChromeMetrics.horizontalInset)
             .padding(.bottom, IslandChromeMetrics.bottomInset)
@@ -430,15 +445,13 @@ struct IslandQuotaRing: View {
 // Shared footer actions avoid the camera safe area and retain one order on every page.
 struct IslandUtilityActions: View {
     @ObservedObject var state: IslandBoardState
-    @Environment(\.colorScheme) private var scheme
-    private var ink: Color { scheme == .light ? .black : .white }
     var body: some View {
         HStack(spacing: 8) {
             Button {
                 Task { await state.refreshUsage() }
             } label: {
                 Group {
-                    if state.isRefreshingUsage { ProgressView().controlSize(.mini).tint(ink) }
+                    if state.isRefreshingUsage { ProgressView().controlSize(.mini) }
                     else { Image(systemName: "arrow.clockwise").font(IslandChromeMetrics.iconFont) }
                 }.frame(width: IslandChromeMetrics.buttonSize, height: IslandChromeMetrics.buttonSize).contentShape(Rectangle())
             }
@@ -452,25 +465,37 @@ struct IslandUtilityActions: View {
             .accessibilityLabel(state.text("设置", "Settings"))
             .help(state.text("打开 NotchGauge 设置", "Open NotchGauge settings"))
         }
-        .font(IslandChromeMetrics.font).foregroundStyle(ink)
-        .buttonStyle(IslandUtilityButtonStyle(clearSurface: true))
+        .font(IslandChromeMetrics.font)
+        .buttonStyle(IslandUtilityButtonStyle(adaptsToBackdrop: true))
         .fixedSize(horizontal: true, vertical: false)
     }
 }
 struct IslandUtilityButtonStyle: ButtonStyle {
     var clearSurface = true
+    var adaptsToBackdrop = false
+    @Environment(\.islandGlassActive) private var glassActive
+    @Environment(\.islandLiquidGlassEnabled) private var liquidGlassEnabled
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @State private var hovered = false
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        Group {
+            if #available(macOS 26.0, *), adaptsToBackdrop && liquidGlassEnabled && !reduceTransparency {
+                configuration.label
+                    .glassEffect(glassActive ? .regular : .identity, in: Capsule())
+            } else {
+                let ink: Color = colorScheme == .light ? .black : .white
+                let glassTint: Color = clearSurface ? .white.opacity(colorScheme == .light ? 0.22 : 0.04) : .black.opacity(0.28)
+                let label = configuration.label.foregroundStyle(ink)
+                Group {
+                    if adaptsToBackdrop { label.tint(ink) }
+                    else { label }
+                }.islandGlass(Capsule(), tint: glassTint, clearSurface: clearSurface)
+            }
+        }
             .contentShape(Capsule())
-            // Explicit contrast avoids inactive nonactivating-panel label dimming.
-            // The black header inherits dark; only exposed chrome inherits light.
-            .foregroundStyle(colorScheme == .light ? Color.black : .white)
-            .islandGlass(Capsule(), tint: clearSurface ? .white.opacity(colorScheme == .light ? 0.22 : 0.04) : .black.opacity(0.28),
-                         clearSurface: clearSurface)
             .brightness(configuration.isPressed ? -0.08 : hovered ? 0.05 : 0)
             .opacity(isEnabled ? 1 : 0.4)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)

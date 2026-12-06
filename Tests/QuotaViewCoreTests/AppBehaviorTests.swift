@@ -99,6 +99,17 @@ final class AppBehaviorTests: XCTestCase {
     }
 
     @MainActor
+    func testFooterStatusPreservesIntrinsicWidthWhenLiquidGlassIsDisabled() {
+        _ = NSApplication.shared
+        let label = Text("4 working")
+        let original = NSHostingView(rootView: label).fittingSize.width
+        let footer = NSHostingView(rootView: label
+            .modifier(IslandFooterLabel())
+            .environment(\.islandLiquidGlassEnabled, false)).fittingSize.width
+        XCTAssertEqual(footer, original, accuracy: 1)
+    }
+
+    @MainActor
     func testIslandGlassShadeLeavesClearFooterAcrossSliderRange() {
         for level in [0.2, 0.45, 0.8] {
             let stops = AppPreferences.IslandGlassDegree.shadeStops(level)

@@ -210,13 +210,14 @@ struct IslandResetPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             }.padding(.horizontal, IslandVibeLayout.listInset).padding(.top, 10)
+                .foregroundStyle(.white)
         } footer: {
             IslandChromeFooter {
                 Text((data.snapshot?.lastUpdatedAt).map {
                     copy.text("更新于 ", "Updated ") + $0.formatted(date: .omitted, time: .shortened)
                 } ?? copy.text("等待更新", "Waiting for data")).lineLimit(1)
             } trailing: { utilities }
-        }.foregroundStyle(.white)
+        }
             .accessibilityElement(children: .contain)
             .onChange(of: provider) { _, _ in resetController?.cancelConfirmation(); copiedCommand = false }
             .onChange(of: data.credits) { _, credits in if credits == nil { resetController?.cancelConfirmation() } }

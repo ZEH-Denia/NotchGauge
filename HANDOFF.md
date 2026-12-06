@@ -2,6 +2,12 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.0.2 Build 2 本地候选
+
+2026-12-06，基于 1.0.2 正式版制作 Build 2（内部 347）。macOS 26 及以上的展开底栏文字、刷新和设置图标接入原生自适应玻璃，设置预览复用底栏样式。经典模式、减少透明度和旧系统沿用原底栏文字间距。
+
+86 项定向测试通过。回归测试覆盖了经典样式中状态文字额外占用 16 pt 的问题。临时签名的双架构预览 DMG 位于 `dist/NotchGauge-v1.0.2-build.2-preview.dmg`，附 SHA-256 校验文件。已验证 DMG、包内 App 与 Widget 版本、签名、六个可执行文件的架构和本机路径。实际明暗背景切换待用户验收。
+
 ## NotchGauge 1.0.2 正式版
 
 1.0.2 Build 1 已通过 GitHub Releases 公开发布。正式包使用 `com.zeh.notchgauge`。本机开发运行包为 0.9.9 Build 49。上一正式版 `v1.0.1` 保留为回滚入口。[发布资产和核验记录](VERSION_HISTORY.md#notchgauge-102-build-1)

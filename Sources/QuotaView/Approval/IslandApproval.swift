@@ -407,6 +407,7 @@ struct IslandApprovalView: View {
                     .lineLimit(1)
             } trailing: {
                 Text(footerStatus).lineLimit(1).truncationMode(.tail)
+                    .modifier(IslandFooterLabel())
                 if let utilities { utilities }
             }.padding(.top, IslandApprovalMetrics.actionFooterGap)
         }.frame(height: metrics.height, alignment: .top)
