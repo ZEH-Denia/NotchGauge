@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.3 正式版
+
+2026-12-06 19:27（北京时间），1.1.3 已发布为 GitHub Latest 并同步上线应用内更新。发布前，本机已用同一份 DMG 更新 `/Applications/NotchGauge.app` 并验证启动。用户已验收辅助功能权限提示的响应与设计。回滚基线为 `v1.1.2`。[发布资产和核验记录](VERSION_HISTORY.md#notchgauge-113)
+
 ## 辅助功能权限请求卡顿
 
 2026-12-06 18:54（北京时间），本地分支 `fix/notchgauge-accessibility` 基于 `f6ad9e1`。本机 1.1.2 的系统日志显示授权请求和打开系统设置紧接发生，源码确认权限查询在主线程调用。原流程的隔离探针复现了这条调用路径。实际弹窗无响应时尚未采集线程堆栈。
