@@ -53,6 +53,7 @@ public enum OpenAIPlanDisplayName {
             .lowercased(with: Locale(identifier: "en_US_POSIX"))
             .replacingOccurrences(of: "-", with: "_")
             .replacingOccurrences(of: " ", with: "_")
+            .replacingOccurrences(of: "×", with: "x")
     }
 
     private enum ProTier: String {
@@ -66,7 +67,7 @@ public enum OpenAIPlanDisplayName {
                 self = .pro100
             case "pro", "pro_20x":
                 self = .pro200
-            case "promax", "pro_max":
+            case "promax", "pro_max", "pro_500":
                 self = .pro500
             default:
                 return nil

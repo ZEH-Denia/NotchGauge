@@ -126,19 +126,19 @@ struct NotchGaugeWidgetView: View {
 
         guard let snapshot = entry.snapshot,
               snapshot.availability == .available,
-              let provider = snapshot.provider,
-              let window = provider.primaryWindow,
-              let remainingFraction = window.remainingFraction
+              let provider = snapshot.provider
         else {
             return .unavailable(copy: copy)
         }
 
+        let window = provider.primaryWindow
+        let resetText = copy.resetCountdown(window?.resetsAt)
         return WidgetDisplayData(
             isAvailable: true,
-            remainingFraction: remainingFraction,
+            remainingFraction: window?.remainingFraction,
             plan: normalizedPlan(provider.plan),
-            resetText: copy.resetCountdown(window.resetsAt),
-            footerText: copy.resetCountdown(window.resetsAt),
+            resetText: resetText,
+            footerText: resetText,
             creditsBalance: metricValue(
                 WidgetAuxiliaryMetricIdentifier.creditsBalance,
                 in: provider
@@ -541,10 +541,11 @@ struct NotchGaugeWidgetView: View {
     private func accessibilityLabel(
         _ data: WidgetDisplayData
     ) -> String {
-        guard data.isAvailable,
-              let remainingFraction = data.remainingFraction
-        else {
+        guard data.isAvailable else {
             return copy.unavailableAccessibility
+        }
+        guard let remainingFraction = data.remainingFraction else {
+            return [copy.connected, data.plan, copy.unavailable].compactMap { $0 }.joined(separator: ", ")
         }
 
         return copy.accessibilitySummary(
