@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Owns DSH requests and title reads for one runtime. The runtime supplies the live turn.
 @MainActor

@@ -1,10 +1,10 @@
 import AppKit
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
-enum QuotaViewGlassMode: String, CaseIterable, Identifiable {
+enum NotchGaugeGlassMode: String, CaseIterable, Identifiable {
     case frosted
     case clear
 
@@ -17,6 +17,26 @@ final class AppPreferences: ObservableObject {
         case liquidGlass
         case classic
         var id: String { rawValue }
+    }
+
+    enum IslandExpansionSpeed: String, CaseIterable {
+        case fast, medium, slow
+
+        var duration: Double {
+            switch self {
+            case .fast: 0.24
+            case .medium: 0.38
+            case .slow: 0.56
+            }
+        }
+
+        func title(_ copy: AppCopy) -> String {
+            switch self {
+            case .fast: copy.text("快", "Fast")
+            case .medium: copy.text("中", "Medium")
+            case .slow: copy.text("慢", "Slow")
+            }
+        }
     }
 
     enum IslandGlassAppearance: String, CaseIterable, Identifiable {
@@ -391,6 +411,9 @@ final class AppPreferences: ObservableObject {
     @Published var islandMaterial: IslandMaterial {
         didSet { defaults.set(islandMaterial.rawValue, forKey: "island.material") }
     }
+    @Published var islandExpansionSpeed: IslandExpansionSpeed {
+        didSet { defaults.set(islandExpansionSpeed.rawValue, forKey: "island.expansionSpeed") }
+    }
     @Published var islandGlassAppearance: IslandGlassAppearance {
         didSet { defaults.set(islandGlassAppearance.rawValue, forKey: "island.glassAppearance") }
     }
@@ -623,7 +646,7 @@ final class AppPreferences: ObservableObject {
         }
     }
 
-    @Published var glassMode: QuotaViewGlassMode {
+    @Published var glassMode: NotchGaugeGlassMode {
         didSet {
             defaults.set(
                 glassMode.rawValue,
@@ -758,6 +781,7 @@ final class AppPreferences: ObservableObject {
             defaultValue: defaults.storedBool(forKey: "island.replacesSystemBrightnessHUD", defaultValue: true))
         islandGlassDegree = IslandGlassDegree.normalized((defaults.object(forKey: "island.glassDegree") as? Double) ?? IslandGlassDegree.defaultValue)
         islandMaterial = IslandMaterial(rawValue: defaults.string(forKey: "island.material") ?? "") ?? .liquidGlass
+        islandExpansionSpeed = IslandExpansionSpeed(rawValue: defaults.string(forKey: "island.expansionSpeed") ?? "") ?? .medium
         islandGlassAppearance = IslandGlassAppearance(rawValue: defaults.string(forKey: "island.glassAppearance") ?? "") ?? .dark
         codexIslandExpandedWidth = IslandExpandedWidth.normalized(
             (defaults.object(forKey: "island.expandedWidth") as? NSNumber)?.doubleValue ?? IslandExpandedWidth.defaultValue)
@@ -837,7 +861,7 @@ final class AppPreferences: ObservableObject {
         customAppearance = AppearanceMode(
             rawValue: defaults.string(forKey: Key.customAppearance) ?? ""
         ) ?? .dark
-        glassMode = QuotaViewGlassMode(
+        glassMode = NotchGaugeGlassMode(
             rawValue: defaults.string(forKey: Key.glassMode) ?? ""
         ) ?? .clear
         followsSystemLanguage = defaults.storedBool(

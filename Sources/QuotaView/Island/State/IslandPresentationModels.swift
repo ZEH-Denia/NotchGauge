@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
-import QuotaViewCore
+import NotchGaugeCore
 
 enum IslandExpandedSection: String, CaseIterable {
     case media, tasks, menuBar

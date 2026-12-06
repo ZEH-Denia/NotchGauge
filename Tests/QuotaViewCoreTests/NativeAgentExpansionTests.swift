@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 import XCTest
-import QuotaViewActivityHookSupport
-@testable import QuotaView
+import NotchGaugeActivityHookSupport
+@testable import NotchGauge
 
 final class NativeAgentExpansionTests: XCTestCase {
     func testOfficialHookMappingFiltersPrivateDataAndSubagentStops() throws {
@@ -113,6 +113,7 @@ final class NativeAgentExpansionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at:root) }
         let route=String(data:try JSONEncoder().encode(root.appendingPathComponent("route.json").path),encoding:.utf8)!
         try NativeAgentOpenCodePlugin.source.replacingOccurrences(of:"__ROUTE_PATH__",with:route)
+            .replacingOccurrences(of: "__HELPER_PATH__", with: #""/usr/bin/false""#)
             .write(to:root.appendingPathComponent("adapter.mjs"),atomically:true,encoding:.utf8)
         let script = #"""
 import {createServer} from 'node:net';

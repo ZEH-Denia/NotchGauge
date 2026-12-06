@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Wire facts used to bind a request to its original owner and prove settlement.
 protocol RequestLifecycleWire {

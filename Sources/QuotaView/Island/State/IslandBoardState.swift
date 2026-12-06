@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import Observation
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 /// The floating capsule alone reads the minute used for its quota countdown.
 @MainActor
@@ -118,6 +118,8 @@ final class IslandBoardState: ObservableObject {
         await onRefreshUsage()
     }
     @Published private(set) var showsUsage = false
+    @Published var usageTransitionActive = false
+    var expansionSpeed: AppPreferences.IslandExpansionSpeed { display?.islandExpansionSpeed ?? .medium }
     let media = IslandMediaPlayback()
     let systemControls = IslandSystemControls()
     @Published private(set) var systemLevelFeedbackEnabled = true
@@ -342,7 +344,7 @@ final class IslandBoardState: ObservableObject {
         onChange?()
     }
     var taskMediaControlsHeight: CGFloat {
-        guard showsExpandedContent, !showsUsage, approval == nil, display?.visible == true,
+        guard showsExpandedContent, (!showsUsage || usageTransitionActive), approval == nil, display?.visible == true,
               compactMediaTrack != nil else { return 0 }
         return IslandMediaControls.height
     }
@@ -351,7 +353,7 @@ final class IslandBoardState: ObservableObject {
     }
     var hiddenMenuBarLayout: IslandHiddenMenuBarLayout { hiddenMenuBarLayout(width: rowWidth) }
     private func hiddenMenuBarLayout(width: CGFloat) -> IslandHiddenMenuBarLayout {
-        let showsHiddenItems = showsExpandedContent && !showsUsage && approval == nil
+        let showsHiddenItems = showsExpandedContent && (!showsUsage || usageTransitionActive) && approval == nil
             && display?.visible == true && display?.privacyMode != true
         return IslandHiddenMenuBarLayout(count: showsHiddenItems ? hiddenMenuBarItems.count : 0,
             width: width, availableHeight: taskContentAvailableHeight - IslandVibeLayout.minimumTaskListViewportHeight)

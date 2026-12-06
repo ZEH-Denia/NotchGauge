@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexExecutableLocatorTests: XCTestCase {
     private let bundledCLI = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"

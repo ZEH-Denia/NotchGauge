@@ -11,7 +11,7 @@ struct ClaudeCodeBridgeMessage: Sendable {
 
 /// Private Unix socket for the Claude Code helper. One newline-terminated JSON
 /// request per connection. A PermissionRequest connection stays open until
-/// QuotaView answers or the helper exits (Claude Code resolved it itself).
+/// NotchGauge answers or the helper exits (Claude Code resolved it itself).
 final class ClaudeCodeBridge: @unchecked Sendable {
     enum BridgeError: LocalizedError {
         case socketPathTooLong, bindFailed, listenFailed
@@ -32,7 +32,7 @@ final class ClaudeCodeBridge: @unchecked Sendable {
 
     let socketURL: URL
     private let authenticationToken: String
-    private let queue = DispatchQueue(label: "com.duoasa.QuotaView.claude-code-bridge", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.zeh.notchgauge.claude-code-bridge", qos: .userInitiated)
     // All mutable state and callbacks are confined to queue, including reentrant teardown.
     private let queueKey = DispatchSpecificKey<Bool>()
     private var listener: Int32 = -1

@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-import QuotaViewCore
-@testable import QuotaView
+import NotchGaugeCore
+@testable import NotchGauge
 
 final class DSHApprovalSmokeTests: XCTestCase {
     func testBoundedCompleteInvocationAndOneShotVocabulary() throws {
@@ -264,7 +264,7 @@ final class DSHApprovalSmokeTests: XCTestCase {
     import {existsSync,writeFileSync,readFileSync} from 'node:fs';
     import {randomUUID} from 'node:crypto';
     import {pathToFileURL} from 'node:url';
-    import {apply} from './support/quotaview-dsh.mjs';
+    import {apply} from './support/notchgauge-dsh.mjs';
     const deadline=setTimeout(()=>{console.error('Fixture deadline');process.exit(2)},20000);
     const base=new URL('.',import.meta.url), cleanup=[];
     const pause=ms=>new Promise(r=>setTimeout(r,ms));

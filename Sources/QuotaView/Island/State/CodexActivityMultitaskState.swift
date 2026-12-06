@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Presentation state for admitted user tasks. Execution state remains owned by the store.
 struct CodexActivityMultitaskState {

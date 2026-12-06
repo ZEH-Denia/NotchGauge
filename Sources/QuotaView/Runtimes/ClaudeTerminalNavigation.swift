@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 enum ClaudeTerminalNavigation {
@@ -34,14 +34,15 @@ enum ClaudeTerminalNavigation {
     @MainActor static func removeClaudeBindings() { bindings = bindings.filter { $0.value.agentProvider != nil } }
 
     static func session(in url: URL) -> UUID? {
-        guard ["quotaview-claude-terminal", "quotaview-agent-terminal"].contains(url.scheme), url.host == "session",
+        guard let scheme = url.scheme,
+              ["notchgauge-claude-terminal", "notchgauge-agent-terminal", "quotaview-claude-terminal", "quotaview-agent-terminal"].contains(scheme), url.host == "session",
               let id = UUID(uuidString: String(url.path.dropFirst())),
-              url.absoluteString == link(for: id, nativeAgent: url.scheme == "quotaview-agent-terminal").absoluteString else { return nil }
+              url.absoluteString == scheme + "://session/" + id.uuidString.lowercased() else { return nil }
         return id
     }
 
     static func link(for session: UUID, nativeAgent: Bool = false) -> URL {
-        let scheme = nativeAgent ? "quotaview-agent-terminal" : "quotaview-claude-terminal"
+        let scheme = nativeAgent ? "notchgauge-agent-terminal" : "notchgauge-claude-terminal"
         return URL(string: scheme + "://session/" + session.uuidString.lowercased())!
     }
 

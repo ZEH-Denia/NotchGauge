@@ -1,10 +1,10 @@
 import AppKit
 import OSLog
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 import SQLite3
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// Local display projections. The hook only supplies a conversation identifier and client hint.
@@ -398,12 +398,12 @@ struct AntigravityAccount: Equatable, Sendable {
     static func read(manual: Bool = false, cli: () -> Self? = AntigravityCLI.read,
                      desktop: (Bool) -> Self? = AntigravityDesktopQuota.read) -> Self? {
         if let account = cli() {
-            Logger(subsystem: "com.quotaview", category: "AntigravityQuota").info("Read agy quota windows: \(account.windows.count, privacy: .public)")
+            Logger(subsystem: "com.zeh.notchgauge", category: "AntigravityQuota").info("Read agy quota windows: \(account.windows.count, privacy: .public)")
             return account
         }
 
         if let desktop = desktop(manual) {
-            Logger(subsystem: "com.quotaview", category: "AntigravityQuota").info("Read desktop quota windows: \(desktop.windows.count, privacy: .public)")
+            Logger(subsystem: "com.zeh.notchgauge", category: "AntigravityQuota").info("Read desktop quota windows: \(desktop.windows.count, privacy: .public)")
             return desktop
         }
         return nil

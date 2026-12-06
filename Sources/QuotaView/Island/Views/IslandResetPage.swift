@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // Both card slots live in one fixed canvas. Anchors follow measured layout, so
 // language, real values and notch hardware do not require hard-coded origins.

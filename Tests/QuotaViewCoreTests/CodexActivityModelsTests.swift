@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexActivityModelsTests: XCTestCase {
     func testHookEventsMapToConfirmedVisualStates() {

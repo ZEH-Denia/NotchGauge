@@ -15,9 +15,9 @@ window.__ModuleLoader__.load({
         const row = ref.current?.closest('[role="treeitem"]');
         if (!row || row.dataset.rowKey !== "session:" + sessionId ||
             !/^[A-Za-z0-9_-]{1,128}$/.test(sessionId) || row.hasAttribute("aria-description")) return;
-        const id = "quotaview-session-" + sessionId;
+        const id = "notchgauge-session-" + sessionId;
         if (row.id && row.id !== id) return;
-        const owners = Symbol.for("quotaview.session-row.owners");
+        const owners = Symbol.for("notchgauge.session-row.owners");
         row[owners] ??= new Set();
         row[owners].add(ref);
         row.id = id;

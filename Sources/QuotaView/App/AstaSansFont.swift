@@ -38,7 +38,7 @@ enum AstaSans {
 }
 
 enum AstaSansFontRegistrar {
-    private static let logger = Logger(subsystem: "com.quotaview.menubar", category: "fonts")
+    private static let logger = Logger(subsystem: "com.zeh.notchgauge", category: "fonts")
 
     // Swift's lazy static initialization serializes loading, including early view/font
     // construction. Only successfully decoded and validated faces enter this cache.

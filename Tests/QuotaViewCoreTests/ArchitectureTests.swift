@@ -1,7 +1,7 @@
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 #if SWIFT_PACKAGE
-@testable import QuotaViewFutureContracts
+@testable import NotchGaugeFutureContracts
 #endif
 
 final class ArchitectureTests: XCTestCase {

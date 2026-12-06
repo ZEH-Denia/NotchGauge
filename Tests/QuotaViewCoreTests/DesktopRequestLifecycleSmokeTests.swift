@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class DesktopRequestLifecycleSmokeTests: XCTestCase {
     private func request(_ id: Any = 42, method: String = "item/commandExecution/requestApproval", item: String? = "item") -> [String: Any] {
@@ -264,10 +264,10 @@ final class DesktopRequestLifecycleSmokeTests: XCTestCase {
             model.receiveLegacy(.init(event: .permissionRequest,
                 sessionHash: CodexActivityPrivacy.hashIdentifier("conversation"), turnHash: CodexActivityPrivacy.hashIdentifier("turn"),
                 sessionKind: .user, source: .appServer, waitReason: .approval))
-            model.receive(CodexDesktopIPCClientTests.data(["method": "thread/status/changed", "_quotaViewConnectionEpoch": 9,
+            model.receive(CodexDesktopIPCClientTests.data(["method": "thread/status/changed", "_notchGaugeConnectionEpoch": 9,
                 "params": ["threadId": "conversation", "turnId": "turn", "status": ["type": "active", "activeFlags": ["waitingOnApproval"]]]]))
             if sharedRPC {
-                var envelope = raw; envelope["_quotaViewConnectionEpoch"] = 9
+                var envelope = raw; envelope["_notchGaugeConnectionEpoch"] = 9
                 model.receive(CodexDesktopIPCClientTests.data(envelope))
             }
             let original = model.tasks[0].requests.first?.value.id

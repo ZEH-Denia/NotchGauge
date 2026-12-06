@@ -1,8 +1,8 @@
 import AppKit
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexSubagentEvictionSmokeTests: XCTestCase {
     @MainActor

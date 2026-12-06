@@ -3,8 +3,8 @@ import SwiftUI
 
 @main
 @MainActor
-struct QuotaViewApp: App {
-    @NSApplicationDelegateAdaptor(QuotaViewAppDelegate.self)
+struct NotchGaugeApp: App {
+    @NSApplicationDelegateAdaptor(NotchGaugeAppDelegate.self)
     private var appDelegate
 
     var body: some Scene {
@@ -23,13 +23,13 @@ struct QuotaViewApp: App {
 }
 
 @MainActor
-final class QuotaViewAppDelegate: NSObject, NSApplicationDelegate {
+final class NotchGaugeAppDelegate: NSObject, NSApplicationDelegate {
     let store: CodexStatusStore
     let preferences: AppPreferences
     let activityRuntime: CodexActivityRuntime
     let updateController: AppUpdateController
 
-    private var settingsWindowController: QuotaViewSettingsWindowController?
+    private var settingsWindowController: NotchGaugeSettingsWindowController?
     fileprivate lazy var menuBarController = IslandMenuBarController(preferences: preferences)
     private var isPreparingTermination = false
 
@@ -58,7 +58,7 @@ final class QuotaViewAppDelegate: NSObject, NSApplicationDelegate {
         // The controller admits only the official, trusted Release identity.
         // Debug and isolated development builds remain inactive.
         updateController.start()
-        let settings = QuotaViewSettingsWindowController(
+        let settings = NotchGaugeSettingsWindowController(
             store: store,
             preferences: preferences,
             activityRuntime: activityRuntime,

@@ -1,4 +1,4 @@
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Stores verified parentage and the latest admitted observations. The task
 /// registry owns execution identity and alone determines the turn eligible for replay.

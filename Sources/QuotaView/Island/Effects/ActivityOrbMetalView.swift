@@ -1,7 +1,7 @@
 import AppKit
 import MetalKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 import simd
 
 private extension CodexActivityVisualState {

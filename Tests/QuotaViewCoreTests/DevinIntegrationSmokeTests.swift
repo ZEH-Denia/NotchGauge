@@ -1,9 +1,9 @@
 import Darwin
 import Foundation
 import XCTest
-import QuotaViewCore
-import QuotaViewActivityHookSupport
-@testable import QuotaView
+import NotchGaugeCore
+import NotchGaugeActivityHookSupport
+@testable import NotchGauge
 
 final class DevinIntegrationSmokeTests: XCTestCase {
     private func directory() throws -> URL {
@@ -141,7 +141,7 @@ final class DevinIntegrationSmokeTests: XCTestCase {
         preferences.devinDesktopEnabled = true
         preferences.devinCLIApprovals = true
         preferences.devinDesktopApprovals = true
-        let helper = URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+        let helper = URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
         let cli = installer(.devinCLI, root, helper: helper), desktop = installer(.devinDesktop, root, helper: helper)
         let runtimes = [cli, desktop].map { NativeAgentRuntime(provider: $0.provider, preferences: preferences,
             island: island, defaults: defaults, installer: $0) }
@@ -226,7 +226,7 @@ final class DevinIntegrationSmokeTests: XCTestCase {
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }
             let preferences = AppPreferences(defaults: defaults), island = IslandSession(); defer { island.stop() }
             preferences.devinDesktopEnabled = provider == .devinDesktop; preferences.devinCLIEnabled = provider == .devinCLI
-            let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+            let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
             let item = installer(provider, root, helper: helper)
             let runtime = NativeAgentRuntime(provider: provider, preferences: preferences, island: island, defaults: defaults, installer: item)
             defer { runtime.stop() }
@@ -288,7 +288,7 @@ final class DevinIntegrationSmokeTests: XCTestCase {
     @MainActor
     func testCLIHookAndDesktopIPCStaySeparateAndDisableIndependently() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
-        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: helper.path))
         let suite = "QuotaView.DevinSmoke." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defer { defaults.removePersistentDomain(forName: suite) }

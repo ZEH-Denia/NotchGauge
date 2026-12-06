@@ -545,7 +545,7 @@ final class CodexLocalRolloutFileEvents {
         }, &context, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.1, flags) else {
             return nil
         }
-        FSEventStreamSetDispatchQueue(stream, DispatchQueue(label: "QuotaView.CodexRolloutDiscovery", qos: .utility))
+        FSEventStreamSetDispatchQueue(stream, DispatchQueue(label: "NotchGauge.CodexRolloutDiscovery", qos: .utility))
         guard FSEventStreamStart(stream) else {
             FSEventStreamInvalidate(stream)
             FSEventStreamRelease(stream)

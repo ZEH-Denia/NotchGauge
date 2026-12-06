@@ -1,8 +1,8 @@
 import Foundation
 import Darwin
 import XCTest
-@testable import QuotaViewCore
-@testable import QuotaView
+@testable import NotchGaugeCore
+@testable import NotchGauge
 
 final class ProxySettingsTests: XCTestCase {
     func testValidationRejectsCredentialsPathsAndInvalidPorts() throws {
@@ -272,7 +272,7 @@ final class ProxySettingsTests: XCTestCase {
     private func makeStore(fixture: ProxyFixture, preferences: AppPreferences? = nil,
                            defaults: UserDefaults? = nil) -> CodexStatusStore {
         CodexStatusStore(preferences: preferences, diagnostics: defaults ?? UserDefaults(suiteName: "QuotaViewProxyTests.temporary")!,
-            widgetSnapshotWriter: QuotaViewWidgetSnapshotWriter(
+            widgetSnapshotWriter: NotchGaugeWidgetSnapshotWriter(
                 appGroupIdentifier: "com.quotaview.tests.disabled",
                 containerURLProvider: { _ in nil }, timelineReloader: { _ in }),
             proxyClientFactory: { configuration in

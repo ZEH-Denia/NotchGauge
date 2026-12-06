@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexDesktopSocketSmokeTests: XCTestCase {
     func testClosingAnIdleNativeTransportTwiceFinishesItsReader() async throws {

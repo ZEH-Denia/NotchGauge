@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // Geometry uses NSScreen's public safe/auxiliary regions, not model-specific sizes.
 struct IslandNotchGeometry: Equatable {
@@ -80,15 +80,8 @@ struct IslandNotchShape: Shape {
 }
 
 enum IslandSurfaceMotion {
-    static let duration: Double = 0.38
-    // Keep the middle close to linear, with a short ramp at each end.
-    private static let firstControlX = 0.18
-    private static let secondControlX = 1 - firstControlX
-    static var animation: Animation {
-        .timingCurve(firstControlX, 0, secondControlX, 1, duration: duration)
-    }
     static var timingFunction: CAMediaTimingFunction {
-        CAMediaTimingFunction(controlPoints: Float(firstControlX), 0, Float(secondControlX), 1)
+        CAMediaTimingFunction(name: .linear)
     }
 }
 
@@ -111,14 +104,14 @@ private final class IslandGlassGeometry: ObservableObject {
         self.degree = degree
     }
 
-    func update(value: Value, degree: Double, animated: Bool) {
+    func update(value: Value, degree: Double, duration: Double?) {
         if self.degree != degree { self.degree = degree }
-        if animated {
+        if let duration {
             guard self.value != value else { return }
             // Stable identity lets SwiftUI retarget from the current interpolated
             // geometry, including an immediate reversal before the first ends.
-            animationDeadline = CACurrentMediaTime() + IslandSurfaceMotion.duration
-            withAnimation(IslandSurfaceMotion.animation) { self.value = value }
+            animationDeadline = CACurrentMediaTime() + duration
+            withAnimation(.linear(duration: duration)) { self.value = value }
         } else {
             let wasAnimating = animationDeadline > CACurrentMediaTime()
             guard self.value != value || wasAnimating else { return }
@@ -283,6 +276,7 @@ final class IslandNotchSurface: NSView {
     private let floatingUsageGeometry = IslandGlassGeometry(value: .init(rect: .zero, radius: 0, compact: true), degree: 0)
     private var floatingUsageHost: NSHostingView<IslandFloatingUsageCapsule>?
     private let content = NSView()
+    private let expandedViewport = NSView()
     private let compactContent = NSView()
     private let compactClip = CAShapeLayer()
     private let mediaLeading: NSHostingView<IslandCompactMediaSide>
@@ -292,6 +286,8 @@ final class IslandNotchSurface: NSView {
     private let taskScrollLink: IslandTaskScrollLink
     private(set) var targetRect = CGRect.zero
     private var lastCompact: Bool?
+    private var lastShowsUsage = false
+    private var usageTransitionEnd: CFTimeInterval = 0
     private var lastExpandedSectionOrder: [IslandExpandedSection]?
     private var expandedFadeSerial: UInt64 = 0
     private var contourSerial: UInt64 = 0
@@ -327,7 +323,13 @@ final class IslandNotchSurface: NSView {
         glassContainer.wantsLayer = true
         addSubview(glassContainer)
         addSubview(content); content.layer?.mask = clipping
-        content.addSubview(expandedHost)
+        // The rectangle clips at the moving bottom edge without masking the
+        // native glass layers or resizing the hosted pages on every frame.
+        expandedViewport.wantsLayer = true
+        expandedViewport.clipsToBounds = true
+        expandedViewport.layer?.masksToBounds = true
+        content.addSubview(expandedViewport)
+        expandedViewport.addSubview(expandedHost)
         compactContent.wantsLayer = true
         compactContent.layer?.mask = compactClip
         content.addSubview(compactContent)
@@ -346,7 +348,7 @@ final class IslandNotchSurface: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func synchronizeGlassMaterial(enabled: Bool, rect: CGRect, radius: CGFloat,
-                                          compact: Bool, degree: Double, animated: Bool) {
+                                          compact: Bool, degree: Double, duration: Double?) {
         guard enabled else {
             glassMaterial?.removeFromSuperview()
             glassMaterial = nil
@@ -356,7 +358,7 @@ final class IslandNotchSurface: NSView {
         let value = IslandGlassGeometry.Value(rect: rect, radius: radius, compact: compact)
         if let glassMaterial, let glassGeometry {
             if glassMaterial.frame != glassContainer.bounds { glassMaterial.frame = glassContainer.bounds }
-            glassGeometry.update(value: value, degree: degree, animated: animated)
+            glassGeometry.update(value: value, degree: degree, duration: duration)
         } else {
             let geometry = IslandGlassGeometry(value: value, degree: degree)
             let host = NSHostingView(rootView: IslandExpandedGlassBackdrop(geometry: geometry, state: state))
@@ -382,6 +384,26 @@ final class IslandNotchSurface: NSView {
     }
 
     func update(state: IslandBoardState, animated: Bool) {
+        let speed = state.expansionSpeed.duration
+        let usageSizing = lastCompact == false && !state.compact
+            && (lastShowsUsage || state.showsUsage || state.usageTransitionActive)
+            && !state.resetTransitionInFlight
+        let changesUsagePage = usageSizing && lastShowsUsage != state.showsUsage
+        let now = CACurrentMediaTime()
+        var contourDuration: Double? = animated ? speed : nil
+        if !animated || !usageSizing {
+            usageTransitionEnd = 0
+            if state.usageTransitionActive { state.usageTransitionActive = false }
+        } else if changesUsagePage {
+            usageTransitionEnd = now + speed
+            if !state.usageTransitionActive { state.usageTransitionActive = true }
+        } else {
+            let remaining = usageTransitionEnd - now
+            contourDuration = remaining > 0 ? remaining : nil
+        }
+        if animated && state.resetTransitionInFlight {
+            contourDuration = AppPreferences.IslandExpansionSpeed.medium.duration
+        }
         let fadingExpandedContent = animated && lastCompact == false && state.compact
         if fadingExpandedContent {
             expandedFadeSerial &+= 1
@@ -394,15 +416,23 @@ final class IslandNotchSurface: NSView {
             : CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0, width: state.surfaceWidth, height: state.height)
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         let usesGlass = state.display?.islandMaterial != .classic && !reduceTransparency
-        let changed = targetRect != newRect || lastCompact != state.compact || content.frame != bounds
+        let changed = targetRect != newRect || lastCompact != state.compact || changesUsagePage || content.frame != bounds
             || glassContainer.isHidden == usesGlass
+        let glassDuration = contourDuration ?? (animated && !changed ? speed : nil)
         let radius: CGFloat = state.compact ? 13 : 24
         let compactFrame = compactLayout.rect(centerX: bounds.midX,
             y: bounds.height - state.geometry.bandHeight, height: state.geometry.bandHeight)
+        let viewport = expandedViewport.layer
+        let oldViewportBounds = viewport.map { $0.presentation()?.bounds ?? $0.bounds }
+        let oldViewportPosition = viewport.map { $0.presentation()?.position ?? $0.position }
+        let viewportFrame = CGRect(x: 0, y: bounds.height - newRect.height,
+                                   width: bounds.width, height: newRect.height)
         // content is unflipped. Its hosted views are laid out once at final size.
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if confirmationGlow.frame != bounds { confirmationGlow.frame = bounds }
         if content.frame != bounds { content.frame = bounds }
+        if expandedViewport.frame != viewportFrame { expandedViewport.frame = viewportFrame }
+        if expandedViewport.bounds != viewportFrame { expandedViewport.bounds = viewportFrame }
         if compactContent.frame != content.bounds { compactContent.frame = content.bounds }
         if glassContainer.frame != bounds { glassContainer.frame = bounds }
         glassContainer.isHidden = !usesGlass
@@ -413,7 +443,8 @@ final class IslandNotchSurface: NSView {
         if compactHost.frame != compactFrame { compactHost.frame = compactFrame; layoutCommitCount += 1 }
         // Keep the outgoing page at the frame the user saw. Lay out a new page on reopening.
         if !state.compact || expandedHost.frame.isEmpty {
-            let height = state.expandedCanvasHeight
+            let height = state.usageTransitionActive
+                ? max(expandedHost.frame.height, state.expandedCanvasHeight) : state.expandedCanvasHeight
             let expandedFrame = CGRect(x: (bounds.width - state.expandedWidth) / 2,
                 y: bounds.height - height, width: state.expandedWidth, height: height)
             if expandedHost.frame != expandedFrame { expandedHost.frame = expandedFrame; layoutCommitCount += 1 }
@@ -429,12 +460,12 @@ final class IslandNotchSurface: NSView {
         }
         CATransaction.commit()
         if floatingUsageHost?.frame != bounds { floatingUsageHost?.frame = bounds }
-        floatingUsageGeometry.update(value: .init(rect: newRect, radius: radius, compact: state.compact), degree: 0, animated: animated)
-        if !animated { cancelAnimations() }
+        floatingUsageGeometry.update(value: .init(rect: newRect, radius: radius, compact: state.compact), degree: 0, duration: glassDuration)
+        if !animated || changed && contourDuration == nil { cancelAnimations() }
         synchronizeGlassMaterial(enabled: usesGlass, rect: newRect, radius: radius,
             compact: state.compact,
             degree: state.display?.islandGlassDegree ?? AppPreferences.IslandGlassDegree.defaultValue,
-            animated: animated)
+            duration: glassDuration)
         confirmationGlow.confirmationColor = state.showsResetConfirmationGlow ? .systemRed : nil
         confirmationGlow.update(
             edgeEmphasis: state.showsResetConfirmationGlow || state.tasks.contains { IslandBoardState.needsAttention($0) }
@@ -443,7 +474,7 @@ final class IslandNotchSurface: NSView {
             playbackVisible: state.display?.visible == true && window != nil)
         confirmationGlow.updateIslandConfirmationPulse(animated: state.playback)
         synchronizeCompactMedia(state: state, frame: compactFrame, layout: compactLayout,
-            animated: animated && state.display?.privacyMode != true)
+            duration: animated && state.display?.privacyMode != true ? speed : nil)
         guard changed else { return }
         let oldPath = shell.presentation()?.path ?? shell.path
         let path = shapePath(rect: newRect, radius: radius)
@@ -452,11 +483,10 @@ final class IslandNotchSurface: NSView {
         let maskPath = path.copy(using: &mirror)!
         let oldMask = clipping.presentation()?.path ?? clipping.path
         let oldCompactMask = compactClip.presentation()?.path ?? compactClip.path
-        let duration = IslandSurfaceMotion.duration
         let sourceInset = CodexActivityIslandCompletionGlowGeometry.sourceInset
         let glowPath = shapePath(rect: newRect.insetBy(dx: sourceInset, dy: sourceInset), radius: radius - sourceInset)
         confirmationGlow.setIslandContour(glowPath.copy(using: &mirror)!,
-            duration: animated && !confirmationGlow.isHidden ? duration : nil)
+            duration: !confirmationGlow.isHidden ? contourDuration : nil)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         shell.path = path; shell.shadowPath = path; clipping.path = maskPath
         compactClip.path = maskPath
@@ -465,7 +495,7 @@ final class IslandNotchSurface: NSView {
         shell.shadowOpacity = usesGlass ? 0 : (state.compact ? 0.10 : 0.26)
         shell.shadowRadius = state.compact ? 5 : 10
         CATransaction.commit()
-        if animated, let oldPath, let oldMask {
+        if let duration = contourDuration, let oldPath, let oldMask {
             transitionCount += 1
             contourSerial &+= 1
             let serial = contourSerial
@@ -473,6 +503,8 @@ final class IslandNotchSurface: NSView {
             CATransaction.setCompletionBlock { [weak self] in
                 DispatchQueue.main.async {
                     guard let self, self.contourSerial == serial else { return }
+                    self.usageTransitionEnd = 0
+                    if state.usageTransitionActive { state.usageTransitionActive = false }
                     self.onContourSettled?()
                 }
             }
@@ -481,6 +513,12 @@ final class IslandNotchSurface: NSView {
             animate(layer: clipping, key: "path", from: oldMask, to: maskPath, duration: duration)
             if let oldCompactMask {
                 animate(layer: compactClip, key: "path", from: oldCompactMask, to: maskPath, duration: duration)
+            }
+            if let viewport, let oldViewportBounds, let oldViewportPosition {
+                animate(layer: viewport, key: "bounds", from: NSValue(rect: oldViewportBounds),
+                        to: NSValue(rect: viewport.bounds), duration: duration)
+                animate(layer: viewport, key: "position", from: NSValue(point: oldViewportPosition),
+                        to: NSValue(point: viewport.position), duration: duration)
             }
             CATransaction.commit()
         }
@@ -495,15 +533,15 @@ final class IslandNotchSurface: NSView {
                     }
                 }
             }
-            setContent(compactHost, visible: state.compact, animated: animated)
-            setContent(expandedHost, visible: !state.compact, animated: animated)
+            setContent(compactHost, visible: state.compact, duration: animated ? speed : nil)
+            setContent(expandedHost, visible: !state.compact, duration: animated ? speed : nil)
             CATransaction.commit()
         }
-        targetRect = newRect; lastCompact = state.compact
+        targetRect = newRect; lastCompact = state.compact; lastShowsUsage = state.showsUsage
         compactHost.setAccessibilityHidden(!state.compact)
         expandedHost.setAccessibilityHidden(state.compact)
     }
-    private func synchronizeCompactMedia(state: IslandBoardState, frame: CGRect, layout: IslandCompactLayout, animated: Bool) {
+    private func synchronizeCompactMedia(state: IslandBoardState, frame: CGRect, layout: IslandCompactLayout, duration: Double?) {
         let hasMediaLayout = state.compactMediaTrack != nil && state.compactSystemFeedback == nil
         let opacity: Float = state.compact && hasMediaLayout ? 1 : 0
         let inset = IslandVibeLayout.compactHorizontalInset
@@ -515,7 +553,7 @@ final class IslandNotchSurface: NSView {
             guard let layer = host.layer else { continue }
             let next = CGRect(x: x, y: frame.minY, width: width, height: frame.height)
             guard next != host.frame || layer.opacity != opacity else {
-                if !animated { layer.removeAllAnimations() }
+                if duration == nil { layer.removeAllAnimations() }
                 continue
             }
             let priorPosition = layer.presentation()?.position ?? layer.position
@@ -525,14 +563,14 @@ final class IslandNotchSurface: NSView {
             CATransaction.begin(); CATransaction.setDisableActions(true)
             host.frame = next
             layer.opacity = opacity
-            if animated {
+            if let duration {
                 if moved {
                     animate(layer: layer, key: "position", from: NSValue(point: priorPosition),
-                        to: NSValue(point: layer.position), duration: IslandSurfaceMotion.duration)
+                        to: NSValue(point: layer.position), duration: duration)
                 }
                 if faded {
                     animate(layer: layer, key: "opacity", from: priorOpacity, to: opacity,
-                        duration: IslandSurfaceMotion.duration)
+                        duration: duration)
                 }
             } else {
                 layer.removeAllAnimations()
@@ -544,14 +582,13 @@ final class IslandNotchSurface: NSView {
         var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY)
         return IslandNotchShape(bottomRadius: radius).path(in: CGRect(origin: .zero, size: rect.size)).cgPath.copy(using: &transform)!
     }
-    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double,
-                         timing: CAMediaTimingFunction = IslandSurfaceMotion.timingFunction) {
+    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double) {
         let animation = CABasicAnimation(keyPath: key)
         animation.fromValue = from; animation.toValue = to; animation.duration = duration
-        animation.timingFunction = timing
+        animation.timingFunction = IslandSurfaceMotion.timingFunction
         layer.add(animation, forKey: key)
     }
-    private func setContent(_ host: NSView, visible: Bool, animated: Bool) {
+    private func setContent(_ host: NSView, visible: Bool, duration: Double?) {
         guard let layer = host.layer else { return }
         let previous = layer.presentation()?.opacity ?? layer.opacity
         let oldTransform = layer.presentation()?.transform ?? layer.transform
@@ -559,13 +596,11 @@ final class IslandNotchSurface: NSView {
         layer.opacity = visible ? 1 : 0
         layer.transform = visible ? CATransform3DIdentity : CATransform3DMakeTranslation(0, 5, 0)
         CATransaction.commit()
-        if animated {
-            // Let the outgoing page recede first. The incoming page builds up as the shell arrives.
-            let fade = CAMediaTimingFunction(name: visible ? .easeIn : .easeOut)
+        if let duration {
             animate(layer: layer, key: "opacity", from: previous, to: layer.opacity,
-                    duration: IslandSurfaceMotion.duration, timing: fade)
+                    duration: duration)
             animate(layer: layer, key: "transform", from: NSValue(caTransform3D: oldTransform),
-                    to: NSValue(caTransform3D: layer.transform), duration: IslandSurfaceMotion.duration)
+                    to: NSValue(caTransform3D: layer.transform), duration: duration)
         }
     }
     func containsSurfacePoint(_ point: CGPoint) -> Bool {
@@ -581,14 +616,16 @@ final class IslandNotchSurface: NSView {
         return host.hitTest(convert(local, to: host.superview))
     }
     var hasActiveAnimations: Bool {
-        [shell, clipping, compactClip, mediaLeading.layer, mediaTrailing.layer,
+        [shell, clipping, compactClip, expandedViewport.layer, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }
             .contains { !($0.animationKeys() ?? []).isEmpty }
             || (confirmationGlow.layer?.sublayers ?? []).contains { !($0.animationKeys() ?? []).isEmpty }
     }
     func cancelAnimations() {
         contourSerial &+= 1
-        [shell, clipping, compactClip, mediaLeading.layer, mediaTrailing.layer,
+        usageTransitionEnd = 0
+        if state.usageTransitionActive { state.usageTransitionActive = false }
+        [shell, clipping, compactClip, expandedViewport.layer, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }.forEach { $0.removeAllAnimations() }
         confirmationGlow.cancelIslandContourAnimations()
     }

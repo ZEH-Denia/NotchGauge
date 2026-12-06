@@ -3,7 +3,7 @@ import CoreAudio
 import Foundation
 import os
 
-private let islandAudioLog = Logger(subsystem: "com.quotaview.media", category: "CompactWaveform")
+private let islandAudioLog = Logger(subsystem: "com.zeh.notchgauge.media", category: "CompactWaveform")
 
 struct IslandMediaAudioTarget: Equatable, Sendable {
     let processIdentifier: pid_t?
@@ -75,13 +75,13 @@ private final class IslandMediaAudioDevice {
 
     func prepare(_ processes: Set<AudioObjectID>) -> Bool {
         let description = CATapDescription(monoMixdownOfProcesses: processes.sorted())
-        description.name = "QuotaView Current Media"
+        description.name = "NotchGauge Current Media"
         description.isPrivate = true
         description.muteBehavior = .unmuted
         guard AudioHardwareCreateProcessTap(description, &tap) == noErr else { return false }
 
         let configuration: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "QuotaView Current Media",
+            kAudioAggregateDeviceNameKey: "NotchGauge Current Media",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceTapAutoStartKey: true,

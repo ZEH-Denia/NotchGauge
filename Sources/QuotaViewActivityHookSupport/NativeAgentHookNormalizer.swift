@@ -222,7 +222,7 @@ public enum BoundedStatusLineCommand {
         var exited = false, status: Int32 = 0
         defer {
             // The group is created atomically by spawn, so no unrelated shell
-            // or QuotaView process can become a termination target.
+            // or NotchGauge process can become a termination target.
             kill(-pid, SIGKILL)
             if !exited {
                 while waitpid(pid, &status, 0) < 0 && errno == EINTR { }

@@ -1,6 +1,6 @@
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 extension NativeAgentInstaller {
     /// Called under the per-channel/provider installation lock. Only our exact
@@ -34,7 +34,8 @@ extension NativeAgentInstaller {
                 throw Failure.invalidConfiguration
             }
             result = enabled ? Data((signature + NativeAgentOpenCodePlugin.source
-                .replacingOccurrences(of: "__ROUTE_PATH__", with: jsonString(route.path))).utf8) : nil
+                .replacingOccurrences(of: "__ROUTE_PATH__", with: jsonString(route.path))
+                .replacingOccurrences(of: "__HELPER_PATH__", with: jsonString(helper.path))).utf8) : nil
         } else {
             result = try externalJSON(original, enabled: enabled)
         }
@@ -154,7 +155,7 @@ extension NativeAgentInstaller {
     }
 }
 
-/// Edits only QuotaView-owned command nodes. The client's JSONC comments,
+/// Edits only NotchGauge-owned command nodes. The client's JSONC comments,
 /// unknown settings and foreign hook bytes survive enable/disable operations.
 private struct DevinHookConfiguration {
     final class Node {

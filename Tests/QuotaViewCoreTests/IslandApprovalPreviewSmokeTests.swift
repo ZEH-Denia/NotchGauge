@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 @MainActor
 final class IslandApprovalPreviewSmokeTests: XCTestCase {

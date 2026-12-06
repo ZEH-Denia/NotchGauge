@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-import QuotaViewCore
+@testable import NotchGauge
+import NotchGaugeCore
 
 final class ActivityStoreCollaboratorTests: XCTestCase {
     func testFallbackLookupCannotChangeANewerLegacyTurnOrReplaceAnExplicitName() throws {

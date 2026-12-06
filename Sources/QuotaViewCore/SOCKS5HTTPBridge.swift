@@ -6,7 +6,7 @@ import Network
 final class SOCKS5HTTPBridge: @unchecked Sendable {
     enum StartError: Error { case alreadyStarted }
     // The listener, its sessions and their Network.framework callbacks all run on this queue.
-    private let queue = DispatchQueue(label: "com.quotaview.socks-bridge")
+    private let queue = DispatchQueue(label: "com.zeh.notchgauge.socks-bridge")
     private var listener: NWListener?
     private var sessions: [UUID: SOCKSBridgeSession] = [:]
     private var startContinuation: CheckedContinuation<UInt16, Error>?

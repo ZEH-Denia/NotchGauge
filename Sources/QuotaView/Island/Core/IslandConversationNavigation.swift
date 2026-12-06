@@ -41,9 +41,9 @@ enum IslandConversationTarget: Equatable {
             return URL(string: "cursor.composer:" + id.uuidString.lowercased())
         case .dsh(let id):
             guard Self.isSessionID(id) else { return nil }
-            return URL(string: "quotaview-dsh-row://session/" + id)
+            return URL(string: "notchgauge-dsh-row://session/" + id)
         case .antigravity(let id):
-            return URL(string: "quotaview-antigravity-row://session/" + id.uuidString.lowercased())
+            return URL(string: "notchgauge-antigravity-row://session/" + id.uuidString.lowercased())
         case .devin(let id):
             guard Self.isSessionID(id) else { return nil }
             return URL(string: "vscode-cascade-editor:/cascade-devin-acp/devin-cli/" + id)
@@ -108,8 +108,8 @@ enum IslandConversationTarget: Equatable {
 enum IslandConversationNavigation {
     static func bundleID(for url: URL) -> String? {
         switch url.scheme {
-        case "quotaview-dsh-row": "com.deepseek.dsh"
-        case "quotaview-antigravity-row": "com.google.antigravity"
+        case "notchgauge-dsh-row", "quotaview-dsh-row": "com.deepseek.dsh"
+        case "notchgauge-antigravity-row", "quotaview-antigravity-row": "com.google.antigravity"
         case "codex": "com.openai.codex"
         case "claude": "com.anthropic.claudefordesktop"
         case "cursor.composer": "com.todesktop.230313mzl4w4u92"
@@ -169,8 +169,12 @@ enum IslandConversationNavigation {
         return true
     }
 
+    static func isDSH(_ url: URL) -> Bool {
+        url.scheme == "notchgauge-dsh-row" || url.scheme == "quotaview-dsh-row"
+    }
+
     static func isSidebar(_ url: URL) -> Bool {
-        url.scheme == "quotaview-dsh-row" || url.scheme == "quotaview-antigravity-row"
+        isDSH(url) || url.scheme == "notchgauge-antigravity-row" || url.scheme == "quotaview-antigravity-row"
     }
 
     @MainActor static func open(_ url: URL) async -> Bool {
@@ -209,7 +213,7 @@ enum IslandConversationSidebar {
         AXUIElementSetAttributeValue(root, "AXManualAccessibility" as CFString, kCFBooleanTrue)
         let windows = value(root, kAXWindowsAttribute) as? [AXUIElement] ?? []
         let deadline = ProcessInfo.processInfo.systemUptime + 2
-        let dsh = url.scheme == "quotaview-dsh-row"
+        let dsh = IslandConversationNavigation.isDSH(url)
         let fields = [kAXRoleAttribute, kAXURLAttribute, "AXDOMIdentifier", kAXChildrenAttribute] as CFArray
         for window in windows {
             var pending: [(AXUIElement, URL?)] = [(window, nil)]
@@ -227,7 +231,7 @@ enum IslandConversationSidebar {
                 }
                 if let page {
                     let link = row[1] as? URL
-                    let matches = dsh ? row[2] as? String == "quotaview-session-" + id
+                    let matches = dsh ? ["notchgauge-session-" + id, "quotaview-session-" + id].contains(row[2] as? String ?? "")
                         : role == "AXLink" && link?.port == page.port && matchesAntigravity(link, session: id)
                     if matches {
                         var actions: CFArray?
@@ -259,7 +263,8 @@ enum IslandConversationSidebar {
 enum IslandConversationEditor {
     static let version = "1.0.0"
     static var name: String { "session-navigation-" + ClaudeCodeChannel.identifier.replacingOccurrences(of: ".", with: "-") }
-    static var identifier: String { "quotaview." + name }
+    static var identifier: String { "notchgauge." + name }
+    static var legacyIdentifier: String { "quotaview." + name }
 
     struct Client {
         let provider: IslandAgentProvider
@@ -268,7 +273,11 @@ enum IslandConversationEditor {
         let command: String
         let dataFolder: String
 
-        var support: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/QuotaView/Channels/" + ClaudeCodeChannel.identifier + "/" + provider.rawValue) }
+        func support(legacy: Bool) -> URL {
+            let folder = legacy ? "QuotaView" : "NotchGauge"
+            return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent(folder + "/Channels/" + ClaudeCodeChannel.identifier + "/" + provider.rawValue)
+        }
         var extensions: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(dataFolder + "/extensions") }
     }
 
@@ -318,11 +327,15 @@ exports.activate = context => {
 """#
 
     static func installed(_ client: Client) -> Bool {
+        installed(client, id: identifier) || installed(client, id: legacyIdentifier)
+    }
+
+    static func installed(_ client: Client, id: String) -> Bool {
         let index = client.extensions.appendingPathComponent("extensions.json")
         guard let bytes = try? Data(contentsOf: index), bytes.count <= 8_388_608,
               let entries = try? JSONSerialization.jsonObject(with: bytes) as? [[String: Any]] else { return false }
         return entries.contains { entry in
-            guard (entry["identifier"] as? [String: Any])?["id"] as? String == identifier,
+            guard (entry["identifier"] as? [String: Any])?["id"] as? String == id,
                   entry["version"] as? String == version,
                   let folder = entry["relativeLocation"] as? String, !folder.contains("/"), !folder.hasPrefix(".") else { return false }
             let file = client.extensions.appendingPathComponent(folder + "/extension.js")
@@ -333,16 +346,16 @@ exports.activate = context => {
     static func package(for client: Client, in directory: URL) throws -> URL {
         let fm = FileManager.default, ext = directory.appendingPathComponent("extension")
         try fm.createDirectory(at: ext, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let manifest: [String: Any] = ["name": name, "publisher": "quotaview", "version": version,
-            "displayName": "QuotaView Session Navigation", "engines": ["vscode": "^1.85.0"],
+        let manifest: [String: Any] = ["name": name, "publisher": "notchgauge", "version": version,
+            "displayName": "NotchGauge Session Navigation", "engines": ["vscode": "^1.85.0"],
             "main": "./extension.js", "activationEvents": ["onUri"], "extensionKind": ["ui"]]
         try JSONSerialization.data(withJSONObject: manifest).write(to: ext.appendingPathComponent("package.json"))
-        try JSONSerialization.data(withJSONObject: ["scheme": client.scheme, "support": client.support.path]).write(to: ext.appendingPathComponent("navigation.json"))
+        try JSONSerialization.data(withJSONObject: ["scheme": client.scheme, "support": client.support(legacy: false).path]).write(to: ext.appendingPathComponent("navigation.json"))
         try Data(handler.utf8).write(to: ext.appendingPathComponent("extension.js"))
         let metadata = """
         <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata>
-        <Identity Language="en-US" Id="\(name)" Version="\(version)" Publisher="quotaview"/><DisplayName>QuotaView Session Navigation</DisplayName>
-        <Description>Open a local QuotaView task in its session editor.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/></Properties>
+        <Identity Language="en-US" Id="\(name)" Version="\(version)" Publisher="notchgauge"/><DisplayName>NotchGauge Session Navigation</DisplayName>
+        <Description>Open a local NotchGauge task in its session editor.</Description><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/></Properties>
         </Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets>
         <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>
         """
@@ -369,15 +382,21 @@ exports.activate = context => {
     }
 
     static func configure(_ provider: IslandAgentProvider, enabled: Bool) throws {
-        guard let client = client(provider), installed(client) != enabled,
+        guard let client = client(provider),
               let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: client.bundle) else { return }
         let cli = app.appendingPathComponent("Contents/Resources/app/bin/" + client.command)
         guard FileManager.default.isExecutableFile(atPath: cli.path) else { return }
-        if !enabled { try run(cli, ["--uninstall-extension", identifier]); return }
-        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: temp) }
-        let vsix = try package(for: client, in: temp)
-        try run(cli, ["--install-extension", vsix.path])
+        let current = installed(client, id: identifier)
+        let legacy = installed(client, id: legacyIdentifier)
+        if enabled && !current {
+            let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            let vsix = try package(for: client, in: temp)
+            try run(cli, ["--install-extension", vsix.path])
+            guard installed(client, id: identifier) else { throw CocoaError(.executableRuntimeMismatch) }
+        }
+        if !enabled && current { try run(cli, ["--uninstall-extension", identifier]) }
+        if legacy { try run(cli, ["--uninstall-extension", legacyIdentifier]) }
     }
 
     @MainActor static func open(url: URL, app: URL) async -> Bool {
@@ -386,13 +405,18 @@ exports.activate = context => {
         let session = cursor ? String(url.absoluteString.dropFirst("cursor.composer:".count)) : url.lastPathComponent
         guard IslandConversationTarget.isSessionID(session) else { return false }
         let nonce = UUID().uuidString.lowercased()
-        let request = client.support.appendingPathComponent("open-" + nonce + ".json")
-        let ack = client.support.appendingPathComponent("open-" + nonce + ".ack")
+        let current = installed(client, id: identifier)
+        guard current || installed(client, id: legacyIdentifier) else { return false }
+        let support = client.support(legacy: !current)
+        do { try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
+        catch { return false }
+        let request = support.appendingPathComponent("open-" + nonce + ".json")
+        let ack = support.appendingPathComponent("open-" + nonce + ".ack")
         defer { try? FileManager.default.removeItem(at: request); try? FileManager.default.removeItem(at: ack) }
         let deadline = Date().addingTimeInterval(35)
         guard let data = try? JSONSerialization.data(withJSONObject: ["session":session, "expires":deadline.timeIntervalSince1970 * 1000]),
               FileManager.default.createFile(atPath: request.path, contents: data, attributes: [.posixPermissions: 0o600]),
-              let link = URL(string: client.scheme + "://" + identifier + "/session?request=" + nonce) else { return false }
+              let link = URL(string: client.scheme + "://" + (current ? identifier : legacyIdentifier) + "/session?request=" + nonce) else { return false }
         let dispatched = await withCheckedContinuation { continuation in
             NSWorkspace.shared.open([link], withApplicationAt: app, configuration: .init()) { _, error in
                 continuation.resume(returning: error == nil)

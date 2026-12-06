@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Keep one generation per provider while the page is open. Only build a heatmap
 /// when its mode is displayed; hover and selection reuse the same model.
