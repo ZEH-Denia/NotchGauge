@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Combine
+import SwiftUI
 
 enum MenuBarManagementPolicy {
     static func switchIndex(names: [String], appNames: [String]) -> Int? {
@@ -501,6 +502,7 @@ final class IslandMenuBarController: ObservableObject {
     @Published private(set) var hidden: [SystemMenuBar.Owner] = []
     @Published private(set) var temporarilyShown: Set<String> = []
     @Published private(set) var working = false
+    private var menuAccessPrompt: NSPanel?
     private var watching: [String: UUID] = [:]
 
     init(preferences: AppPreferences, defaults: UserDefaults = .standard,
@@ -564,7 +566,7 @@ final class IslandMenuBarController: ObservableObject {
     private func execute(_ action: Action, display: CGRect) async {
         switch action {
         case .grant:
-            requestAccess()
+            await openAccessibilitySettings(requestAccess: true)
         case .systemSettings:
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!)
         case .showOverflow:
@@ -680,22 +682,67 @@ final class IslandMenuBarController: ObservableObject {
         defaults.set(Array(temporarilyShown), forKey: revealedKey)
     }
 
-    private func requestAccess() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(options),
-           let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(settings)
-        }
-    }
-
     private func reportMissingMenuAccess() {
-        let alert = NSAlert()
-        alert.messageText = localized.text("需要辅助功能权限", "Accessibility Permission Required")
-        alert.informativeText = localized.text("授权 NotchGauge 后，可直接从隐藏图标打开应用的原菜单。", "Allow NotchGauge to open an app’s original menu from its hidden icon.")
-        alert.addButton(withTitle: localized.text("前往授权", "Grant Access"))
-        alert.addButton(withTitle: localized.text("取消", "Cancel"))
+        if menuAccessPrompt?.isVisible != true {
+            let title = localized.text("需要辅助功能权限", "Accessibility Permission Required")
+            let content = VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 64, height: 64)
+                        .padding(.bottom, 6)
+                        .accessibilityHidden(true)
+                    Text(title)
+                        .font(.system(size: 13, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 2)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(localized.text("授权 NotchGauge 后，可直接从隐藏图标打开应用的原菜单。",
+                                        "Allow NotchGauge to open an app’s original menu from its hidden icon."))
+                        .font(.system(size: 13))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 2)
+                }
+                .frame(width: 220, alignment: .leading)
+                .padding(.horizontal, 4)
+
+                HStack(spacing: 8) {
+                    Button { [weak self] in
+                        self?.menuAccessPrompt?.close()
+                    } label: {
+                        Text(localized.text("取消", "Cancel")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .keyboardShortcut(.cancelAction)
+                    Button { [weak self] in
+                        self?.menuAccessPrompt?.close()
+                        Task { await openAccessibilitySettings(requestAccess: true) }
+                    } label: {
+                        Text(localized.text("前往授权", "Grant Access")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                }
+                .controlSize(.large)
+            }
+            .padding(16)
+            .padding(.top, 4)
+            .frame(width: 260)
+            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+            let hostingView = NSHostingView(rootView: content)
+            let panel = MenuBarAccessPanel(contentRect: NSRect(origin: .zero, size: hostingView.fittingSize),
+                                           styleMask: [.borderless, .closable], backing: .buffered, defer: false)
+            panel.title = title
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.contentView = hostingView
+            panel.isReleasedWhenClosed = false
+            panel.center()
+            menuAccessPrompt = panel
+        }
+        menuAccessPrompt?.makeKeyAndOrderFront(nil)
         NSApp.activate()
-        if alert.runModal() == .alertFirstButtonReturn { requestAccess() }
     }
 
     private func reportFailure() {
@@ -706,4 +753,8 @@ final class IslandMenuBarController: ObservableObject {
         NSApp.activate()
         alert.runModal()
     }
+}
+
+private final class MenuBarAccessPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
 }

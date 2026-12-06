@@ -316,7 +316,7 @@ struct AgentIntegrationSettings<Details: View>: View {
 
     private var accessibilityAction: some View {
         Button(copy.text("打开辅助功能设置", "Open Accessibility settings")) {
-            openAccessibilitySettings(requestAccess: true)
+            Task { await openAccessibilitySettings(requestAccess: true) }
         }
     }
 
@@ -697,18 +697,28 @@ private struct ConversationAccessibilitySettings: View {
     }
 
     private func managePermission(_ requested: Bool) {
-        openAccessibilitySettings(requestAccess: requested)
+        Task { await openAccessibilitySettings(requestAccess: requested) }
     }
 }
 
-func openAccessibilitySettings(requestAccess: Bool) {
-    if requestAccess && !AXIsProcessTrusted() {
+@MainActor func openAccessibilitySettings(
+    requestAccess: Bool,
+    requestIfNeeded: @escaping @Sendable () -> Void = {
+        guard !AXIsProcessTrusted() else { return }
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    },
+    openPane: () -> Void = {
+        if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(pane, configuration: .init(), completionHandler: nil)
+        }
     }
-    if let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-        NSWorkspace.shared.open(pane)
+) async {
+    if requestAccess {
+        // The AX trust check can contact the permission service before the prompt is displayed.
+        await Task.detached(priority: .userInitiated, operation: requestIfNeeded).value
     }
+    openPane()
 }
 
 /// Shared brand artwork for integration rows and their detail titles.

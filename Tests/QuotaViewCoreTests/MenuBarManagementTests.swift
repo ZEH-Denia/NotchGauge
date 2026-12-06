@@ -8,6 +8,41 @@ final class MenuBarManagementTests: XCTestCase {
     private let hiddenAppsKey = "menuBarManagement.hiddenApps"
     private let shownAppsKey = "menuBarManagement.temporarilyShown"
 
+    func testShortcutPermissionNoticeDoesNotEnterApplicationModalSession() throws {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let controller = repo.appendingPathComponent("Sources/QuotaView/Island/Core/IslandMenuBarController.swift")
+        let source = try String(contentsOf: controller, encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "private func reportMissingMenuAccess("))
+        let end = try XCTUnwrap(source.range(of: "private func reportFailure(", range: start.upperBound..<source.endIndex))
+        let notice = source[start.lowerBound..<end.lowerBound]
+        XCTAssertFalse(notice.contains("runModal"))
+        XCTAssertTrue(notice.contains("makeKeyAndOrderFront"))
+    }
+
+    @MainActor
+    func testAccessibilityRequestLeavesMainThreadBeforeOpeningSettings() async {
+        let requested = expectation(description: "Accessibility was requested")
+        await openAccessibilitySettings(requestAccess: true, requestIfNeeded: {
+            XCTAssertFalse(Thread.isMainThread)
+            requested.fulfill()
+        }, openPane: {
+            XCTAssertTrue(Thread.isMainThread)
+            self.wait(for: [requested], timeout: 0)
+        })
+    }
+
+    @MainActor
+    func testAccessibilitySettingsCanOpenWithoutRequestingPermission() async {
+        var opened = false
+        await openAccessibilitySettings(requestAccess: false, requestIfNeeded: {
+            XCTFail("Opening settings alone must not request permission")
+        }, openPane: {
+            opened = true
+        })
+        XCTAssertTrue(opened)
+    }
+
     @MainActor
     func testHiddenMenuBarMigrationImportsPersistedDevelopmentShortcuts() throws {
         try withMenuBarDefaults { stable, development in
