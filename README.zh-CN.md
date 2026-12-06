@@ -18,7 +18,7 @@ NotchGauge 由 ZEH-Denia 独立维护，基于 [Duoasa 的 QuotaView](https://gi
 
 从 [GitHub Releases](https://github.com/ZEH-Denia/NotchGauge/releases) 下载 Universal DMG 和 SHA-256 校验文件。打开 DMG，把 NotchGauge 拖到「应用程序」。
 
-NotchGauge 1.0.1 使用临时签名，未经过 Apple 公证。如果首次打开时提示「无法验证开发者」或「Apple 无法检查是否包含恶意软件」，先确认 DMG 来自本仓库，且 SHA-256 与发布页提供的校验值一致，再按以下步骤操作。
+当前 Universal DMG 使用临时签名，未经过 Apple 公证。如果首次打开时提示「无法验证开发者」或「Apple 无法检查是否包含恶意软件」，先确认 DMG 来自本仓库，且 SHA-256 与发布页提供的校验值一致，再按以下步骤操作。
 
 1. 在「应用程序」中尝试打开 NotchGauge，关闭拦截提示。
 2. 打开「系统设置 → 隐私与安全性」，滚动到「安全性」，在 NotchGauge 旁点击「仍要打开」。

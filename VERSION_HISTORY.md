@@ -16,15 +16,25 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.0.2 Build 1](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.0.2)，内部 341，2026-12-05 发布 | [1.0.1 Build 1](#notchgauge-101-build-1) |
+| NotchGauge macOS | [1.0.2 Build 2](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.0.2-build.2)，内部 347，2026-12-06 发布 | [1.0.2 Build 1](#notchgauge-102-build-1) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.0.2 Build 2
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Latest](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.0.2-build.2)，标签 `v1.0.2-build.2`，源码提交 `c8d6afc9c692d587779a117b9e626bbc174e3ba2` |
+| 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.0.2-build.2/NotchGauge-v1.0.2-build.2-adhoc.dmg)，32,136,806 字节，SHA-256 `ea6ebed80ee5b868e386579343c634c6107e552e72be89e7c8cc49d9cf4f45e0`。[校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.0.2-build.2/NotchGauge-v1.0.2-build.2-adhoc.dmg.sha256) |
+| 验证 | 955 项 Swift 测试通过，13 项按条件跳过。[发布 PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47595546931) 和[发布提交 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47596017698) 通过。公开 DMG 和校验文件回下载与上传原件一致。 |
+| 兼容性 | macOS 14 或更新版本，arm64 与 x86_64。已核验包内版本、签名和媒体适配器读取，并在 Apple 芯片 Mac 上完成隔离启动。macOS 26 及以上的实际前景色切换待视觉验收。 |
+| 签名 | 临时签名，无 Apple 公证票据。通过 GitHub Releases 获取更新。[安装说明](README.zh-CN.md#安装) |
 
 ### NotchGauge 1.0.2 Build 1
 
 | 项目 | 发布证据 |
 |---|---|
-| 版本 | [GitHub Latest](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.0.2)，标签 `v1.0.2`，源码提交 `87c89339919c4afd4020f1e903bda5229ef1234c` |
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.0.2)，标签 `v1.0.2`，源码提交 `87c89339919c4afd4020f1e903bda5229ef1234c` |
 | 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.0.2/NotchGauge-v1.0.2-build.1-adhoc.dmg)，33,029,054 字节，SHA-256 `16866788c95a75e30a335f48ed1636a0bfd0eaf870df25a681d72cf0ddc6810e`。[校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.0.2/NotchGauge-v1.0.2-build.1-adhoc.dmg.sha256) |
 | 验证 | 89 项本地定向 Swift 测试、44 项原生问答契约和本地化检查通过。完整 Swift 测试 953 项通过、14 项按条件跳过。[发布 PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47534263938)及[发布提交 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47534994028)通过。公开 DMG 和校验文件回下载与本地原件一致 |
 | 兼容性 | macOS 14 或更新版本，arm64 与 x86_64。已核验双架构、挂载签名和媒体适配器读取，并在 Apple 芯片 Mac 上完成隔离启动 |
