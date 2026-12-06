@@ -497,17 +497,29 @@ final class IslandMenuBarController: ObservableObject {
     private let hiddenKey = "menuBarManagement.hiddenApps"
     private let revealedKey = "menuBarManagement.temporarilyShown"
     private let preferences: AppPreferences
+    private let defaults: UserDefaults
     @Published private(set) var hidden: [SystemMenuBar.Owner] = []
     @Published private(set) var temporarilyShown: Set<String> = []
     @Published private(set) var working = false
     private var watching: [String: UUID] = [:]
 
-    init(preferences: AppPreferences) {
+    init(preferences: AppPreferences, defaults: UserDefaults = .standard,
+         bundleIdentifier: String? = Bundle.main.bundleIdentifier,
+         developmentDefaults: () -> UserDefaults? = {
+             UserDefaults(suiteName: ActivityChannelIdentity.developmentBundleIdentifier)
+         }) {
         self.preferences = preferences
-        if let data = UserDefaults.standard.data(forKey: hiddenKey) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: hiddenKey) {
             hidden = (try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data)) ?? []
+        } else if defaults.object(forKey: hiddenKey) == nil,
+                  bundleIdentifier == ActivityChannelIdentity.distributionBundleIdentifier,
+                  let data = developmentDefaults()?.data(forKey: hiddenKey),
+                  let previous = try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data) {
+            hidden = previous
+            defaults.set(data, forKey: hiddenKey)
         }
-        temporarilyShown = Set(UserDefaults.standard.stringArray(forKey: revealedKey) ?? [])
+        temporarilyShown = Set(defaults.stringArray(forKey: revealedKey) ?? [])
     }
 
     var hasAccess: Bool { AXIsProcessTrusted() }
@@ -664,8 +676,8 @@ final class IslandMenuBarController: ObservableObject {
     }
 
     private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(hidden), forKey: hiddenKey)
-        UserDefaults.standard.set(Array(temporarilyShown), forKey: revealedKey)
+        defaults.set(try? JSONEncoder().encode(hidden), forKey: hiddenKey)
+        defaults.set(Array(temporarilyShown), forKey: revealedKey)
     }
 
     private func requestAccess() {
