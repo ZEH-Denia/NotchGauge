@@ -16,8 +16,8 @@ struct AppUpdateEnvironment: Equatable {
     let isApplicationBundle: Bool
     let bundleIdentifier: String?
     let expectedBundleIdentifier: String
-    let signingTeamIdentifier: String?
-    let expectedSigningTeamIdentifier: String?
+    let signingIdentity: String?
+    let expectedSigningIdentity: String?
     let feedURLString: String?
     let publicEDKey: String?
 
@@ -32,20 +32,15 @@ struct AppUpdateEnvironment: Equatable {
             return .unexpectedBundleIdentifier
         }
         guard
-            let expectedSigningTeamIdentifier,
-            !expectedSigningTeamIdentifier.isEmpty,
-            signingTeamIdentifier == expectedSigningTeamIdentifier
+            let expectedSigningIdentity,
+            !expectedSigningIdentity.isEmpty,
+            signingIdentity == expectedSigningIdentity
         else {
             return .untrustedSignature
         }
         guard
-            let feedURLString,
-            let feedURL = URL(string: feedURLString),
-            feedURL.scheme?.lowercased() == "https",
-            let publicEDKey,
-            !publicEDKey.trimmingCharacters(
-                in: .whitespacesAndNewlines
-            ).isEmpty
+            feedURLString == "https://github.com/ZEH-Denia/NotchGauge/releases/latest/download/appcast.xml",
+            publicEDKey == "W/iYdVl35N232cNjS9xaZTC1tmOflTV3cbk9x8KBILI="
         else {
             return .invalidConfiguration
         }
@@ -59,28 +54,27 @@ struct AppUpdateEnvironment: Equatable {
         let isDebugBuild = false
         #endif
 
+        let isDistribution = !isDebugBuild && bundle.bundleIdentifier == "com.zeh.notchgauge"
+        let signedUpdates = bundle.object(forInfoDictionaryKey: "SURequireSignedFeed") as? Bool == true
+            && bundle.object(forInfoDictionaryKey: "SUVerifyUpdateBeforeExtraction") as? Bool == true
         return Self(
             isDebugBuild: isDebugBuild,
             isApplicationBundle:
                 bundle.bundleURL.pathExtension.lowercased() == "app",
             bundleIdentifier: bundle.bundleIdentifier,
             expectedBundleIdentifier: "com.zeh.notchgauge",
-            signingTeamIdentifier: signingTeamIdentifier(
-                for: bundle.bundleURL
-            ),
-            expectedSigningTeamIdentifier: bundle.object(
-                forInfoDictionaryKey: "QuotaViewUpdateTeamIdentifier"
+            signingIdentity: isDistribution ? signingIdentity(for: bundle.bundleURL) : nil,
+            expectedSigningIdentity: bundle.object(
+                forInfoDictionaryKey: "NotchGaugeUpdateSigningIdentity"
             ) as? String,
             feedURLString: bundle.object(
                 forInfoDictionaryKey: "SUFeedURL"
             ) as? String,
-            publicEDKey: bundle.object(
-                forInfoDictionaryKey: "SUPublicEDKey"
-            ) as? String
+            publicEDKey: signedUpdates ? bundle.object(forInfoDictionaryKey: "SUPublicEDKey") as? String : nil
         )
     }
 
-    private static func signingTeamIdentifier(
+    private static func signingIdentity(
         for bundleURL: URL
     ) -> String? {
         var staticCode: SecStaticCode?
@@ -89,7 +83,8 @@ struct AppUpdateEnvironment: Equatable {
             SecCSFlags(),
             &staticCode
         )
-        guard creationStatus == errSecSuccess, let staticCode else {
+        guard creationStatus == errSecSuccess, let staticCode,
+              SecStaticCodeCheckValidity(staticCode, SecCSFlags(), nil) == errSecSuccess else {
             return nil
         }
 
@@ -106,6 +101,10 @@ struct AppUpdateEnvironment: Equatable {
             return nil
         }
 
+        if let flags = information[kSecCodeInfoFlags as String] as? UInt32,
+           SecCodeSignatureFlags(rawValue: flags).contains(.adhoc) {
+            return "adhoc"
+        }
         return information[kSecCodeInfoTeamIdentifier as String]
             as? String
     }
@@ -150,9 +149,10 @@ final class AppUpdateController: ObservableObject {
             return
         }
         hasStarted = true
+        let updater = controller.updater
+        _ = updater.clearFeedURLFromUserDefaults()
         controller.startUpdater()
 
-        let updater = controller.updater
         canCheckForUpdates = updater.canCheckForUpdates
         automaticallyChecksForUpdates =
             updater.automaticallyChecksForUpdates
