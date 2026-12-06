@@ -97,7 +97,7 @@ helper="$contents/Helpers/QuotaViewActivityHook"
 sparkle="$frameworks/Sparkle.framework/Versions/B"
 
 if [[ "$preview" == true ]]; then
-    plutil -replace SUEnableAutomaticChecks -bool false "$contents/Info.plist"
+    plutil -replace SUAllowsAutomaticUpdates -bool false "$contents/Info.plist"
     plutil -remove SUFeedURL "$contents/Info.plist"
     plutil -remove SUPublicEDKey "$contents/Info.plist"
 else
@@ -194,7 +194,9 @@ if [[ "$preview" == true ]]; then
     fi
 else
     [[ "$(plist_value "$app_info" NotchGaugeUpdateSigningIdentity)" == "$update_identity" ]]
-    [[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == true ]]
+    [[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == false ]]
+    [[ "$(plist_value "$app_info" SUAllowsAutomaticUpdates)" == true ]]
+    [[ "$(plist_value "$app_info" SUAutomaticallyUpdate)" == false ]]
     [[ "$(plist_value "$app_info" SURequireSignedFeed)" == true ]]
     [[ "$(plist_value "$app_info" SUVerifyUpdateBeforeExtraction)" == true ]]
     [[ "$(plist_value "$app_info" SUFeedURL)" == "$(plist_value "$info" SUFeedURL)" ]]

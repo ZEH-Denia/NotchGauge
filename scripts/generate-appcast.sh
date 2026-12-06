@@ -90,7 +90,9 @@ done
 [[ "$(value "$info" SUFeedURL)" == "$releases/latest/download/appcast.xml" ]]
 [[ "$(value "$info" SURequireSignedFeed)" == true ]]
 [[ "$(value "$info" SUVerifyUpdateBeforeExtraction)" == true ]]
-[[ "$(value "$info" SUEnableAutomaticChecks)" == true ]]
+[[ "$(value "$info" SUEnableAutomaticChecks)" == false ]]
+[[ "$(value "$info" SUAllowsAutomaticUpdates)" == true ]]
+[[ "$(value "$info" SUAutomaticallyUpdate)" == false ]]
 [[ "$(value "$info" SUPublicEDKey)" == "$(value "$source_info" SUPublicEDKey)" ]]
 [[ "$(value "$info" SUPublicEDKey)" == "$("$tools/generate_keys" --account "$account" -p)" ]]
 if [[ "$mounted" == true ]]; then
