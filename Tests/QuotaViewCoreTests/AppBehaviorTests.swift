@@ -211,13 +211,35 @@ final class AppBehaviorTests: XCTestCase {
     }
 
     func testAppUpdateEnvironmentAcceptsOnlyTrustedConfiguration() {
-        let environment = makeUpdateEnvironment()
+        XCTAssertEqual(makeUpdateEnvironment().availability, .available)
+        let adHoc = makeUpdateEnvironment(signingIdentity: "adhoc", expectedSigningIdentity: "adhoc")
+        XCTAssertEqual(adHoc.availability, .available)
+    }
 
+    func testNotchGaugeUpdateFeedIsSignedAndChecksDaily() throws {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: repo.appendingPathComponent("Support/Info.plist"))
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertNil(info["QuotaViewDisplayBuildNumber"])
+        let environment = makeUpdateEnvironment(feedURLString: info["SUFeedURL"] as? String,
+                                                publicEDKey: info["SUPublicEDKey"] as? String)
         XCTAssertEqual(environment.availability, .available)
+        XCTAssertEqual(info["SUEnableAutomaticChecks"] as? Bool, true)
+        XCTAssertEqual(info["SUScheduledCheckInterval"] as? Int, 86_400)
+        XCTAssertEqual(info["SUAllowsAutomaticUpdates"] as? Bool, false)
+        XCTAssertEqual(info["SURequireSignedFeed"] as? Bool, true)
+        XCTAssertEqual(info["SUVerifyUpdateBeforeExtraction"] as? Bool, true)
+        XCTAssertEqual(info["SUSignedFeedFailureExpirationInterval"] as? Int, 0)
     }
 
     func testAppUpdateEnvironmentRejectsUnsafeLaunchContexts() {
         let unsafeEnvironments: [(AppUpdateEnvironment, AppUpdateAvailability)] = [
+            (makeUpdateEnvironment(signingIdentity: "adhoc"), .untrustedSignature),
+            (makeUpdateEnvironment(signingIdentity: nil, expectedSigningIdentity: nil), .untrustedSignature),
+            (makeUpdateEnvironment(expectedSigningIdentity: nil), .untrustedSignature),
+            (makeUpdateEnvironment(feedURLString: "https://example.com/appcast.xml"), .invalidConfiguration),
+            (makeUpdateEnvironment(publicEDKey: Data(repeating: 1, count: 32).base64EncodedString()), .invalidConfiguration),
             (
                 makeUpdateEnvironment(isDebugBuild: true),
                 .debugBuild
@@ -231,11 +253,11 @@ final class AppBehaviorTests: XCTestCase {
                 .unexpectedBundleIdentifier
             ),
             (
-                makeUpdateEnvironment(signingTeamIdentifier: nil),
+                makeUpdateEnvironment(signingIdentity: nil),
                 .untrustedSignature
             ),
             (
-                makeUpdateEnvironment(signingTeamIdentifier: "OTHERTEAM"),
+                makeUpdateEnvironment(signingIdentity: "OTHERTEAM"),
                 .untrustedSignature
             ),
             (
@@ -276,20 +298,21 @@ final class AppBehaviorTests: XCTestCase {
     private func makeUpdateEnvironment(
         isDebugBuild: Bool = false,
         isApplicationBundle: Bool = true,
-        bundleIdentifier: String? = "com.quotaview.menubar",
-        signingTeamIdentifier: String? = "BUUH229D5Q",
+        bundleIdentifier: String? = "com.zeh.notchgauge",
+        signingIdentity: String? = "EXAMPLETEAM",
+        expectedSigningIdentity: String? = "EXAMPLETEAM",
         feedURLString: String? =
-            "https://duoasa.github.io/QuotaView/appcast.xml",
+            "https://github.com/ZEH-Denia/NotchGauge/releases/latest/download/appcast.xml",
         publicEDKey: String? =
-            "cu6dSd9lxpFU+KdiqaiTanblnNMWQVaj2oTxs7jf/6A="
+            "W/iYdVl35N232cNjS9xaZTC1tmOflTV3cbk9x8KBILI="
     ) -> AppUpdateEnvironment {
         AppUpdateEnvironment(
             isDebugBuild: isDebugBuild,
             isApplicationBundle: isApplicationBundle,
             bundleIdentifier: bundleIdentifier,
-            expectedBundleIdentifier: "com.quotaview.menubar",
-            signingTeamIdentifier: signingTeamIdentifier,
-            expectedSigningTeamIdentifier: "BUUH229D5Q",
+            expectedBundleIdentifier: "com.zeh.notchgauge",
+            signingIdentity: signingIdentity,
+            expectedSigningIdentity: expectedSigningIdentity,
             feedURLString: feedURLString,
             publicEDKey: publicEDKey
         )

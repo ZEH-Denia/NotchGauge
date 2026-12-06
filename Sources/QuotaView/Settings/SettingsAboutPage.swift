@@ -19,7 +19,7 @@ extension SettingsView {
 
     private static let upstreamRepositoryURL = URL(string: "https://github.com/Duoasa/QuotaView")!
 
-    // About uses the page's solid background and the exact running build.
+    // About uses the page's solid background and the running version.
     private var aboutIdentity: some View {
         VStack(spacing: 18) {
             Image(nsImage: Self.aboutAppIcon)
@@ -32,7 +32,7 @@ extension SettingsView {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 4) {
                 Text(copy.text("AI 任务与用量灵动岛", "AI activity and usage in the notch"))
-                Text(versionAndBuildLabel)
+                Text(versionLabel)
                     .monospacedDigit()
                     .textSelection(.enabled)
             }
@@ -164,15 +164,10 @@ extension SettingsView {
         return copy.text("构建于 \(formatted)", "Built on \(formatted)")
     }
 
-    private var versionAndBuildLabel: String {
+    private var versionLabel: String {
         let version = Bundle.main.object(
             forInfoDictionaryKey: "CFBundleShortVersionString"
-        ) as? String ?? "0.4.0"
-        let build = Bundle.main.object(
-            forInfoDictionaryKey: "QuotaViewDisplayBuildNumber"
-        ) as? String ?? Bundle.main.object(
-            forInfoDictionaryKey: "CFBundleVersion"
-        ) as? String ?? "1"
+        ) as? String ?? "—"
         let isPreview = Bundle.main.object(
             forInfoDictionaryKey: "QuotaViewReleaseChannel"
         ) as? String == "preview"
@@ -180,9 +175,7 @@ extension SettingsView {
             forInfoDictionaryKey: "QuotaViewPreviewNumber"
         ) as? String ?? "1"
         let channelSuffix = isPreview ? " · Preview \(previewNumber)" : ""
-        return copy.text(
-            "版本 \(version)（\(build)）\(channelSuffix)",
-            "Version \(version) (\(build))\(channelSuffix)"
-        )
+        let label = version + channelSuffix
+        return copy.text("版本 \(label)", "Version \(label)")
     }
 }

@@ -54,7 +54,9 @@ Run `swift test` with Swift 6.4 or later for the command-line test suite. To con
 
 Install [CMake](https://cmake.org/download/) and run `./scripts/build-app.sh --preview --dmg` to build a Universal DMG and SHA-256 checksum in `dist/`. Omit `--dmg` to build a ZIP. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the packaged app and widget.
 
-Preview downloads use ad-hoc signing and carry no Apple notarization ticket. For a notarized DMG, run `./scripts/build-app.sh --dmg` with `CODESIGN_IDENTITY` set to a Developer ID Application identity, `NOTCHGAUGE_TEAM_ID` set to its Apple team ID, and `NOTARY_PROFILE` set to a local notarytool profile. Distribution uses the `com.zeh.notchgauge` bundle ID. Get new versions from GitHub Releases.
+Preview downloads use ad-hoc signing and carry no Apple notarization ticket. For a notarized DMG, run `./scripts/build-app.sh --dmg` with `CODESIGN_IDENTITY` set to a Developer ID Application identity, `NOTCHGAUGE_TEAM_ID` set to its Apple team ID, and `NOTARY_PROFILE` set to a local notarytool profile. Distribution uses the `com.zeh.notchgauge` bundle ID. Users on 1.0.2 Build 2 or earlier need to manually install 1.1.0 or a later release from GitHub Releases. After that, Settings > About lets users check for updates or turn off daily checks. Sparkle asks before installing.
+
+Preview builds keep the release update channel disabled. For an ad-hoc signed release DMG, use `./scripts/build-app.sh --adhoc --dmg`. On the Mac holding the NotchGauge update key, run `swift package resolve` and `./scripts/generate-appcast.sh dist v1.1.0`, substituting the current tag. Upload `appcast.xml`, the matching archive with its original name, and its checksum to the same GitHub Release before marking it Latest. The feed uses the DMG when available and otherwise uses the ZIP.
 
 ## Upstream and license
 

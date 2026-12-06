@@ -2,6 +2,17 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.0 应用内更新（本地待合入）
+
+2026-12-06，分支 `feature/notchgauge-auto-update` 基于 `139ec48`。目标是在「设置」的「关于」页启用每日自动检查和手动检查，安装前确认，并验证正式包与预览包隔离、更新识别和验签。
+
+- 10:16–10:19，在本机钥匙串配置 NotchGauge 专属 Sparkle 签名密钥。修改 `Sources/QuotaView/App/AppUpdateController.swift` 和 `Support/Info.plist`，核对应用签名、发行身份、更新地址与公钥，开启 24 小时检查及签名清单和归档校验。扩展 `Tests/QuotaViewCoreTests/AppBehaviorTests.swift`，先复现原配置的四处断言失败。
+- 10:19–10:24，更新 `scripts/build-app.sh` 及 `scripts/generate-appcast.sh`。临时签名正式包使用 `--adhoc`，预览包剔除更新配置。脚本核验 App 和 Widget、分发身份及版本，生成签名清单，并校验对应版本的下载地址和归档签名。中英文 README 记录首次安装和分发流程。
+- 10:24–10:27，按用户要求将版本定为 1.1.0，更新 `AGENTS.md`、`Configs/App.xcconfig`、`Configs/Widget.xcconfig`、主程序与 Widget 的 plist、`SettingsAboutPage.swift`、`AppTranslations.json` 及发布脚本。用户可见版本采用三段式，移除独立构建号。内部 `CFBundleVersion` 为 348。验证了 1.1.0、1.1.1、1.1.2 的标签规则。
+- 10:28，4 项定向测试、837 条本地化模板、arm64 Release 编译通过。隔离测试包的 App 和 Widget 均为 1.1.0。核对了自动检查开关、手动入口可用性和预览隔离。通过本机回环服务验证 DMG 和 ZIP 的签名清单。模拟 347 客户端选中 348，同版跳过，篡改清单和安装包均被拒绝。证据见 `.build/final110.log`。
+
+待正式发布时按 README 生成双架构安装包及签名清单，同步上传到 `v1.1.0`，再核对线上查询、安装和重启。现有 1.0.2 需要手动安装 1.1.0 一次。当前验证使用隔离的 Apple 芯片测试副本。正式版本历史仍以已发布版本为准。
+
 ## NotchGauge 1.0.2 Build 2 正式版
 
 2026-12-06，1.0.2 Build 2（内部 347）已在 GitHub Releases 发布为 Latest。展开底栏文字及刷新、设置按钮随玻璃背景调整前景色。正式包使用 `com.zeh.notchgauge`。上一正式版 1.0.2 Build 1 仍可用于回滚。[发布资产和验证记录](VERSION_HISTORY.md#notchgauge-102-build-2)

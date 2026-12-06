@@ -3,12 +3,14 @@
 set -euo pipefail
 
 preview=false
+adhoc=false
 format=zip
 while (( $# )); do
     case "$1" in
-        --preview) preview=true ;;
+        --preview) preview=true; adhoc=true ;;
+        --adhoc) adhoc=true ;;
         --dmg) format=dmg ;;
-        *) print -u2 "Usage: $0 [--preview] [--dmg]"; exit 2 ;;
+        *) print -u2 "Usage: $0 [--preview | --adhoc] [--dmg]"; exit 2 ;;
     esac
     shift
 done
@@ -25,9 +27,8 @@ plist_value() {
 }
 
 version="$(plist_value "$info" CFBundleShortVersionString)"
-build="$(plist_value "$info" QuotaViewDisplayBuildNumber)"
 internal_build="$(plist_value "$info" CFBundleVersion)"
-release_name="NotchGauge-v$version-build.$build"
+release_name="NotchGauge-v$version"
 team="${NOTCHGAUGE_TEAM_ID:-}"
 identity="${CODESIGN_IDENTITY:-}"
 profile="${NOTARY_PROFILE:-}"
@@ -35,6 +36,10 @@ sign_options=(--force)
 
 if [[ "$preview" == true ]]; then
     release_name="$release_name-preview"
+elif [[ "$adhoc" == true ]]; then
+    release_name="$release_name-adhoc"
+fi
+if [[ "$adhoc" == true ]]; then
     group=group.com.zeh.notchgauge
     sign_options+=(--sign - --timestamp=none)
 else
@@ -60,7 +65,7 @@ artifact="$release_name.$format"
 archive="$dist/$artifact"
 checksum="$archive.sha256"
 if [[ -e "$archive" || -e "$checksum" ]]; then
-    print -u2 "Archive or checksum already exists. Increment the build number."
+    print -u2 "Archive or checksum already exists. Increment the release version."
     exit 2
 fi
 
@@ -90,6 +95,16 @@ resources="$contents/Resources"
 widget="$contents/PlugIns/QuotaViewWidgetExtension.appex"
 helper="$contents/Helpers/QuotaViewActivityHook"
 sparkle="$frameworks/Sparkle.framework/Versions/B"
+
+if [[ "$preview" == true ]]; then
+    plutil -replace SUEnableAutomaticChecks -bool false "$contents/Info.plist"
+    plutil -remove SUFeedURL "$contents/Info.plist"
+    plutil -remove SUPublicEDKey "$contents/Info.plist"
+else
+    update_identity="$team"
+    if [[ "$adhoc" == true ]]; then update_identity=adhoc; fi
+    plutil -insert NotchGaugeUpdateSigningIdentity -string "$update_identity" "$contents/Info.plist"
+fi
 
 install -m 0644 LICENSE "$resources/LICENSE"
 install -m 0644 LICENSES/MIT.txt "$resources/QuotaView-Legacy-MIT.txt"
@@ -127,7 +142,7 @@ sign_with_group() {
 sign_with_group "$widget" Support/QuotaViewWidget.entitlements
 sign_with_group "$app" Support/QuotaView.entitlements
 
-if [[ "$preview" == false ]]; then
+if [[ "$adhoc" == false ]]; then
     details="$(codesign -dv --verbose=4 "$app" 2>&1)"
     if ! print -r -- "$details" | grep -Fxq "TeamIdentifier=$team"; then
         print -u2 "Signing certificate does not match NOTCHGAUGE_TEAM_ID."
@@ -140,7 +155,7 @@ if [[ "$format" == dmg ]]; then
     /usr/bin/ditto "$app" "$stage/image/NotchGauge.app"
     ln -s /Applications "$stage/image/Applications"
     hdiutil create "$stage/$artifact" -srcfolder "$stage/image" -volname NotchGauge -fs HFS+ -format UDZO
-    if [[ "$preview" == false ]]; then
+    if [[ "$adhoc" == false ]]; then
         codesign --force --sign "$identity" --timestamp "$stage/$artifact"
         xcrun notarytool submit "$stage/$artifact" --keychain-profile "$profile" --wait
         xcrun stapler staple "$stage/$artifact"
@@ -153,7 +168,7 @@ if [[ "$format" == dmg ]]; then
     [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
     verified="$mountpoint/NotchGauge.app"
 else
-    if [[ "$preview" == false ]]; then
+    if [[ "$adhoc" == false ]]; then
         /usr/bin/ditto -c -k --keepParent "$app" "$stage/notary.zip"
         xcrun notarytool submit "$stage/notary.zip" --keychain-profile "$profile" --wait
         xcrun stapler staple "$app"
@@ -171,15 +186,23 @@ codesign --verify --deep --strict "$verified"
 [[ "$(plist_value "$app_info" CFBundleIdentifier)" == com.zeh.notchgauge ]]
 [[ "$(plist_value "$widget_info" CFBundleIdentifier)" == com.zeh.notchgauge.widget ]]
 [[ "$(plist_value "$app_info" NSHumanReadableCopyright)" == "© 2026 ZEH-Denia" ]]
-[[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == false ]]
-if plist_value "$app_info" SUFeedURL >/dev/null 2>&1 || plist_value "$app_info" SUPublicEDKey >/dev/null 2>&1; then
-    print -u2 "This distribution has no configured automatic update channel."
-    exit 3
+if [[ "$preview" == true ]]; then
+    [[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == false ]]
+    if plist_value "$app_info" SUFeedURL >/dev/null 2>&1 || plist_value "$app_info" SUPublicEDKey >/dev/null 2>&1; then
+        print -u2 "Preview builds must not use the release update channel."
+        exit 3
+    fi
+else
+    [[ "$(plist_value "$app_info" NotchGaugeUpdateSigningIdentity)" == "$update_identity" ]]
+    [[ "$(plist_value "$app_info" SUEnableAutomaticChecks)" == true ]]
+    [[ "$(plist_value "$app_info" SURequireSignedFeed)" == true ]]
+    [[ "$(plist_value "$app_info" SUVerifyUpdateBeforeExtraction)" == true ]]
+    [[ "$(plist_value "$app_info" SUFeedURL)" == "$(plist_value "$info" SUFeedURL)" ]]
+    [[ "$(plist_value "$app_info" SUPublicEDKey)" == "$(plist_value "$info" SUPublicEDKey)" ]]
 fi
 for plist in "$app_info" "$widget_info"; do
     [[ "$(plist_value "$plist" CFBundleShortVersionString)" == "$version" ]]
     [[ "$(plist_value "$plist" CFBundleVersion)" == "$internal_build" ]]
-    [[ "$(plist_value "$plist" QuotaViewDisplayBuildNumber)" == "$build" ]]
     [[ "$(plist_value "$plist" QuotaViewAppGroupIdentifier)" == "$group" ]]
 done
 for executable in \
@@ -197,7 +220,7 @@ for resource in AppIcon.icns Assets.car LICENSE QuotaView-Legacy-MIT.txt Sparkle
 done
 /usr/bin/perl -c "$verified_contents/Resources/mediaremote-adapter.pl"
 
-if [[ "$preview" == false ]]; then
+if [[ "$adhoc" == false ]]; then
     if [[ "$format" == zip ]]; then xcrun stapler validate "$verified"; fi
     syspolicy_check distribution "$verified"
 fi
