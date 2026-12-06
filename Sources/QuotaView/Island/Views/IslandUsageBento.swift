@@ -202,14 +202,14 @@ struct IslandUsageBento: View {
     }
     var body: some View {
         IslandPageLayout(maximumHeight: maximumHeight, onHeightChange: onHeightChange) {
-            pageContent
+            pageContent.foregroundStyle(.white)
         } footer: {
                 IslandChromeFooter {
                     if let date = externalQuota != nil ? externalQuota?.report?.updatedAt : showsAntigravity ? antigravityUsage?.account?.updatedAt ?? antigravityUsage?.updatedAt : current?.lastUpdatedAt {
                         Text(text("更新于 ", "Updated ") + date.formatted(date: .omitted, time: .shortened))
                     } else { Text(text("等待数据", "Waiting for data")) }
                 } trailing: { utilities }
-        }.foregroundStyle(.white)
+        }
             .onChange(of: activeOptions.cost) { _, visible in if !visible { selectedDay = nil; hoveredCost = nil } }
             .onChange(of: activeOptions.activity) { _, visible in if !visible { selectedActivity = nil; hoveredActivity = nil } }
             .onChange(of: contentWidth) { _, _ in hoveredCost = nil; hoveredActivity = nil }
