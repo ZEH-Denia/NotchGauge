@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class IslandQuestionInteractionSmokeTests: XCTestCase {
     private func synchronous(multiple: Bool = false) -> [String: Any] {

@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class IslandMemoryActivitySmokeTests: XCTestCase {
     private func message(_ method: String, _ params: [String: Any]) throws -> Data {

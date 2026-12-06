@@ -6,19 +6,28 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.quotaview.settings-reorder-item</string>
+			<string>com.zeh.notchgauge.settings-reorder-item</string>
 			<key>UTTypeConformsTo</key>
-			<array><string>public.data</string></array>
+			<array>
+				<string>public.data</string>
+			</array>
 		</dict>
 	</array>
 	<key>CFBundleLocalizations</key>
-	<array><string>zh-Hans</string><string>en</string><string>ja</string><string>ko</string><string>zh-Hant</string><string>es</string></array>
+	<array>
+		<string>zh-Hans</string>
+		<string>en</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>zh-Hant</string>
+		<string>es</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>$(QUOTAVIEW_APP_DISPLAY_NAME)</string>
+	<string>$(NOTCHGAUGE_APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
-	<string>QuotaView</string>
+	<string>NotchGauge</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -28,9 +37,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.2</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>347</string>
+	<string>352</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -47,12 +56,10 @@
 	<string>NotchGauge 只实时分析当前播放器的音量，用于绘制收拢状态的波形，不会录音或保存。 NotchGauge analyzes the current player's audio level live to draw the compact waveform without recording or saving audio.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
-	<key>QuotaViewAppGroupIdentifier</key>
-	<string>$(QUOTAVIEW_APP_GROUP_ID)</string>
-	<key>QuotaViewDisplayBuildNumber</key>
-	<string>2</string>
+	<key>NotchGaugeAppGroupIdentifier</key>
+	<string>$(NOTCHGAUGE_APP_GROUP_ID)</string>
 	<key>SUAllowsAutomaticUpdates</key>
-	<false/>
+	<true/>
 	<key>SUAutomaticallyUpdate</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>
@@ -63,9 +70,13 @@
 	<false/>
 	<key>SURequireSignedFeed</key>
 	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/ZEH-Denia/NotchGauge/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>W/iYdVl35N232cNjS9xaZTC1tmOflTV3cbk9x8KBILI=</string>
+	<key>SUSignedFeedFailureExpirationInterval</key>
+	<integer>0</integer>
 </dict>
 </plist>

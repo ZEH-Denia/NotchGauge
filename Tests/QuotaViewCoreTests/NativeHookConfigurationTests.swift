@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class NativeHookConfigurationTests: XCTestCase {
     private let command = "'/private/tmp/QuotaViewActivityHook' --configuration '/private/tmp/quotaview-route.json'"

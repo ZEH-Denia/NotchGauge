@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class WidgetFontArchiveTests: XCTestCase {
     private var fontsURL: URL {

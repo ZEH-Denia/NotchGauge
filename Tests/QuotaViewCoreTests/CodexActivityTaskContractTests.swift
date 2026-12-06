@@ -1,8 +1,8 @@
 import Foundation
 import XCTest
 import SQLite3
-@testable import QuotaViewCore
-@testable import QuotaView
+@testable import NotchGaugeCore
+@testable import NotchGauge
 
 final class CodexActivityTaskContractTests: XCTestCase {
     private func event(_ type: CodexActivityHookEvent, session: String = "user", turn: String? = "one",

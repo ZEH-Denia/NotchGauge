@@ -1,5 +1,5 @@
 import Foundation
-@testable import QuotaView
+@testable import NotchGauge
 
 enum IslandApprovalFixtures {
     static let names: [(String, IslandDetailText)] = [

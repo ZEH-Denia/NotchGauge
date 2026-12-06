@@ -1,6 +1,6 @@
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 
 enum CodexHookOperation: Equatable {
@@ -257,10 +257,10 @@ struct CodexActivityHookInstaller: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .helperUnavailable: "当前 QuotaView 构建中缺少活动 Hook 辅助程序。"
+            case .helperUnavailable: "当前 NotchGauge 构建中缺少活动 Hook 辅助程序。"
             case .invalidHooksFile: "现有 Codex hooks.json 不是有效的 JSON 对象。"
             case .helperInstallationFailed: "无法将 Codex 灵动岛 Helper 安装到固定路径。"
-            case .invalidRouteConfiguration: "无法读取 QuotaView 的私有 Hook 连接配置。"
+            case .invalidRouteConfiguration: "无法读取 NotchGauge 的私有 Hook 连接配置。"
             case .hooksFileChanged: "Codex Hook 配置正在被其他程序更新；请稍后重试。"
             }
         }
@@ -272,7 +272,6 @@ struct CodexActivityHookInstaller: Sendable {
         let routeRepaired: Bool
     }
 
-    private static let commandMarker = "QuotaViewActivityHook"
     private static let eventNames = CodexActivityHookEvent.allCases.map(\.rawValue)
 
     enum Scope: Equatable, Sendable {
@@ -322,15 +321,9 @@ struct CodexActivityHookInstaller: Sendable {
             .standardizedFileURL.resolvingSymlinksInPath()
         self.bundledHelperURL = helperURL ?? Bundle.main.bundleURL
             .appendingPathComponent("Contents/Helpers")
-            .appendingPathComponent(Self.commandMarker)
+            .appendingPathComponent(ActivityChannelIdentity.helperName)
         let rootIdentifier = CodexActivityPrivacy.hashIdentifier(self.hooksURL.path)
-        let supportFolder = channelIdentifier == ActivityChannelIdentity.distributionBundleIdentifier
-            ? ActivityChannelIdentity.supportFolder(for: channelIdentifier) : "QuotaView"
-        let supportURL = FileManager.default.urls(for: .applicationSupportDirectory,
-                                                  in: .userDomainMask).first!
-            .appendingPathComponent(supportFolder, isDirectory: true)
-            .appendingPathComponent("Channels", isDirectory: true)
-            .appendingPathComponent(channelIdentifier, isDirectory: true)
+        let supportURL = ActivityChannelIdentity.channelDirectory(channelIdentifier)
             .appendingPathComponent(String(rootIdentifier.prefix(16)), isDirectory: true)
         if let installedHelperURL {
             self.installedHelperURL = installedHelperURL
@@ -338,11 +331,11 @@ struct CodexActivityHookInstaller: Sendable {
             // Explicit fixture paths remain contained in the supplied directory.
             self.installedHelperURL = self.bundledHelperURL
         } else {
-            self.installedHelperURL = supportURL.appendingPathComponent(Self.commandMarker)
+            self.installedHelperURL = ActivityChannelIdentity.installedHelper(in: supportURL, legacyRoute: supportURL.appendingPathComponent("QuotaViewActivityHook-\(String(rootIdentifier.prefix(16))).json"))
         }
         self.configurationURL = configurationURL
             ?? self.installedHelperURL.deletingLastPathComponent()
-                .appendingPathComponent("QuotaViewActivityHook-\(String(rootIdentifier.prefix(16))).json")
+                .appendingPathComponent("\(self.installedHelperURL.lastPathComponent)-\(String(rootIdentifier.prefix(16))).json")
     }
 
     // Auth and transport details live in a mode-0600 file. Refreshing a socket,
@@ -522,7 +515,7 @@ struct CodexActivityHookInstaller: Sendable {
 
     private func readRootSnapshot(allowMissing: Bool = false) throws -> (root: [String: Any], revision: Data?) {
         guard FileManager.default.fileExists(atPath: hooksURL.path) else {
-            return (allowMissing ? ["description": "User-level Codex hooks, including QuotaView activity."] : [:], nil)
+            return (allowMissing ? ["description": "User-level Codex hooks, including NotchGauge activity."] : [:], nil)
         }
         let data = try Data(contentsOf: hooksURL)
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -550,7 +543,7 @@ struct CodexActivityHookInstaller: Sendable {
         try manager.createDirectory(at: hooksURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try validateSourceRevision(expectedRevision)
         if manager.fileExists(atPath: hooksURL.path) {
-            let backup = hooksURL.appendingPathExtension("quotaview-backup")
+            let backup = hooksURL.appendingPathExtension("notchgauge-backup")
             if !manager.fileExists(atPath: backup.path) { try manager.copyItem(at: hooksURL, to: backup) }
         }
         try writePrivateData(JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]),
@@ -566,7 +559,7 @@ struct CodexActivityHookInstaller: Sendable {
     private func writePrivateData(_ data: Data, to destination: URL,
                                   beforeReplacing: (() throws -> Void)? = nil) throws {
         let temporary = destination.deletingLastPathComponent()
-            .appendingPathComponent(".quotaview-\(UUID().uuidString).tmp")
+            .appendingPathComponent(".notchgauge-\(UUID().uuidString).tmp")
         let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
                               S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw InstallationError.invalidRouteConfiguration }
@@ -594,7 +587,7 @@ struct CodexActivityHookInstaller: Sendable {
         let directory = installedHelperURL.deletingLastPathComponent()
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         chmod(directory.path, S_IRWXU)
-        let temporary = directory.appendingPathComponent(".\(Self.commandMarker)-\(UUID().uuidString)")
+        let temporary = directory.appendingPathComponent(".\(ActivityChannelIdentity.helperName)-\(UUID().uuidString)")
         do {
             try manager.copyItem(at: bundledHelperURL, to: temporary)
             chmod(temporary.path, S_IRWXU)
@@ -631,7 +624,7 @@ struct CodexActivityHookInstaller: Sendable {
         // Legacy installations are migrated only when both their private token
         // and socket belong to this channel, never by a broad helper-name match.
         guard let arguments = shellWords(command), arguments.count == 7,
-              URL(fileURLWithPath: arguments[0]).lastPathComponent == Self.commandMarker,
+              [ActivityChannelIdentity.helperName, ActivityChannelIdentity.legacyHelperName].contains(URL(fileURLWithPath: arguments[0]).lastPathComponent),
               arguments[1] == "--socket", arguments[2] == socketURL.path,
               arguments[3] == "--token", arguments[4] == authenticationToken,
               arguments[5] == "--installation-id" else { return false }

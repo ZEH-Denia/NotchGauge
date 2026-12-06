@@ -8,8 +8,8 @@ import { connect } from 'node:net';
 import { readFile, lstat } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
 const routePath = __ROUTE_PATH__;
+const helperPath = __HELPER_PATH__;
 export const QuotaView = async ({client} = {}) => {
   const epoch = randomUUID(), sessions = new Map(), pending = [];
   let sequence = 0, draining = false, stopped = false, inFlight;
@@ -174,7 +174,7 @@ export const QuotaView = async ({client} = {}) => {
     const batch = [...(inFlight ? [inFlight] : []), ...pending].filter(p => p.hook_event_name !== 'OpenCodeInteraction');
     if (!batch.length) return;
     try {
-      const result = spawnSync(join(dirname(routePath),'QuotaViewActivityHook'),
+      const result = spawnSync(helperPath,
         ['--agent-hook','--configuration',routePath,'--event','Flush'],
         {input:JSON.stringify(batch),encoding:'utf8',timeout:1500,maxBuffer:65536,stdio:['pipe','pipe','ignore']});
       if (result.status === 0 && JSON.parse(result.stdout).forwarded === batch.length) pending.length = 0;

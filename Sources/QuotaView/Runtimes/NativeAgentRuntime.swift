@@ -1,9 +1,9 @@
 import AppKit
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// Owns the local listener, configuration and generation for one agent surface.

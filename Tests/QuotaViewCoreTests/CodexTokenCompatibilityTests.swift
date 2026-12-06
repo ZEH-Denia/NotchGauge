@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexTokenCompatibilityTests: XCTestCase {
     private let session = CodexActivityPrivacy.hashIdentifier("thread")

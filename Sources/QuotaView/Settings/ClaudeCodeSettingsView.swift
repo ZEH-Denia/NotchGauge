@@ -1,5 +1,5 @@
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 struct ClaudeCodeConnectionSettings: View {
     @ObservedObject var runtime: ClaudeCodeRuntime

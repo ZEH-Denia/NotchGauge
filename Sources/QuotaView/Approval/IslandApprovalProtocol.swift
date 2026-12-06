@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 // Typed protocol adapter. Unknown decisions never produce an approval action.
 indirect enum IslandApprovalJSON: Codable, Equatable, Sendable {
@@ -132,7 +132,7 @@ struct IslandCodexApprovalRequest: Equatable {
     }
     var observationOnly: Bool { (localObservation != nil && sharedQuestionHandle == nil && nativeQuestionCard == nil) || contextUnavailable }
     var contextUnavailable = false
-    /// Built by QuotaView from a Claude Code PermissionRequest Hook; answered
+    /// Built by NotchGauge from a Claude Code PermissionRequest Hook; answered
     /// over that Hook's own connection, never through a Codex transport.
     var isClaudeCode: Bool { params["claudeCode"].boolean }
     var isOpenCode: Bool { params["openCode"].boolean && rpcID.text.hasPrefix("openCode:") }

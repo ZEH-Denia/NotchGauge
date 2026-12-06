@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexCompactionTransportTests: XCTestCase {
     @MainActor
@@ -122,7 +122,7 @@ final class CodexCompactionTransportTests: XCTestCase {
     private static func runHelper(payload: Data, socket: URL, queue: URL) async throws -> Int32 {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let helper = repo.appendingPathComponent(".build/debug/QuotaViewActivityHook")
+        let helper = repo.appendingPathComponent(".build/debug/NotchGaugeActivityHook")
         guard FileManager.default.isExecutableFile(atPath: helper.path) else {
             throw XCTSkip("Build QuotaViewActivityHook before running the transport integration test")
         }

@@ -1,8 +1,8 @@
 import AppKit
 import CoreText
-import QuotaViewCore
+import NotchGaugeCore
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 @MainActor
 final class CodexActivityTextRenderingTests: XCTestCase {

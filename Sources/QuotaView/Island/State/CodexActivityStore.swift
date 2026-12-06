@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 
 @MainActor
@@ -641,7 +641,7 @@ final class CodexActivityStore: ObservableObject {
             }
         }
         envelope["params"] = params
-        envelope["_quotaViewConnectionEpoch"] = epoch
+        envelope["_notchGaugeConnectionEpoch"] = epoch
         if let forwarded = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) {
             publicMessageDidReceive?(forwarded)
         }
@@ -1430,7 +1430,7 @@ final class CodexActivityStore: ObservableObject {
               permitsSubagentContent(session: session, turn: hash, source: .appServer,
                 occurredAt: now, timeSensitive: ["turn/started", "turn/completed", "thread/status/changed"].contains(method)) else { return }
         var forwarded = envelope
-        forwarded["_quotaViewConnectionEpoch"] = epoch
+        forwarded["_notchGaugeConnectionEpoch"] = epoch
         if let bytes = try? JSONSerialization.data(withJSONObject: forwarded, options: [.sortedKeys]) {
             subagentPublicMessageDidReceive?(bytes)
         }

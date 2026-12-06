@@ -543,7 +543,7 @@ public actor CodexLocalRolloutActivityClient {
             }
             return Configuration(
                 isEnabled:
-                    environment["QUOTAVIEW_DISABLE_LOCAL_ROLLOUT"] != "1",
+                    (environment["NOTCHGAUGE_DISABLE_LOCAL_ROLLOUT"] ?? environment["QUOTAVIEW_DISABLE_LOCAL_ROLLOUT"]) != "1",
                 codexHomeURL: home
             )
         }

@@ -1,6 +1,6 @@
 import AppKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 
 private final class CodexActivityPanel: NSPanel {
     override var canBecomeKey: Bool { false }

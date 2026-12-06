@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 import SQLite3
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 private actor RolloutBenchmarkTimes {
     private var started: [String: TimeInterval] = [:]

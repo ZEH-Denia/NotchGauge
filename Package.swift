@@ -3,29 +3,30 @@
 import PackageDescription
 import Foundation
 
-let usePrecompiledAssets = ProcessInfo.processInfo.environment["QUOTAVIEW_PRECOMPILED_ASSETS"] == "1"
+let environment = ProcessInfo.processInfo.environment
+let usePrecompiledAssets = (environment["NOTCHGAUGE_PRECOMPILED_ASSETS"] ?? environment["QUOTAVIEW_PRECOMPILED_ASSETS"]) == "1"
 
 let package = Package(
-    name: "QuotaView",
+    name: "NotchGauge",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .library(name: "QuotaViewCore", targets: ["QuotaViewCore"]),
+        .library(name: "NotchGaugeCore", targets: ["NotchGaugeCore"]),
         .library(
-            name: "QuotaViewWidgetContract",
-            targets: ["QuotaViewWidgetContract"]
+            name: "NotchGaugeWidgetContract",
+            targets: ["NotchGaugeWidgetContract"]
         ),
         .library(
-            name: "QuotaViewFutureContracts",
-            targets: ["QuotaViewFutureContracts"]
+            name: "NotchGaugeFutureContracts",
+            targets: ["NotchGaugeFutureContracts"]
         ),
-        .executable(name: "QuotaView", targets: ["QuotaView"]),
+        .executable(name: "NotchGauge", targets: ["NotchGauge"]),
         .executable(
-            name: "QuotaViewActivityHook",
-            targets: ["QuotaViewActivityHook"]
+            name: "NotchGaugeActivityHook",
+            targets: ["NotchGaugeActivityHook"]
         ),
-        .executable(name: "QuotaViewProbe", targets: ["QuotaViewProbe"])
+        .executable(name: "NotchGaugeProbe", targets: ["NotchGaugeProbe"])
     ],
     dependencies: [
         .package(url: "https://github.com/jpsim/Yams", exact: "6.2.2"),
@@ -36,32 +37,36 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "QuotaViewCore",
+            name: "NotchGaugeCore",
+            path: "Sources/QuotaViewCore",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
-            name: "QuotaViewWidgetContract",
+            name: "NotchGaugeWidgetContract",
+            path: "Sources/QuotaViewWidgetContract",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .target(
-            name: "QuotaViewFutureContracts",
-            dependencies: ["QuotaViewCore"],
+            name: "NotchGaugeFutureContracts",
+            dependencies: ["NotchGaugeCore"],
+            path: "Sources/QuotaViewFutureContracts",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
-            name: "QuotaView",
+            name: "NotchGauge",
             dependencies: [
                 .product(name: "Yams", package: "Yams"),
-                "QuotaViewCore",
-                "QuotaViewWidgetContract",
-                "QuotaViewActivityHookSupport",
+                "NotchGaugeCore",
+                "NotchGaugeWidgetContract",
+                "NotchGaugeActivityHookSupport",
                 .product(name: "Sparkle", package: "Sparkle")
             ],
+            path: "Sources/QuotaView",
             resources: [
                 .copy("Resources/CodexActivityRippleGlowShader.txt"),
                 .copy("Resources/CodexActivityStateSmokeShader.txt"),
                 .copy("Resources/CodexProviderIcon.png"),
-                .copy("Resources/QuotaViewAppIcon.png"),
+                .copy("Resources/NotchGaugeAppIcon.png"),
                 .process("Resources/AppTranslations.json"),
                 usePrecompiledAssets ? .copy("Resources/ProviderIcons.xcassets") : .process("Resources/ProviderIcons.xcassets"),
                 .copy("Resources/ProviderIconNotices.txt"),
@@ -71,28 +76,32 @@ let package = Package(
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "QuotaViewProbe",
-            dependencies: ["QuotaViewCore"],
+            name: "NotchGaugeProbe",
+            dependencies: ["NotchGaugeCore"],
+            path: "Sources/QuotaViewProbe",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "QuotaViewActivityHook",
-            dependencies: ["QuotaViewActivityHookSupport"],
+            name: "NotchGaugeActivityHook",
+            dependencies: ["NotchGaugeActivityHookSupport"],
+            path: "Sources/QuotaViewActivityHook",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .target(
-            name: "QuotaViewActivityHookSupport",
+            name: "NotchGaugeActivityHookSupport",
+            path: "Sources/QuotaViewActivityHookSupport",
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(
-            name: "QuotaViewCoreTests",
+            name: "NotchGaugeCoreTests",
             dependencies: [
-                "QuotaViewCore",
-                "QuotaViewWidgetContract",
-                "QuotaViewFutureContracts",
-                "QuotaView",
-                "QuotaViewActivityHookSupport"
+                "NotchGaugeCore",
+                "NotchGaugeWidgetContract",
+                "NotchGaugeFutureContracts",
+                "NotchGauge",
+                "NotchGaugeActivityHookSupport"
             ],
+            path: "Tests/QuotaViewCoreTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

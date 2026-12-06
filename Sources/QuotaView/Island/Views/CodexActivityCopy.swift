@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 
 enum CodexActivityTurnTokenUsagePresentationContract {
@@ -95,7 +95,7 @@ struct CodexActivityCopy {
         switch status {
         case .notInstalled: return copy.text("在 NotchGauge 设置中连接 Codex 灵动岛", "Connect the Codex island in NotchGauge Settings")
         case .installedNeedsRestart: return copy.text("请在设置中重新检查 Hook 授权", "Recheck Hook authorization in Settings")
-        case .awaitingTrust: return copy.text("请在 QuotaView 设置中授权 Hook 连接", "Authorize the Hook connection in QuotaView Settings")
+        case .awaitingTrust: return copy.text("请在 NotchGauge 设置中授权 Hook 连接", "Authorize the Hook connection in NotchGauge Settings")
         case .awaitingFirstEvent: return copy.text("向 Codex 发送一条新消息以完成连接", "Send a new Codex message to finish connecting")
         case .connected: return copy.text("Codex 灵动岛连接已激活", "Codex activity is active")
         case .abnormal: return copy.text("连接遇到问题，请返回 NotchGauge 设置", "Connection needs attention in NotchGauge Settings")

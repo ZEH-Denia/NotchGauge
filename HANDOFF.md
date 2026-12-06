@@ -2,6 +2,20 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.0 应用内更新（本地待合入）
+
+2026-12-06，分支 `feature/notchgauge-auto-update` 基于 `139ec48`。当前策略为用户自行选择检查时间和安装方式，首次使用仅手动检查。沿用同一未发布的 1.1.0 候选。
+
+- 10:16–10:19，在本机钥匙串配置 NotchGauge 专属 Sparkle 签名密钥。修改 `Sources/QuotaView/App/AppUpdateController.swift` 和 `Support/Info.plist`，核对应用签名、发行身份、更新地址与公钥，开启 24 小时检查及签名清单和归档校验。扩展 `Tests/QuotaViewCoreTests/AppBehaviorTests.swift`，先复现原配置的四处断言失败。
+- 10:19–10:24，更新 `scripts/build-app.sh` 及 `scripts/generate-appcast.sh`。临时签名正式包使用 `--adhoc`，预览包剔除更新配置。脚本核验 App 和 Widget、分发身份及版本，生成签名清单，并校验对应版本的下载地址和归档签名。中英文 README 记录首次安装和分发流程。
+- 10:24–10:27，按用户要求将版本定为 1.1.0，更新 `AGENTS.md`、`Configs/App.xcconfig`、`Configs/Widget.xcconfig`、主程序与 Widget 的 plist、`SettingsAboutPage.swift`、`AppTranslations.json` 及发布脚本。用户可见版本采用三段式，移除独立构建号。内部 `CFBundleVersion` 为 348。验证了 1.1.0、1.1.1、1.1.2 的标签规则。
+- 10:28，4 项定向测试、837 条本地化模板、arm64 Release 编译通过。隔离测试包的 App 和 Widget 均为 1.1.0。核对了自动检查开关、手动入口可用性和预览隔离。通过本机回环服务验证 DMG 和 ZIP 的签名清单。模拟 347 客户端选中 348，同版跳过，篡改清单和安装包均被拒绝。证据见 `.build/final110.log`。
+- 10:30–10:33，按用户要求取消固定的 24 小时检查。修改 `AppUpdateController.swift`、`SettingsAboutPage.swift` 和 `AppTranslations.json`，检查方式可选仅手动、每次启动、每天或每周。定时检查按本地星期和时间执行，切换设置、系统时钟或时区时重排。选择自动检查后可独立开启 Sparkle 自动下载和安装。默认关闭。
+- 10:33–10:34，调整 `Support/Info.plist`、`scripts/build-app.sh`、`scripts/generate-appcast.sh` 和中英文 README。更新 `AppBehaviorTests.swift` 后先复现 3 处配置断言失败，修改后 6 项定向测试和 841 条本地化模板检查通过。arm64 Release 编译通过，重新验证了 DMG、ZIP、预览隔离和签名拒绝。证据见 `.build/choiceFinal.log`。
+- 10:35，隔离更新控制器连接本地回环服务。初始手动模式、取消旧计划及预览包均未发出请求。触发定时器和启动检查各请求 1 次，跨进程恢复了星期、时间和安装选择。证据见 `.build/probeChoices.log`。实际自动安装与重启待线上验收。
+
+待正式发布时按 README 生成双架构安装包及签名清单，同步上传到 `v1.1.0`，再核对线上查询、安装和重启。现有 1.0.2 需要手动安装 1.1.0 一次。当前验证使用隔离的 Apple 芯片测试副本。正式版本历史仍以已发布版本为准。
+
 ## NotchGauge 1.0.2 Build 2 正式版
 
 2026-12-06，1.0.2 Build 2（内部 347）已在 GitHub Releases 发布为 Latest。展开底栏文字及刷新、设置按钮随玻璃背景调整前景色。正式包使用 `com.zeh.notchgauge`。上一正式版 1.0.2 Build 1 仍可用于回滚。[发布资产和验证记录](VERSION_HISTORY.md#notchgauge-102-build-2)

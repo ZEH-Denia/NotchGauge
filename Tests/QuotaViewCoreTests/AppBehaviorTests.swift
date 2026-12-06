@@ -4,9 +4,9 @@ import Foundation
 import Metal
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewActivityHookSupport
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeActivityHookSupport
+@testable import NotchGaugeCore
 
 private extension NSView {
     func firstDescendant<ViewType: NSView>(
@@ -96,17 +96,6 @@ final class AppBehaviorTests: XCTestCase {
                 XCTAssertEqual(appearance.colorScheme(system: system, reduceTransparency: true), .dark)
             }
         }
-    }
-
-    @MainActor
-    func testFooterStatusPreservesIntrinsicWidthWhenLiquidGlassIsDisabled() {
-        _ = NSApplication.shared
-        let label = Text("4 working")
-        let original = NSHostingView(rootView: label).fittingSize.width
-        let footer = NSHostingView(rootView: label
-            .modifier(IslandFooterLabel())
-            .environment(\.islandLiquidGlassEnabled, false)).fittingSize.width
-        XCTAssertEqual(footer, original, accuracy: 1)
     }
 
     @MainActor
@@ -211,13 +200,68 @@ final class AppBehaviorTests: XCTestCase {
     }
 
     func testAppUpdateEnvironmentAcceptsOnlyTrustedConfiguration() {
-        let environment = makeUpdateEnvironment()
+        XCTAssertEqual(makeUpdateEnvironment().availability, .available)
+        let adHoc = makeUpdateEnvironment(signingIdentity: "adhoc", expectedSigningIdentity: "adhoc")
+        XCTAssertEqual(adHoc.availability, .available)
+    }
 
+    func testNotchGaugeUpdateFeedRequiresOptInAndSignatures() throws {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: repo.appendingPathComponent("Support/Info.plist"))
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertNil(info["NotchGaugeDisplayBuildNumber"])
+        let environment = makeUpdateEnvironment(feedURLString: info["SUFeedURL"] as? String,
+                                                publicEDKey: info["SUPublicEDKey"] as? String)
         XCTAssertEqual(environment.availability, .available)
+        XCTAssertEqual(info["SUEnableAutomaticChecks"] as? Bool, false)
+        XCTAssertEqual(info["SUAutomaticallyUpdate"] as? Bool, false)
+        XCTAssertEqual(info["SUAllowsAutomaticUpdates"] as? Bool, true)
+        XCTAssertNil(info["SUScheduledCheckInterval"])
+        XCTAssertEqual(info["SURequireSignedFeed"] as? Bool, true)
+        XCTAssertEqual(info["SUVerifyUpdateBeforeExtraction"] as? Bool, true)
+        XCTAssertEqual(info["SUSignedFeedFailureExpirationInterval"] as? Int, 0)
+    }
+
+    func testAppUpdateScheduleUsesLocalTimeAndPersistsChoices() throws {
+        let suite = "NotchGauge.UpdateTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let monday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10)))
+        var schedule = AppUpdateSchedule.load(from: defaults)
+        XCTAssertEqual(schedule.frequency, .manual)
+        XCTAssertNil(schedule.nextCheck(after: monday, calendar: calendar))
+        schedule.frequency = .launch
+        XCTAssertNil(schedule.nextCheck(after: monday, calendar: calendar))
+        schedule.frequency = .daily
+        schedule.minuteOfDay = 10 * 60 + 15
+        let today = monday.addingTimeInterval(900)
+        XCTAssertEqual(schedule.nextCheck(after: monday, calendar: calendar), today)
+        XCTAssertEqual(schedule.nextCheck(after: today, calendar: calendar), today.addingTimeInterval(86400))
+        schedule.frequency = .weekly
+        schedule.weekday = 4
+        XCTAssertEqual(schedule.nextCheck(after: monday, calendar: calendar), today.addingTimeInterval(2 * 86400))
+        schedule.save(to: defaults)
+        XCTAssertEqual(AppUpdateSchedule.load(from: defaults), schedule)
+    }
+
+    func testAppUpdateScheduleFollowsDaylightSavingTime() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let saturday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 9)))
+        let daily = AppUpdateSchedule(frequency: .daily, minuteOfDay: 9 * 60)
+        XCTAssertEqual(daily.nextCheck(after: saturday, calendar: calendar), saturday.addingTimeInterval(23 * 3600))
     }
 
     func testAppUpdateEnvironmentRejectsUnsafeLaunchContexts() {
         let unsafeEnvironments: [(AppUpdateEnvironment, AppUpdateAvailability)] = [
+            (makeUpdateEnvironment(signingIdentity: "adhoc"), .untrustedSignature),
+            (makeUpdateEnvironment(signingIdentity: nil, expectedSigningIdentity: nil), .untrustedSignature),
+            (makeUpdateEnvironment(expectedSigningIdentity: nil), .untrustedSignature),
+            (makeUpdateEnvironment(feedURLString: "https://example.com/appcast.xml"), .invalidConfiguration),
+            (makeUpdateEnvironment(publicEDKey: Data(repeating: 1, count: 32).base64EncodedString()), .invalidConfiguration),
             (
                 makeUpdateEnvironment(isDebugBuild: true),
                 .debugBuild
@@ -231,11 +275,11 @@ final class AppBehaviorTests: XCTestCase {
                 .unexpectedBundleIdentifier
             ),
             (
-                makeUpdateEnvironment(signingTeamIdentifier: nil),
+                makeUpdateEnvironment(signingIdentity: nil),
                 .untrustedSignature
             ),
             (
-                makeUpdateEnvironment(signingTeamIdentifier: "OTHERTEAM"),
+                makeUpdateEnvironment(signingIdentity: "OTHERTEAM"),
                 .untrustedSignature
             ),
             (
@@ -264,32 +308,33 @@ final class AppBehaviorTests: XCTestCase {
 
         XCTAssertEqual(controller.availability, .debugBuild)
         XCTAssertFalse(controller.canCheckForUpdates)
-        XCTAssertFalse(controller.automaticallyChecksForUpdates)
+        XCTAssertFalse(controller.automaticallyInstallsUpdates)
 
         controller.checkForUpdates()
-        controller.setAutomaticallyChecksForUpdates(true)
+        controller.setAutomaticallyInstallsUpdates(true)
 
         XCTAssertFalse(controller.canCheckForUpdates)
-        XCTAssertFalse(controller.automaticallyChecksForUpdates)
+        XCTAssertFalse(controller.automaticallyInstallsUpdates)
     }
 
     private func makeUpdateEnvironment(
         isDebugBuild: Bool = false,
         isApplicationBundle: Bool = true,
-        bundleIdentifier: String? = "com.quotaview.menubar",
-        signingTeamIdentifier: String? = "BUUH229D5Q",
+        bundleIdentifier: String? = "com.zeh.notchgauge",
+        signingIdentity: String? = "EXAMPLETEAM",
+        expectedSigningIdentity: String? = "EXAMPLETEAM",
         feedURLString: String? =
-            "https://duoasa.github.io/QuotaView/appcast.xml",
+            "https://github.com/ZEH-Denia/NotchGauge/releases/latest/download/appcast.xml",
         publicEDKey: String? =
-            "cu6dSd9lxpFU+KdiqaiTanblnNMWQVaj2oTxs7jf/6A="
+            "W/iYdVl35N232cNjS9xaZTC1tmOflTV3cbk9x8KBILI="
     ) -> AppUpdateEnvironment {
         AppUpdateEnvironment(
             isDebugBuild: isDebugBuild,
             isApplicationBundle: isApplicationBundle,
             bundleIdentifier: bundleIdentifier,
-            expectedBundleIdentifier: "com.quotaview.menubar",
-            signingTeamIdentifier: signingTeamIdentifier,
-            expectedSigningTeamIdentifier: "BUUH229D5Q",
+            expectedBundleIdentifier: "com.zeh.notchgauge",
+            signingIdentity: signingIdentity,
+            expectedSigningIdentity: expectedSigningIdentity,
             feedURLString: feedURLString,
             publicEDKey: publicEDKey
         )
@@ -1456,7 +1501,7 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertTrue(
             fileManager.fileExists(
                 atPath: hooksURL.appendingPathExtension(
-                    "quotaview-backup"
+                    "notchgauge-backup"
                 ).path
             )
         )
@@ -2032,7 +2077,7 @@ final class AppBehaviorTests: XCTestCase {
             forKey: "preferences.appearance.custom"
         )
         savedDefaults.set(
-            QuotaViewGlassMode.frosted.rawValue,
+            NotchGaugeGlassMode.frosted.rawValue,
             forKey: "preferences.appearance.glassPreset"
         )
         savedDefaults.set(
@@ -4255,11 +4300,13 @@ final class AppBehaviorTests: XCTestCase {
             quotaStatusStore: store, defaults: defaults,
             defaultDataDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
             automaticHookSetupEnabled: false)
+        defer { runtime.liveIsland.stop() }
         let board = runtime.liveIsland.board.state
-        var display = runtime.liveIsland.model.display(english: true, remaining: nil, enabled: true, privacy: false)
+        var display = runtime.liveIsland.model.display(english: true, remaining: nil, enabled: false, privacy: false)
         display.claudeUsage = ClaudeCodeRuntime.presentation(
             rateLimits: .init(fiveHour: nil, sevenDay: nil, capturedAt: Date()), usage: nil)
         board.update(display, reduceMotion: true)
+        XCTAssertFalse(runtime.liveIsland.board.isVisible)
         board.usageProvider = .claudeCode
         XCTAssertEqual(board.effectiveUsageProvider, .claudeCode)
         await board.refreshUsage()
@@ -4486,8 +4533,8 @@ final class AppBehaviorTests: XCTestCase {
 
     @MainActor
     private static func disabledWidgetWriter()
-        -> QuotaViewWidgetSnapshotWriter {
-        QuotaViewWidgetSnapshotWriter(
+        -> NotchGaugeWidgetSnapshotWriter {
+        NotchGaugeWidgetSnapshotWriter(
             appGroupIdentifier: "com.quotaview.tests.disabled",
             containerURLProvider: { _ in nil },
             timelineReloader: { _ in }

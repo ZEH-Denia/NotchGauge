@@ -1,6 +1,6 @@
 import AppKit
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// A workspace label is useful while disconnected, but cannot replace a real
 /// thread title or the user-visible name obtained from Codex.
@@ -68,7 +68,7 @@ final class IslandLiveStore {
         var activeItems: [String: String] = [:]
         var terminal: Bool { [.completed, .failed, .cancelled].contains(activityStatus) }
     }
-    // QuotaView-only display suppression. This never archives a Codex thread,
+    // NotchGauge-only display suppression. This never archives a Codex thread,
     // stops a turn, or resolves a request. Persist only existing one-way hashes.
     private static let archivedTurnsKey = "island.archivedTurns"
     private static let unknownTurn = "unknown-turn"
@@ -1081,8 +1081,8 @@ final class IslandLiveStore {
         guard data.count <= 1_048_576, let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let method = m["method"] as? String, !method.contains("reasoning"),
               let p = m["params"] as? [String: Any] else { return }
-        let scope = (m["_quotaViewConnectionEpoch"] as? NSNumber)?.uint64Value ?? UInt64(connectionEpoch)
-        if m["_quotaViewConnectionEpoch"] != nil {
+        let scope = (m["_notchGaugeConnectionEpoch"] as? NSNumber)?.uint64Value ?? UInt64(connectionEpoch)
+        if m["_notchGaugeConnectionEpoch"] != nil {
             if let latest = nativeConnectionEpoch, scope < latest { return }
             if nativeConnectionEpoch != scope {
                 nativeConnectionEpoch = scope

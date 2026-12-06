@@ -1,6 +1,6 @@
 import AppKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 
 struct CodexActivityIslandCompletionPalette {
     static let violet = NSColor(srgbRed: 0.55, green: 0.36, blue: 1.00, alpha: 1)
@@ -82,9 +82,9 @@ final class ActivityIslandCompletionGlowView: NSView {
     var displayedGlowColors: [CGColor] { [violetGlowLayer.shadowColor, cyanGlowLayer.shadowColor].compactMap { $0 } }
     var completionRevealDelay: CFTimeInterval?
     private enum AnimationKey {
-        static let reveal = "quotaview.activity.completion-glow.reveal"
+        static let reveal = "notchgauge.activity.completion-glow.reveal"
         static let breathRadius =
-            "quotaview.activity.completion-glow.radius"
+            "notchgauge.activity.completion-glow.radius"
     }
 
     private let violetGlowLayer = CAShapeLayer()
@@ -365,9 +365,9 @@ final class ActivityIslandCompletionOutlineView: NSView {
     var completionRiseStart: CFTimeInterval?
     var completionRevealDelay: CFTimeInterval?
     private enum AnimationKey {
-        static let flow = "quotaview.activity.completion-outline.flow"
+        static let flow = "notchgauge.activity.completion-outline.flow"
         static let reveal =
-            "quotaview.activity.completion-outline.reveal"
+            "notchgauge.activity.completion-outline.reveal"
     }
 
     private let outlineGradientLayer = CAGradientLayer()

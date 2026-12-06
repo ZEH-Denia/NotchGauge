@@ -38,7 +38,7 @@
         }
       }
     },
-    "QuotaView": {}
+    "NotchGauge": {}
   },
   "version": "1.0"
 }

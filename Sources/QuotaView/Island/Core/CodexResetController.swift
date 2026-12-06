@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 @MainActor

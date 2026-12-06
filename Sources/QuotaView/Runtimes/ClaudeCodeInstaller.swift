@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
-/// Owns QuotaView's entries in Claude Code's user `settings.json`. Entries are
+/// Owns NotchGauge's entries in Claude Code's user `settings.json`. Entries are
 /// identified only by this channel's installed helper path plus a Claude mode
 /// flag; unrelated hooks and settings are preserved.
 struct ClaudeCodeInstaller: Sendable {
@@ -10,10 +10,10 @@ struct ClaudeCodeInstaller: Sendable {
         case helperUnavailable, invalidSettingsFile, settingsChanged, writeFailed
         var errorDescription: String? {
             switch self {
-            case .helperUnavailable: "当前 QuotaView 构建中缺少活动 Hook 辅助程序。"
+            case .helperUnavailable: "当前 NotchGauge 构建中缺少活动 Hook 辅助程序。"
             case .invalidSettingsFile: "Claude Code settings.json 不是有效的 JSON 对象。"
             case .settingsChanged: "Claude Code 设置正在被其他程序更新；请稍后重试。"
-            case .writeFailed: "无法写入 Claude Code 设置或 QuotaView 连接配置。"
+            case .writeFailed: "无法写入 Claude Code 设置或 NotchGauge 连接配置。"
             }
         }
     }
@@ -35,7 +35,6 @@ struct ClaudeCodeInstaller: Sendable {
                              "PostToolUseFailure", "PermissionRequest", "Notification", "Stop", "StopFailure",
                              "SubagentStart", "SubagentStop", "PreCompact", "PostCompact"]
     static let permissionTimeoutSeconds = 3_600
-    private static let helperName = "QuotaViewActivityHook"
     private static let routeName = "ClaudeCodeRoute.json"
 
     let configurationDirectory: URL
@@ -64,16 +63,11 @@ struct ClaudeCodeInstaller: Sendable {
         self.socketURL = socketURL
         self.authenticationToken = authenticationToken
         bundledHelperURL = helperURL ?? Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Helpers").appendingPathComponent(Self.helperName)
+            .appendingPathComponent("Contents/Helpers").appendingPathComponent(ActivityChannelIdentity.helperName)
         let rootIdentifier = String(CodexActivityPrivacy.hashIdentifier(self.configurationDirectory.path).prefix(16))
-        let supportFolder = channelIdentifier == ActivityChannelIdentity.distributionBundleIdentifier
-            ? ActivityChannelIdentity.supportFolder(for: channelIdentifier) : "QuotaView"
-        let support = supportDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent(supportFolder, isDirectory: true)
-            .appendingPathComponent("Channels", isDirectory: true)
-            .appendingPathComponent(channelIdentifier, isDirectory: true)
+        let support = supportDirectory ?? ActivityChannelIdentity.channelDirectory(channelIdentifier)
             .appendingPathComponent("claude-" + rootIdentifier, isDirectory: true)
-        installedHelperURL = support.appendingPathComponent(Self.helperName)
+        installedHelperURL = ActivityChannelIdentity.installedHelper(in: support, legacyRoute: support.appendingPathComponent(Self.routeName))
         routeURL = support.appendingPathComponent(Self.routeName)
         statusLineSnapshotURL = support.appendingPathComponent("claude-statusline.json")
         originalStatusLineURL = support.appendingPathComponent("claude-statusline-original.json")
@@ -215,7 +209,7 @@ struct ClaudeCodeInstaller: Sendable {
         try manager.createDirectory(at: configurationDirectory, withIntermediateDirectories: true)
         try validateRevision(expectedRevision)
         if manager.fileExists(atPath: settingsURL.path) {
-            let backup = settingsURL.appendingPathExtension("quotaview-backup")
+            let backup = settingsURL.appendingPathExtension("notchgauge-backup")
             if !manager.fileExists(atPath: backup.path) { try manager.copyItem(at: settingsURL, to: backup) }
         }
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
@@ -257,7 +251,7 @@ struct ClaudeCodeInstaller: Sendable {
         var permissions = mode
         if let existing, let attributes = try? FileManager.default.attributesOfItem(atPath: existing.path),
            let value = attributes[.posixPermissions] as? NSNumber { permissions = mode_t(value.uint16Value) }
-        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".quotaview-\(UUID().uuidString).tmp")
+        let temporary = destination.deletingLastPathComponent().appendingPathComponent(".notchgauge-\(UUID().uuidString).tmp")
         let descriptor = Darwin.open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, permissions)
         guard descriptor >= 0 else { throw InstallationError.writeFailed }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
@@ -276,7 +270,7 @@ struct ClaudeCodeInstaller: Sendable {
         let directory = installedHelperURL.deletingLastPathComponent()
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         chmod(directory.path, S_IRWXU)
-        let temporary = directory.appendingPathComponent(".\(Self.helperName)-\(UUID().uuidString)")
+        let temporary = directory.appendingPathComponent(".\(ActivityChannelIdentity.helperName)-\(UUID().uuidString)")
         do {
             try manager.copyItem(at: bundledHelperURL, to: temporary)
             chmod(temporary.path, S_IRWXU)
@@ -329,7 +323,7 @@ struct ClaudeCodeInstaller: Sendable {
               words[0].hasPrefix("/"), words[3].hasPrefix("/") else { return false }
         let helper = URL(fileURLWithPath: words[0])
         let route = URL(fileURLWithPath: words[3])
-        return helper.lastPathComponent == Self.helperName && route.lastPathComponent == Self.routeName
+        return [ActivityChannelIdentity.helperName, ActivityChannelIdentity.legacyHelperName].contains(helper.lastPathComponent) && route.lastPathComponent == Self.routeName
             && helper.deletingLastPathComponent() == route.deletingLastPathComponent()
     }
 

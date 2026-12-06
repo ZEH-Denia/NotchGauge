@@ -2,8 +2,8 @@ import Foundation
 import ApplicationServices
 import XCTest
 import SQLite3
-import QuotaViewCore
-@testable import QuotaView
+import NotchGaugeCore
+@testable import NotchGauge
 
 final class NativeAgentRuntimeSmokeTests: XCTestCase {
     @MainActor
@@ -78,7 +78,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         let root=URL(fileURLWithPath:"/private/tmp/qv-native-"+UUID().uuidString.prefix(8))
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:root) }
-        let helper=URL(fileURLWithPath:ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath+"/.build/debug/QuotaViewActivityHook")
+        let helper=URL(fileURLWithPath:ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath+"/.build/debug/NotchGaugeActivityHook")
         guard FileManager.default.isExecutableFile(atPath:helper.path) else { throw XCTSkip("Build QuotaViewActivityHook before the native IPC smoke") }
         let suite="QuotaView.NativeAgentSmoke."+UUID().uuidString
         let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
@@ -149,7 +149,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         prefs.claudeCodeEnabled = true
         prefs.claudeCodeStatusLineEnabled = true
         let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"]
-            ?? FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+            ?? FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
         let installer = ClaudeCodeInstaller(socketURL: root.appendingPathComponent("hook.sock"), authenticationToken: "fixture",
             configurationDirectory: root.appendingPathComponent("config"), supportDirectory: root.appendingPathComponent("support"),
             helperURL: helper, environment: [:])
@@ -185,7 +185,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = AppPreferences(defaults: defaults), island = IslandSession()
         prefs.claudeCodeEnabled = true
-        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
         let installer = ClaudeCodeInstaller(socketURL: root.appendingPathComponent("hook.sock"), authenticationToken: "fixture",
             configurationDirectory: root.appendingPathComponent("config"), supportDirectory: root.appendingPathComponent("support"),
             helperURL: helper, environment: [:])
@@ -390,7 +390,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let prefs = AppPreferences(defaults: defaults), island = IslandSession()
         prefs.codexActivityIslandEnabled = false
-        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook")
+        let helper = URL(fileURLWithPath: ProcessInfo.processInfo.environment["QV_NATIVE_HELPER"] ?? FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook")
         let installer = NativeAgentInstaller(provider: .antigravity, socketURL: root.appendingPathComponent("hook.sock"), authenticationToken: "fixture", homeOverride: home, supportOverride: root.appendingPathComponent("support"), helperOverride: helper)
         var nativeCard: AntigravityDesktopApproval.Card?
         typealias Cards = [UUID: AntigravityDesktopApproval.Card]
@@ -1286,7 +1286,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         let preferences=AppPreferences(defaults:defaults), island=IslandSession()
         preferences.openCodeEnabled=true
         let installer=NativeAgentInstaller(provider:.openCode,socketURL:root.appendingPathComponent("events.sock"),authenticationToken:"fixture",
-            homeOverride:root.appendingPathComponent("config"),supportOverride:root.appendingPathComponent("support"),helperOverride:URL(fileURLWithPath:FileManager.default.currentDirectoryPath+"/.build/debug/QuotaViewActivityHook"))
+            homeOverride:root.appendingPathComponent("config"),supportOverride:root.appendingPathComponent("support"),helperOverride:URL(fileURLWithPath:FileManager.default.currentDirectoryPath+"/.build/debug/NotchGaugeActivityHook"))
         let runtime=NativeAgentRuntime(provider:.openCode,preferences:preferences,island:island,defaults:defaults,installer:installer)
         defer { runtime.stop(); island.stop() }
         var observed:[String]=[]
@@ -1421,7 +1421,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         preferences.openCodeInteractionsEnabled = true
         let installer = NativeAgentInstaller(provider: .openCode, socketURL: root.appendingPathComponent("events.sock"),
             authenticationToken: "fixture", homeOverride: home, supportOverride: root.appendingPathComponent("support"),
-            helperOverride: URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/.build/debug/QuotaViewActivityHook"))
+            helperOverride: URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/.build/debug/NotchGaugeActivityHook"))
         let runtime = NativeAgentRuntime(provider: .openCode, preferences: preferences, island: island, defaults: defaults, installer: installer)
         defer { runtime.stop(); island.stop() }
         runtime.start()
@@ -1450,7 +1450,7 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         preferences.openCodeEnabled=true
         let installer=NativeAgentInstaller(provider:.openCode,socketURL:root.appendingPathComponent("events.sock"),authenticationToken:"fixture",
             homeOverride:root.appendingPathComponent("config"),supportOverride:root.appendingPathComponent("support"),
-            helperOverride:URL(fileURLWithPath:FileManager.default.currentDirectoryPath+"/.build/debug/QuotaViewActivityHook"))
+            helperOverride:URL(fileURLWithPath:FileManager.default.currentDirectoryPath+"/.build/debug/NotchGaugeActivityHook"))
         let runtime=NativeAgentRuntime(provider:.openCode,preferences:preferences,island:island,defaults:defaults,installer:installer)
         defer { runtime.stop(); island.stop() }
         runtime.start(); try await waitFor { runtime.status == .waiting }

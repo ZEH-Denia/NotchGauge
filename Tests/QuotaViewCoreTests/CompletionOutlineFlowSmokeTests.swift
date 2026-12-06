@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CompletionOutlineFlowSmokeTests: XCTestCase {
     @MainActor func testCompletionFlowLoopsWithoutMovingContourOrRestartingOnRefresh() throws {

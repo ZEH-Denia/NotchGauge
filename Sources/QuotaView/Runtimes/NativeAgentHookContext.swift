@@ -1,7 +1,7 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// A source that owns interactive requests on its hook connection.

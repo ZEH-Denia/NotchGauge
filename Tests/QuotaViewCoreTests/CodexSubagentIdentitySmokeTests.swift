@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexSubagentIdentitySmokeTests: XCTestCase {
     func testAvatarMatchesCodexRendererFixturesIncludingUTF16SurrogatePair() {

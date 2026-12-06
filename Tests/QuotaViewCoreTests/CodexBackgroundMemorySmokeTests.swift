@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 /// Bounded fixtures only: no Codex connection, real answer or UI automation.
 final class CodexBackgroundMemorySmokeTests: XCTestCase {

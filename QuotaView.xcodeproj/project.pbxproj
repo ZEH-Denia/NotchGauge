@@ -21,7 +21,7 @@
 		B10000000000000000000001 /* QuotaViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000001 /* QuotaViewApp.swift */; };
 		B10000000000000000000002 /* CodexStatusStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000002 /* CodexStatusStore.swift */; };
 		F2CFC972219747DA80425E15 /* CodexResetController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF421910CBB845D6902DB70A /* CodexResetController.swift */; };
-		B10000000000000000000004 /* QuotaViewCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; };
+		B10000000000000000000004 /* NotchGaugeCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* NotchGaugeCore.framework */; };
 		B10000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000D /* Assets.xcassets */; };
 		B10000000000000000000006 /* CodexAppServerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000004 /* CodexAppServerClient.swift */; };
 		4B5D766802074B5BA765B2E2 /* CodexRateLimitReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B18680EBD1E4E29B8A028B0 /* CodexRateLimitReset.swift */; };
@@ -29,9 +29,9 @@
 		B10000000000000000000008 /* CodexModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000006 /* CodexModels.swift */; };
 		B10000000000000000000009 /* CodexAppServerClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000007 /* CodexAppServerClientTests.swift */; };
 		B1000000000000000000000A /* CodexModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000008 /* CodexModelsTests.swift */; };
-		B1000000000000000000000B /* QuotaViewCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; };
+		B1000000000000000000000B /* NotchGaugeCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* NotchGaugeCore.framework */; };
 		B734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift */; };
-		B1000000000000000000000C /* QuotaViewCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* QuotaViewCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B1000000000000000000000C /* NotchGaugeCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = F1000000000000000000000E /* NotchGaugeCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B1000000000000000000000D /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000011 /* AppPreferences.swift */; };
 		B08725000000000000000001 /* AppLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000001 /* AppLocalization.swift */; };
 		B08725000000000000000002 /* AppTranslations.json in Resources */ = {isa = PBXBuildFile; fileRef = F08725000000000000000002 /* AppTranslations.json */; };
@@ -51,7 +51,7 @@
 		B1000000000000000000001D /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021 /* WidgetSnapshot.swift */; };
 		B1000000000000000000001E /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000021 /* WidgetSnapshot.swift */; };
 		B1000000000000000000001F /* QuotaViewWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000022 /* QuotaViewWidget.swift */; };
-		B10000000000000000000021 /* QuotaViewWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000028 /* QuotaViewWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		B10000000000000000000021 /* NotchGaugeWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F10000000000000000000028 /* NotchGaugeWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B10000000000000000000022 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000029 /* Localizable.xcstrings */; };
 		B10000000000000000000023 /* AstaSansFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000015 /* AstaSansFont.swift */; };
 		B10000000000000000000024 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000017 /* Fonts */; };
@@ -61,7 +61,7 @@
 		B10000000000000000000028 /* CodexActivityIslandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002D /* CodexActivityIslandViews.swift */; };
 		B10000000000000000000029 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002E /* main.swift */; };
 		C1A0DE000000000000000002 /* ClaudeCodeHookMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */; };
-		B1000000000000000000002A /* QuotaViewActivityHook in Embed Helpers */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002F /* QuotaViewActivityHook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		B1000000000000000000002A /* NotchGaugeActivityHook in Embed Helpers */ = {isa = PBXBuildFile; fileRef = F1000000000000000000002F /* NotchGaugeActivityHook */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		B1000000000000000000002B /* AppUpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000030 /* AppUpdateController.swift */; };
 		B1000000000000000000002C /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = P20000000000000000000001 /* Sparkle */; };
 		B1D500000000000000000026 /* Yams in Frameworks */ = {isa = PBXBuildFile; productRef = P20000000000000000000002 /* Yams */; };
@@ -105,7 +105,7 @@
 		B0730000000000000000000A /* IslandTaskScrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000A /* IslandTaskScrolling.swift */; };
 		B0730000000000000000000B /* CodexLocalPublicContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000B /* CodexLocalPublicContent.swift */; };
 		B0730000000000000000000C /* CodexProviderIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F0730000000000000000000C /* CodexProviderIcon.png */; };
-		B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F09102000000000000000001 /* QuotaViewAppIcon.png */; };
+		B09102000000000000000001 /* NotchGaugeAppIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = F09102000000000000000001 /* NotchGaugeAppIcon.png */; };
 		B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000010 /* SettingsIslandPreview.xcassets */; };
 		B07700000000000000000011 /* ProviderIcons.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F07700000000000000000011 /* ProviderIcons.xcassets */; };
 		B07300000000000000000011 /* CodexDesktopIPCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07300000000000000000011 /* CodexDesktopIPCClient.swift */; };
@@ -183,35 +183,35 @@
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000002;
-			remoteInfo = QuotaViewCore;
+			remoteInfo = NotchGaugeCore;
 		};
 		C10000000000000000000002 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000002;
-			remoteInfo = QuotaViewCore;
+			remoteInfo = NotchGaugeCore;
 		};
 		C10000000000000000000003 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000004;
-			remoteInfo = QuotaViewWidgetExtension;
+			remoteInfo = NotchGaugeWidgetExtension;
 		};
 		C10000000000000000000004 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000005;
-			remoteInfo = QuotaViewActivityHook;
+			remoteInfo = NotchGaugeActivityHook;
 		};
 		C734803BB30B421280CC7A00 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000001;
-			remoteInfo = QuotaView;
+			remoteInfo = NotchGauge;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -222,7 +222,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
-				B1000000000000000000000C /* QuotaViewCore.framework in Embed Frameworks */,
+				B1000000000000000000000C /* NotchGaugeCore.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -233,7 +233,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				B10000000000000000000021 /* QuotaViewWidgetExtension.appex in Embed App Extensions */,
+				B10000000000000000000021 /* NotchGaugeWidgetExtension.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -244,7 +244,7 @@
 			dstPath = Contents/Helpers;
 			dstSubfolderSpec = 1;
 			files = (
-				B1000000000000000000002A /* QuotaViewActivityHook in Embed Helpers */,
+				B1000000000000000000002A /* NotchGaugeActivityHook in Embed Helpers */,
 			);
 			name = "Embed Helpers";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -274,9 +274,9 @@
 		F1000000000000000000000B /* Core.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Core.xcconfig; sourceTree = "<group>"; };
 		F1000000000000000000000C /* Tests.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Tests.xcconfig; sourceTree = "<group>"; };
 		F1000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		F1000000000000000000000E /* QuotaViewCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = QuotaViewCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1000000000000000000000E /* NotchGaugeCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = NotchGaugeCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1000000000000000000000F /* NotchGauge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotchGauge.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		F10000000000000000000010 /* QuotaViewTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuotaViewTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000010 /* NotchGaugeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotchGaugeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000011 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		F08725000000000000000001 /* AppLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLocalization.swift; sourceTree = "<group>"; };
 		F08725000000000000000002 /* AppTranslations.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/AppTranslations.json; sourceTree = "<group>"; };
@@ -301,7 +301,7 @@
 		F10000000000000000000026 /* QuotaViewWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuotaViewWidget.entitlements; sourceTree = "<group>"; };
 		F10000000000000000000027 /* QuotaViewWidget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "QuotaViewWidget-Info.plist"; sourceTree = "<group>"; };
 		F734803BB30B421280CC7A00 /* FutureCapabilityContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/QuotaViewFutureContracts/FutureCapabilityContracts.swift; sourceTree = SOURCE_ROOT; };
-		F10000000000000000000028 /* QuotaViewWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuotaViewWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F10000000000000000000028 /* NotchGaugeWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotchGaugeWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000029 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		F1000000000000000000002A /* WidgetAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = WidgetAssets.xcassets; sourceTree = "<group>"; };
 		F1000000000000000000002B /* CodexActivityModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityModels.swift; sourceTree = "<group>"; };
@@ -309,7 +309,7 @@
 		F1000000000000000000002D /* CodexActivityIslandViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityIslandViews.swift; sourceTree = "<group>"; };
 		C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeCodeHookMode.swift; sourceTree = "<group>"; };
 		F1000000000000000000002E /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
-		F1000000000000000000002F /* QuotaViewActivityHook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = QuotaViewActivityHook; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1000000000000000000002F /* NotchGaugeActivityHook */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = NotchGaugeActivityHook; sourceTree = BUILT_PRODUCTS_DIR; };
 		F10000000000000000000030 /* AppUpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdateController.swift; sourceTree = "<group>"; };
 		F10000000000000000000031 /* CodexActivityRippleGlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexActivityRippleGlow.swift; sourceTree = "<group>"; };
 		F10000000000000000000032 /* CodexActivityRippleGlowShader.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/CodexActivityRippleGlowShader.txt; sourceTree = "<group>"; };
@@ -351,7 +351,7 @@
 		F0730000000000000000000A /* IslandTaskScrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandTaskScrolling.swift; sourceTree = "<group>"; };
 		F0730000000000000000000B /* CodexLocalPublicContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexLocalPublicContent.swift; sourceTree = "<group>"; };
 		F0730000000000000000000C /* CodexProviderIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/CodexProviderIcon.png; sourceTree = "<group>"; };
-		F09102000000000000000001 /* QuotaViewAppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/QuotaViewAppIcon.png; sourceTree = "<group>"; };
+		F09102000000000000000001 /* NotchGaugeAppIcon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Resources/NotchGaugeAppIcon.png; sourceTree = "<group>"; };
 		F07700000000000000000010 /* SettingsIslandPreview.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/SettingsIslandPreview.xcassets; sourceTree = "<group>"; };
 		F07700000000000000000011 /* ProviderIcons.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/ProviderIcons.xcassets; sourceTree = "<group>"; };
 		F07300000000000000000011 /* CodexDesktopIPCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexDesktopIPCClient.swift; sourceTree = "<group>"; };
@@ -426,7 +426,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B10000000000000000000004 /* QuotaViewCore.framework in Frameworks */,
+				B10000000000000000000004 /* NotchGaugeCore.framework in Frameworks */,
 				B1000000000000000000002C /* Sparkle in Frameworks */,
 				B1D500000000000000000026 /* Yams in Frameworks */,
 			);
@@ -443,7 +443,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B1000000000000000000000B /* QuotaViewCore.framework in Frameworks */,
+				B1000000000000000000000B /* NotchGaugeCore.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -479,17 +479,17 @@
 		G10000000000000000000002 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
-				G10000000000000000000003 /* QuotaView */,
-				G10000000000000000000004 /* QuotaViewCore */,
-				G10000000000000000000009 /* QuotaViewWidgetContract */,
-				G1000000000000000000000A /* QuotaViewWidget */,
-				G1000000000000000000000C /* QuotaViewActivityHook */,
-				G1000000000000000000000D /* QuotaViewActivityHookSupport */,
+				G10000000000000000000003 /* NotchGauge */,
+				G10000000000000000000004 /* NotchGaugeCore */,
+				G10000000000000000000009 /* NotchGaugeWidgetContract */,
+				G1000000000000000000000A /* NotchGaugeWidget */,
+				G1000000000000000000000C /* NotchGaugeActivityHook */,
+				G1000000000000000000000D /* NotchGaugeActivityHookSupport */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
 		};
-		G10000000000000000000003 /* QuotaView */ = {
+		G10000000000000000000003 /* NotchGauge */ = {
 			isa = PBXGroup;
 			children = (
 				7B4842147B49A6B90FF08215 /* App */,
@@ -499,7 +499,7 @@
 				231718817A81C09365BF7310 /* Runtimes */,
 				F2ED5FFFD54EFEACC75D5CA4 /* Settings */,
 				F0730000000000000000000C /* CodexProviderIcon.png */,
-				F09102000000000000000001 /* QuotaViewAppIcon.png */,
+				F09102000000000000000001 /* NotchGaugeAppIcon.png */,
 				F07700000000000000000010 /* SettingsIslandPreview.xcassets */,
 				F07700000000000000000011 /* ProviderIcons.xcassets */,
 				F08730000000000000000001 /* ProviderIconNotices.txt */,
@@ -510,7 +510,7 @@
 			path = QuotaView;
 			sourceTree = "<group>";
 		};
-		G10000000000000000000004 /* QuotaViewCore */ = {
+		G10000000000000000000004 /* NotchGaugeCore */ = {
 			isa = PBXGroup;
 			children = (
 				7C0A2A3B4D5BF182FDB3B4A6 /* ClaudeCodeUsage.swift */,
@@ -543,7 +543,7 @@
 			path = QuotaViewCore;
 			sourceTree = "<group>";
 		};
-		G10000000000000000000009 /* QuotaViewWidgetContract */ = {
+		G10000000000000000000009 /* NotchGaugeWidgetContract */ = {
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000021 /* WidgetSnapshot.swift */,
@@ -551,7 +551,7 @@
 			path = QuotaViewWidgetContract;
 			sourceTree = "<group>";
 		};
-		G1000000000000000000000A /* QuotaViewWidget */ = {
+		G1000000000000000000000A /* NotchGaugeWidget */ = {
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000022 /* QuotaViewWidget.swift */,
@@ -561,7 +561,7 @@
 			path = QuotaViewWidget;
 			sourceTree = "<group>";
 		};
-		G1000000000000000000000C /* QuotaViewActivityHook */ = {
+		G1000000000000000000000C /* NotchGaugeActivityHook */ = {
 			isa = PBXGroup;
 			children = (
 				C1A0DE000000000000000001 /* ClaudeCodeHookMode.swift */,
@@ -570,7 +570,7 @@
 			path = QuotaViewActivityHook;
 			sourceTree = "<group>";
 		};
-		G1000000000000000000000D /* QuotaViewActivityHookSupport */ = {
+		G1000000000000000000000D /* NotchGaugeActivityHookSupport */ = {
 			isa = PBXGroup;
 			children = (
 				F10000000000000000000034 /* PlanProgressParser.swift */,
@@ -629,10 +629,10 @@
 			isa = PBXGroup;
 			children = (
 				F1000000000000000000000F /* NotchGauge.app */,
-				F1000000000000000000000E /* QuotaViewCore.framework */,
-				F10000000000000000000010 /* QuotaViewTests.xctest */,
-				F10000000000000000000028 /* QuotaViewWidgetExtension.appex */,
-				F1000000000000000000002F /* QuotaViewActivityHook */,
+				F1000000000000000000000E /* NotchGaugeCore.framework */,
+				F10000000000000000000010 /* NotchGaugeTests.xctest */,
+				F10000000000000000000028 /* NotchGaugeWidgetExtension.appex */,
+				F1000000000000000000002F /* NotchGaugeActivityHook */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -816,9 +816,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A10000000000000000000001 /* QuotaView */ = {
+		A10000000000000000000001 /* NotchGauge */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L10000000000000000000002 /* Build configuration list for PBXNativeTarget "QuotaView" */;
+			buildConfigurationList = L10000000000000000000002 /* Build configuration list for PBXNativeTarget "NotchGauge" */;
 			buildPhases = (
 				S10000000000000000000001 /* Sources */,
 				D10000000000000000000001 /* Frameworks */,
@@ -834,18 +834,18 @@
 				T10000000000000000000003 /* PBXTargetDependency */,
 				T10000000000000000000004 /* PBXTargetDependency */,
 			);
-			name = QuotaView;
+			name = NotchGauge;
 			packageProductDependencies = (
 				P20000000000000000000001 /* Sparkle */,
 				P20000000000000000000002 /* Yams */,
 			);
-			productName = QuotaView;
+			productName = NotchGauge;
 			productReference = F1000000000000000000000F /* NotchGauge.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A10000000000000000000002 /* QuotaViewCore */ = {
+		A10000000000000000000002 /* NotchGaugeCore */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L10000000000000000000003 /* Build configuration list for PBXNativeTarget "QuotaViewCore" */;
+			buildConfigurationList = L10000000000000000000003 /* Build configuration list for PBXNativeTarget "NotchGaugeCore" */;
 			buildPhases = (
 				S10000000000000000000002 /* Sources */,
 				D10000000000000000000002 /* Frameworks */,
@@ -855,14 +855,14 @@
 			);
 			dependencies = (
 			);
-			name = QuotaViewCore;
-			productName = QuotaViewCore;
-			productReference = F1000000000000000000000E /* QuotaViewCore.framework */;
+			name = NotchGaugeCore;
+			productName = NotchGaugeCore;
+			productReference = F1000000000000000000000E /* NotchGaugeCore.framework */;
 			productType = "com.apple.product-type.framework";
 		};
-		A10000000000000000000003 /* QuotaViewTests */ = {
+		A10000000000000000000003 /* NotchGaugeTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L10000000000000000000004 /* Build configuration list for PBXNativeTarget "QuotaViewTests" */;
+			buildConfigurationList = L10000000000000000000004 /* Build configuration list for PBXNativeTarget "NotchGaugeTests" */;
 			buildPhases = (
 				S10000000000000000000003 /* Sources */,
 				D10000000000000000000003 /* Frameworks */,
@@ -874,14 +874,14 @@
 				T10000000000000000000002 /* PBXTargetDependency */,
 				T734803BB30B421280CC7A00 /* PBXTargetDependency */,
 			);
-			name = QuotaViewTests;
-			productName = QuotaViewTests;
-			productReference = F10000000000000000000010 /* QuotaViewTests.xctest */;
+			name = NotchGaugeTests;
+			productName = NotchGaugeTests;
+			productReference = F10000000000000000000010 /* NotchGaugeTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		A10000000000000000000004 /* QuotaViewWidgetExtension */ = {
+		A10000000000000000000004 /* NotchGaugeWidgetExtension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L10000000000000000000005 /* Build configuration list for PBXNativeTarget "QuotaViewWidgetExtension" */;
+			buildConfigurationList = L10000000000000000000005 /* Build configuration list for PBXNativeTarget "NotchGaugeWidgetExtension" */;
 			buildPhases = (
 				S10000000000000000000004 /* Sources */,
 				D10000000000000000000004 /* Frameworks */,
@@ -891,14 +891,14 @@
 			);
 			dependencies = (
 			);
-			name = QuotaViewWidgetExtension;
-			productName = QuotaViewWidgetExtension;
-			productReference = F10000000000000000000028 /* QuotaViewWidgetExtension.appex */;
+			name = NotchGaugeWidgetExtension;
+			productName = NotchGaugeWidgetExtension;
+			productReference = F10000000000000000000028 /* NotchGaugeWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		A10000000000000000000005 /* QuotaViewActivityHook */ = {
+		A10000000000000000000005 /* NotchGaugeActivityHook */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = L10000000000000000000006 /* Build configuration list for PBXNativeTarget "QuotaViewActivityHook" */;
+			buildConfigurationList = L10000000000000000000006 /* Build configuration list for PBXNativeTarget "NotchGaugeActivityHook" */;
 			buildPhases = (
 				S10000000000000000000005 /* Sources */,
 				D10000000000000000000005 /* Frameworks */,
@@ -908,9 +908,9 @@
 			);
 			dependencies = (
 			);
-			name = QuotaViewActivityHook;
-			productName = QuotaViewActivityHook;
-			productReference = F1000000000000000000002F /* QuotaViewActivityHook */;
+			name = NotchGaugeActivityHook;
+			productName = NotchGaugeActivityHook;
+			productReference = F1000000000000000000002F /* NotchGaugeActivityHook */;
 			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
@@ -956,7 +956,7 @@
 					};
 				};
 			};
-			buildConfigurationList = L10000000000000000000001 /* Build configuration list for PBXProject "QuotaView" */;
+			buildConfigurationList = L10000000000000000000001 /* Build configuration list for PBXProject "NotchGauge" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = zh_CN;
 			hasScannedForEncodings = 0;
@@ -974,11 +974,11 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A10000000000000000000001 /* QuotaView */,
-				A10000000000000000000002 /* QuotaViewCore */,
-				A10000000000000000000003 /* QuotaViewTests */,
-				A10000000000000000000004 /* QuotaViewWidgetExtension */,
-				A10000000000000000000005 /* QuotaViewActivityHook */,
+				A10000000000000000000001 /* NotchGauge */,
+				A10000000000000000000002 /* NotchGaugeCore */,
+				A10000000000000000000003 /* NotchGaugeTests */,
+				A10000000000000000000004 /* NotchGaugeWidgetExtension */,
+				A10000000000000000000005 /* NotchGaugeActivityHook */,
 			);
 		};
 /* End PBXProject section */
@@ -990,7 +990,7 @@
 			files = (
 				1B8334E7B215F8E2A9879CDF /* CodexActivityStateSmokeShader.txt in Resources */,
 				B0730000000000000000000C /* CodexProviderIcon.png in Resources */,
-				B09102000000000000000001 /* QuotaViewAppIcon.png in Resources */,
+				B09102000000000000000001 /* NotchGaugeAppIcon.png in Resources */,
 				B07700000000000000000010 /* SettingsIslandPreview.xcassets in Resources */,
 				B08725000000000000000002 /* AppTranslations.json in Resources */,
 				B07700000000000000000011 /* ProviderIcons.xcassets in Resources */,
@@ -1223,27 +1223,27 @@
 /* Begin PBXTargetDependency section */
 		T10000000000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000002 /* QuotaViewCore */;
+			target = A10000000000000000000002 /* NotchGaugeCore */;
 			targetProxy = C10000000000000000000001 /* PBXContainerItemProxy */;
 		};
 		T10000000000000000000002 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000002 /* QuotaViewCore */;
+			target = A10000000000000000000002 /* NotchGaugeCore */;
 			targetProxy = C10000000000000000000002 /* PBXContainerItemProxy */;
 		};
 		T10000000000000000000003 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000004 /* QuotaViewWidgetExtension */;
+			target = A10000000000000000000004 /* NotchGaugeWidgetExtension */;
 			targetProxy = C10000000000000000000003 /* PBXContainerItemProxy */;
 		};
 		T10000000000000000000004 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000005 /* QuotaViewActivityHook */;
+			target = A10000000000000000000005 /* NotchGaugeActivityHook */;
 			targetProxy = C10000000000000000000004 /* PBXContainerItemProxy */;
 		};
 		T734803BB30B421280CC7A00 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A10000000000000000000001 /* QuotaView */;
+			target = A10000000000000000000001 /* NotchGauge */;
 			targetProxy = C734803BB30B421280CC7A00 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -1331,6 +1331,7 @@
 		};
 		X1000000000000000000000B /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000009 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CODE_SIGN_STYLE = Automatic;
@@ -1345,6 +1346,7 @@
 		};
 		X1000000000000000000000C /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = F10000000000000000000009 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CODE_SIGN_STYLE = Automatic;
@@ -1360,7 +1362,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		L10000000000000000000001 /* Build configuration list for PBXProject "QuotaView" */ = {
+		L10000000000000000000001 /* Build configuration list for PBXProject "NotchGauge" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X10000000000000000000001 /* Debug */,
@@ -1369,7 +1371,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		L10000000000000000000002 /* Build configuration list for PBXNativeTarget "QuotaView" */ = {
+		L10000000000000000000002 /* Build configuration list for PBXNativeTarget "NotchGauge" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X10000000000000000000003 /* Debug */,
@@ -1378,7 +1380,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		L10000000000000000000003 /* Build configuration list for PBXNativeTarget "QuotaViewCore" */ = {
+		L10000000000000000000003 /* Build configuration list for PBXNativeTarget "NotchGaugeCore" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X10000000000000000000005 /* Debug */,
@@ -1387,7 +1389,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		L10000000000000000000004 /* Build configuration list for PBXNativeTarget "QuotaViewTests" */ = {
+		L10000000000000000000004 /* Build configuration list for PBXNativeTarget "NotchGaugeTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X10000000000000000000007 /* Debug */,
@@ -1396,7 +1398,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		L10000000000000000000005 /* Build configuration list for PBXNativeTarget "QuotaViewWidgetExtension" */ = {
+		L10000000000000000000005 /* Build configuration list for PBXNativeTarget "NotchGaugeWidgetExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X10000000000000000000009 /* Debug */,
@@ -1405,7 +1407,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		L10000000000000000000006 /* Build configuration list for PBXNativeTarget "QuotaViewActivityHook" */ = {
+		L10000000000000000000006 /* Build configuration list for PBXNativeTarget "NotchGaugeActivityHook" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				X1000000000000000000000B /* Debug */,

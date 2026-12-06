@@ -1,7 +1,7 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// Desktop approval observation, history and account reads for Antigravity.

@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 enum CodexAnswerLaunchState: Equatable {
     case idle, requested, waitingForQuit, opening, opened(pid_t), failed
@@ -730,7 +730,7 @@ final class CodexActivityRuntime: ObservableObject {
         reconcileHook(install: true)
     }
 
-    /// Consent is scoped to QuotaView's exact user Hook definitions, never trust-all.
+    /// Consent is scoped to NotchGauge's exact user Hook definitions, never trust-all.
     func openCodexSecurityReview() {
         guard hookOperation == .idle, !isChangingDataDirectory else { return }
         answerLaunchState = canUseNativeQuestionInput ? .idle : .requested
@@ -1157,9 +1157,9 @@ final class CodexActivityRuntime: ObservableObject {
         let copy = preferences.copy
         if let error = error as? CodexHookConfigurationError {
             return switch error {
-            case .incomplete: copy.text("Hook 配置未完整加载，请在 Codex 的 Hooks 设置中检查 QuotaView。", "Hooks have not fully loaded. Check QuotaView in Codex Hooks settings.")
-            case .disabled: copy.text("QuotaView Hook 已在 Codex 中停用。", "QuotaView Hooks are disabled in Codex.")
-            case .authorizationNotConfirmed: copy.text("Codex 尚未确认授权，请在 Hooks 设置中检查 QuotaView 后重试。", "Authorization was not confirmed. Check QuotaView in Codex Hooks settings and retry.")
+            case .incomplete: copy.text("Hook 配置未完整加载，请在 Codex 的 Hooks 设置中检查 NotchGauge。", "Hooks have not fully loaded. Check NotchGauge in Codex Hooks settings.")
+            case .disabled: copy.text("NotchGauge Hook 已在 Codex 中停用。", "NotchGauge Hooks are disabled in Codex.")
+            case .authorizationNotConfirmed: copy.text("Codex 尚未确认授权，请在 Hooks 设置中检查 NotchGauge 后重试。", "Authorization was not confirmed. Check NotchGauge in Codex Hooks settings and retry.")
             }
         }
         return error.localizedDescription
@@ -1170,7 +1170,7 @@ final class CodexActivityRuntime: ObservableObject {
         var errorDescription: String? {
             switch self {
             case .disabled(let language): AppCopy(language: language).text("Codex 已禁用 Hooks。请在 Codex 设置中启用后重新检查。", "Hooks are disabled in Codex. Enable them in Codex Settings and recheck.")
-            case .incomplete(let language): AppCopy(language: language).text("Codex 未完整加载 QuotaView Hook。请检查 Codex 的 Hooks 设置后重试。", "Codex has not fully loaded QuotaView Hooks. Check Codex Hooks settings and retry.")
+            case .incomplete(let language): AppCopy(language: language).text("Codex 未完整加载 NotchGauge Hook。请检查 Codex 的 Hooks 设置后重试。", "Codex has not fully loaded NotchGauge Hooks. Check Codex Hooks settings and retry.")
             }
         }
     }
@@ -1395,6 +1395,7 @@ final class CodexActivityRuntime: ObservableObject {
             automaticPopupEnabled: preferences.codexActivityAutomaticPopupEnabled,
             automaticPopupDuration: preferences.codexActivityAutomaticPopupDuration,
             expandedWidth: preferences.codexIslandExpandedWidth,
+            expansionSpeed: preferences.islandExpansionSpeed,
             islandMaterial: preferences.islandMaterial,
             islandGlassAppearance: preferences.islandGlassAppearance,
             islandGlassDegree: preferences.islandGlassDegree,

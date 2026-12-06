@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 import XCTest
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 
 /// Schema reproduced from the official 3000.11.234 CLI's freshly created DB
 /// and its own SQLite -> files migration, without signing in or making requests.

@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class ClaudeCodeSupportTests: XCTestCase {
     private var temporary: URL!
@@ -207,7 +207,7 @@ final class ClaudeCodeSupportTests: XCTestCase {
         XCTAssertEqual((permission["hooks"] as? [[String: Any]])?.first?["timeout"] as? Int, 3_600)
         XCTAssertNil((hooks["Stop"] as? [[String: Any]])?.first?["matcher"])
         XCTAssertEqual((root["statusLine"] as? [String: Any])?["command"] as? String, installer.statusLineCommand)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: installer.settingsURL.path + ".quotaview-backup"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: installer.settingsURL.path + ".notchgauge-backup"))
         let state = installer.state()
         XCTAssertTrue(state.hooksInstalled); XCTAssertTrue(state.statusLineInstalled)
 
@@ -261,12 +261,8 @@ final class ClaudeCodeSupportTests: XCTestCase {
     func testDistributionHelperUsesNotchGaugeSupportFolder() {
         let distribution = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
             authenticationToken: "token", environment: [:], channelIdentifier: "com.zeh.notchgauge")
-        let development = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
-            authenticationToken: "token", environment: [:], channelIdentifier: "com.quotaview.development073")
         XCTAssertEqual(Array(distribution.installedHelperURL.pathComponents.suffix(5).prefix(3)),
                        ["NotchGauge", "Channels", "com.zeh.notchgauge"])
-        XCTAssertEqual(Array(development.installedHelperURL.pathComponents.suffix(5).prefix(3)),
-                       ["QuotaView", "Channels", "com.quotaview.development073"])
     }
 
     func testInstallerRejectsInvalidSettingsWithoutWriting() throws {

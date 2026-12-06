@@ -33,7 +33,7 @@ jobs:
         run: |
           swift build --build-system native --build-tests
           bin_path="$(swift build --build-system native --show-bin-path)"
-          catalog="$(find "$bin_path/QuotaView_QuotaView.bundle" -type d -name ProviderIcons.xcassets -print -quit)"
+          catalog="$(find "$bin_path/NotchGauge_NotchGauge.bundle" -type d -name ProviderIcons.xcassets -print -quit)"
           test -n "$catalog"
           resources="$(dirname "$catalog")"
           if [ ! -f "$resources/Info.plist" ]; then
@@ -70,11 +70,11 @@ jobs:
 
       - name: Build the shared scheme and verify its embedded executables
         run: |
-          derived="$RUNNER_TEMP/QuotaViewDerived"
-          xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Debug \
+          derived="$RUNNER_TEMP/NotchGaugeDerived"
+          xcodebuild -project QuotaView.xcodeproj -scheme NotchGauge -configuration Debug \
             -destination 'platform=macOS' -derivedDataPath "$derived" \
             -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES build-for-testing
           app="$derived/Build/Products/Debug/NotchGauge.app"
-          test -x "$app/Contents/MacOS/QuotaView"
-          test -x "$app/Contents/PlugIns/QuotaViewWidgetExtension.appex/Contents/MacOS/QuotaViewWidgetExtension"
-          test -x "$app/Contents/Helpers/QuotaViewActivityHook"
+          test -x "$app/Contents/MacOS/NotchGauge"
+          test -x "$app/Contents/PlugIns/NotchGaugeWidgetExtension.appex/Contents/MacOS/NotchGaugeWidgetExtension"
+          test -x "$app/Contents/Helpers/NotchGaugeActivityHook"

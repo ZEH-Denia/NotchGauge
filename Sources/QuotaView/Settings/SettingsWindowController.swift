@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class QuotaViewSettingsWindowController {
+final class NotchGaugeSettingsWindowController {
     private let store: CodexStatusStore
     private let preferences: AppPreferences
     private let activityRuntime: CodexActivityRuntime
@@ -29,7 +29,7 @@ final class QuotaViewSettingsWindowController {
             settingsWindowController.showWindow(nil)
             settingsWindowController.window?.makeKeyAndOrderFront(nil)
         } else {
-            let rootView = QuotaViewSettingsWindowRoot(
+            let rootView = NotchGaugeSettingsWindowRoot(
                 store: store,
                 preferences: preferences,
                 activityRuntime: activityRuntime,
@@ -39,7 +39,7 @@ final class QuotaViewSettingsWindowController {
             let hostingController = NSHostingController(
                 rootView: rootView
             )
-            let window = QuotaViewSettingsWindow(
+            let window = NotchGaugeSettingsWindow(
                 contentViewController: hostingController
             )
             window.title = preferences.copy.text(
@@ -72,7 +72,7 @@ final class QuotaViewSettingsWindowController {
     }
 }
 
-private struct QuotaViewSettingsWindowRoot: View {
+private struct NotchGaugeSettingsWindowRoot: View {
     @ObservedObject var store: CodexStatusStore
     @ObservedObject var preferences: AppPreferences
     @ObservedObject var activityRuntime: CodexActivityRuntime
@@ -162,7 +162,7 @@ enum SettingsWindowMetrics {
 }
 
 @MainActor
-final class QuotaViewSettingsWindow: NSWindow {
+final class NotchGaugeSettingsWindow: NSWindow {
     override func zoom(_ sender: Any?) {}
     override func toggleFullScreen(_ sender: Any?) {}
 }

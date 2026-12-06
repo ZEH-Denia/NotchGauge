@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class BoardRequestNavigationSmokeTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_790_888_000)

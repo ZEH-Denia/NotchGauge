@@ -3,8 +3,8 @@ import ApplicationServices
 import SQLite3
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 /// Hash-only accepted rollout replies settle exactly observed async questions.
 /// Fixtures never connect to the user's Codex or dispatch an answer.

@@ -2,10 +2,28 @@ import CryptoKit
 import Darwin
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class HookInstallerRoutingTests: XCTestCase {
+    func testExistingChannelKeepsApprovedHelperAndFreshChannelUsesForkName() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let channel = ActivityChannelIdentity.developmentBundleIdentifier
+        let current = base.appendingPathComponent("NotchGauge/Channels/" + channel)
+        let legacy = base.appendingPathComponent("QuotaView/Channels/" + channel)
+        XCTAssertEqual(ActivityChannelIdentity.channelDirectory(channel, base: base).path, current.path)
+        XCTAssertEqual(ActivityChannelIdentity.installedHelper(in: current).lastPathComponent, "NotchGaugeActivityHook")
+        try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+        let helper = legacy.appendingPathComponent("QuotaViewActivityHook")
+        let route = legacy.appendingPathComponent("ClaudeCodeRoute.json")
+        try Data().write(to: route)
+        XCTAssertEqual(ActivityChannelIdentity.channelDirectory(channel, base: base).path, legacy.path)
+        XCTAssertEqual(ActivityChannelIdentity.installedHelper(in: legacy, legacyRoute: route), helper)
+        try Data().write(to: helper)
+        XCTAssertEqual(ActivityChannelIdentity.installedHelper(in: legacy), helper)
+    }
+
     func testAutomaticRepairKeepsDefinitionAndOtherChannelsStable() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -89,7 +107,7 @@ final class HookInstallerRoutingTests: XCTestCase {
         XCTAssertFalse(installedCommands.contains(legacy))
         XCTAssertTrue(installedCommands.contains(other))
         XCTAssertTrue(installedCommands.contains(untouched))
-        XCTAssertEqual(try Data(contentsOf: installer.hooksURL.appendingPathExtension("quotaview-backup")), before)
+        XCTAssertEqual(try Data(contentsOf: installer.hooksURL.appendingPathExtension("notchgauge-backup")), before)
         try installer.uninstall()
         let remaining = commands(in: try readObject(installer.hooksURL))
         XCTAssertTrue(remaining.contains(other))
@@ -268,7 +286,7 @@ final class HookInstallerRoutingTests: XCTestCase {
         }
         XCTAssertEqual(try Data(contentsOf: installer.hooksURL), foreignRevision)
         XCTAssertFalse(FileManager.default.fileExists(atPath:
-            installer.hooksURL.appendingPathExtension("quotaview-backup").path))
+            installer.hooksURL.appendingPathExtension("notchgauge-backup").path))
         _ = try installer.install()
         XCTAssertTrue(commands(in: try readObject(installer.hooksURL)).contains("/another-app/observer"))
     }
@@ -399,7 +417,7 @@ final class HookInstallerRoutingTests: XCTestCase {
     private func actualBuiltHelper() throws -> URL {
         let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let url = packageRoot.appendingPathComponent(".build/debug/QuotaViewActivityHook")
+        let url = packageRoot.appendingPathComponent(".build/debug/NotchGaugeActivityHook")
         guard FileManager.default.isExecutableFile(atPath: url.path) else {
             throw XCTSkip("The isolated helper integration fixture requires the built SwiftPM helper.")
         }

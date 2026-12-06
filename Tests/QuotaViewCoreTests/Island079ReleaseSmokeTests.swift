@@ -3,8 +3,8 @@ import Combine
 import MetalKit
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class Island079ReleaseSmokeTests: XCTestCase {
     func testSystemLevelFeedbackRequiresAChangeOnTheSameDevice() {
@@ -155,6 +155,77 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         display.visible = false
         board.update(display, reduceMotion: true)
         XCTAssertFalse(board.presentsLiveSystemContent)
+    }
+
+    @MainActor
+    func testMusicNotificationPublishesNewTitleAndArtworkWithoutPolling() async throws {
+        func track(_ title: String, color: NSColor) throws -> IslandMediaTrack {
+            let canvas = try XCTUnwrap(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            canvas.setFillColor(color.cgColor)
+            canvas.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(canvas.makeImage()))
+            let artwork = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            return .init(title: title, artist: nil, playing: true, processIdentifier: 42,
+                         bundleIdentifier: "com.apple.music", parentApplicationBundleIdentifier: nil,
+                         artworkData: artwork.base64EncodedString())
+        }
+
+        let (updates, continuation) = AsyncStream<IslandMediaTrack?>.makeStream()
+        var reads = 0
+        var visible = true
+        let playback = IslandMediaPlayback(trackUpdates: { updates }, readTrack: {
+            reads += 1
+            return nil
+        })
+        let task = Task { await playback.watch { visible } }
+        defer { task.cancel(); continuation.finish() }
+
+        let first = try track("First", color: .red)
+        let next = try track("Next", color: .cyan)
+        XCTAssertNotEqual(first.artworkData, next.artworkData)
+        for value in [first, next] {
+            let previousArtwork = playback.artwork
+            continuation.yield(value)
+            let deadline = ContinuousClock.now + .milliseconds(500)
+            while playback.track != value, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(playback.track, value)
+            XCTAssertNotNil(playback.artwork)
+            XCTAssertFalse(playback.artwork === previousArtwork)
+        }
+        XCTAssertEqual(reads, 0)
+
+        // A stream event delivered after hiding the island must not replace its state.
+        visible = false
+        continuation.yield(first)
+        continuation.finish()
+        await task.value
+        XCTAssertEqual(playback.track, next)
+        XCTAssertEqual(reads, 0)
+    }
+
+    @MainActor
+    func testMusicNotificationFailureFallsBackToPolling() async {
+        let (updates, continuation) = AsyncStream<IslandMediaTrack?>.makeStream()
+        continuation.finish()
+        var reads = 0
+        let playback = IslandMediaPlayback(trackUpdates: { updates }, readTrack: {
+            reads += 1
+            return .init(title: "Fallback", artist: nil, playing: true, processIdentifier: nil,
+                         bundleIdentifier: "com.apple.music", parentApplicationBundleIdentifier: nil, artworkData: nil)
+        })
+        let task = Task { await playback.watch { true } }
+        let deadline = ContinuousClock.now + .milliseconds(500)
+        while playback.track == nil, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        task.cancel()
+        await task.value
+        XCTAssertEqual(reads, 1)
+        XCTAssertEqual(playback.track?.title, "Fallback")
     }
 
     func testWaveformRetriesWhenThePlayersAudioProcessRegistersLate() async {
@@ -509,6 +580,8 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             board.media.setMusicAppsOnly(true)
             XCTAssertEqual(board.compactMediaTrack, allowed ? track : nil, source)
             if !allowed { XCTAssertEqual(board.compactWidth, idleWidth, source) }
+            board.media.setMusicAppsOnly(false)
+            XCTAssertEqual(board.compactMediaTrack, track, source)
         }
     }
 
@@ -599,15 +672,13 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             }
             let path = try XCTUnwrap(shell.animation(forKey: "path") as? CABasicAnimation)
             let timing = try XCTUnwrap(path.timingFunction)
-            XCTAssertEqual(path.duration, IslandSurfaceMotion.duration)
+            XCTAssertEqual(path.duration, AppPreferences.IslandExpansionSpeed.medium.duration)
             var entrance = [Float](repeating: 0, count: 2)
             var exit = entrance
             timing.getControlPoint(at: 1, values: &entrance)
             timing.getControlPoint(at: 2, values: &exit)
-            XCTAssertEqual(CGFloat(entrance[0] + exit[0]), 1, accuracy: 0.001)
-            XCTAssertLessThan(entrance[0], 0.25)
-            XCTAssertEqual(entrance[1], 0)
-            XCTAssertEqual(exit[1], 1)
+            XCTAssertEqual(entrance[0], entrance[1], accuracy: 0.001)
+            XCTAssertEqual(exit[0], exit[1], accuracy: 0.001)
             for host in hosts {
                 let opacity = try XCTUnwrap(host.layer?.animation(forKey: "opacity") as? CABasicAnimation)
                 let position = try XCTUnwrap(host.layer?.animation(forKey: "transform") as? CABasicAnimation)
@@ -637,6 +708,106 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         XCTAssertTrue(hosts.allSatisfy { $0.layer?.animationKeys()?.isEmpty ?? true })
         XCTAssertEqual(board.taskMediaControlsHeight, 0)
         XCTAssertEqual(board.hiddenMenuBarLayout.height, 0)
+    }
+
+    @MainActor
+    func testIslandExpansionSpeedPersistsAndFallsBackToMedium() throws {
+        let suite = "NotchGaugeTests.expansionSpeed.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.islandExpansionSpeed, .medium)
+        for speed in AppPreferences.IslandExpansionSpeed.allCases {
+            preferences.islandExpansionSpeed = speed
+            XCTAssertEqual(AppPreferences(defaults: defaults).islandExpansionSpeed, speed)
+        }
+        defaults.set("unknown", forKey: "island.expansionSpeed")
+        XCTAssertEqual(AppPreferences(defaults: defaults).islandExpansionSpeed, .medium)
+    }
+
+    @MainActor
+    func testUsagePageAndMeasuredHeightSwitchWithTheirContour() throws {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+        display.islandMaterial = .classic
+        board.update(display, reduceMotion: false)
+        board.preview()
+        let surface = IslandNotchSurface(state: board)
+        surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+        surface.update(state: board, animated: false)
+        let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+
+        board.openUsage()
+        surface.update(state: board, animated: true)
+        XCTAssertEqual(surface.targetRect.height, board.expandedHeight)
+        XCTAssertEqual(shell.animation(forKey: "path")?.duration, 0.38)
+
+        board.updateUsageHeight(290)
+        surface.update(state: board, animated: true)
+        XCTAssertEqual(surface.targetRect.height, board.headerHeight + 290)
+        let retarget = try XCTUnwrap(shell.animation(forKey: "path"))
+        XCTAssertGreaterThan(retarget.duration, 0)
+        XCTAssertLessThan(retarget.duration, 0.38, "A measured height uses the remaining time")
+
+        board.closeUsage()
+        surface.update(state: board, animated: true)
+        XCTAssertEqual(surface.targetRect.height, board.expandedHeight)
+        XCTAssertEqual(shell.animation(forKey: "path")?.duration, 0.38)
+
+        surface.update(state: board, animated: false)
+        XCTAssertNil(shell.animation(forKey: "path"))
+        XCTAssertFalse(board.usageTransitionActive)
+    }
+
+    @MainActor
+    func testAllSpeedsApplyToUsageViewportAndIslandInBothMaterials() throws {
+        _ = NSApplication.shared
+        for material in AppPreferences.IslandMaterial.allCases {
+            for speed in AppPreferences.IslandExpansionSpeed.allCases {
+                let board = IslandBoardState()
+                var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+                display.islandMaterial = material
+                display.islandExpansionSpeed = speed
+                board.update(display, reduceMotion: false)
+                let surface = IslandNotchSurface(state: board)
+                defer { surface.stop() }
+                surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+                surface.update(state: board, animated: false)
+                let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+                let containers = surface.subviews.flatMap(\.subviews)
+                let expanded = try XCTUnwrap(containers.flatMap(\.subviews)
+                    .compactMap { $0 as? NSHostingView<IslandBoardView> }.first { !$0.rootView.compactContent })
+                let viewport = try XCTUnwrap(expanded.superview)
+                XCTAssertTrue(viewport.clipsToBounds)
+                XCTAssertNil(viewport.layer?.mask)
+
+                board.preview()
+                surface.update(state: board, animated: true)
+                XCTAssertEqual(shell.animation(forKey: "path")?.duration, speed.duration)
+                XCTAssertEqual(expanded.layer?.animation(forKey: "opacity")?.duration, speed.duration)
+
+                board.openUsage()
+                surface.update(state: board, animated: true)
+                XCTAssertEqual(viewport.layer?.animation(forKey: "bounds")?.duration, speed.duration)
+                XCTAssertEqual(viewport.layer?.animation(forKey: "position")?.duration, speed.duration)
+                XCTAssertEqual(viewport.bounds.height, surface.targetRect.height)
+                XCTAssertEqual(viewport.bounds.maxY, surface.bounds.height)
+                let commits = surface.layoutCommitCount
+                surface.update(state: board, animated: true)
+                XCTAssertEqual(surface.layoutCommitCount, commits)
+
+                board.closeUsage()
+                surface.update(state: board, animated: true)
+                XCTAssertTrue(board.usageTransitionActive)
+                surface.update(state: board, animated: true)
+                XCTAssertTrue(board.usageTransitionActive, "Unchanged refresh preserves the outgoing usage page")
+                XCTAssertEqual(viewport.layer?.animation(forKey: "bounds")?.duration, speed.duration)
+                surface.update(state: board, animated: false)
+                XCTAssertFalse(board.usageTransitionActive)
+                XCTAssertNil(viewport.layer?.animation(forKey: "bounds"))
+            }
+        }
     }
 
     @MainActor

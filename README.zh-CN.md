@@ -54,7 +54,9 @@ open .xcode-derived/Build/Products/Debug/NotchGauge.app
 
 安装 [CMake](https://cmake.org/download/) 后，运行 `./scripts/build-app.sh --preview --dmg`。Universal DMG 和 SHA-256 校验文件会生成在 `dist/`。省略 `--dmg` 可生成 ZIP。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验包内的 App 和 Widget。
 
-预发布包采用临时签名，尚无 Apple 公证票据。生成公证 DMG 时，设置 `CODESIGN_IDENTITY` 为 Developer ID Application 签名身份、`NOTCHGAUGE_TEAM_ID` 为 Apple 团队 ID、`NOTARY_PROFILE` 为本机 notarytool 配置，再运行 `./scripts/build-app.sh --dmg`。发行版的 Bundle ID 为 `com.zeh.notchgauge`。新版通过 GitHub Releases 获取。
+预发布包采用临时签名，尚无 Apple 公证票据。生成公证 DMG 时，设置 `CODESIGN_IDENTITY` 为 Developer ID Application 签名身份、`NOTCHGAUGE_TEAM_ID` 为 Apple 团队 ID、`NOTARY_PROFILE` 为本机 notarytool 配置，再运行 `./scripts/build-app.sh --dmg`。发行版的 Bundle ID 为 `com.zeh.notchgauge`。从 1.0.2 Build 2 或更早版本升级时，需从 GitHub Releases 手动安装一次 1.1.0 或后续正式版。默认仅手动检查。可在「设置」的「关于」中选择每次启动时、每天或每周检查。每天和每周可指定本地时间，每周还可选择星期几。定时检查在应用运行时执行。自动下载并安装默认关闭，可在选择自动检查频率后单独开启。
+
+预览包与正式更新通道隔离。制作临时签名的正式 DMG 使用 `./scripts/build-app.sh --adhoc --dmg`。发布者在保存了 NotchGauge 更新密钥的 Mac 上运行 `swift package resolve` 和 `./scripts/generate-appcast.sh dist v1.1.0`，将示例标签替换为当前标签。获准通过应用内渠道分发的版本，在完成所需签名和公证检查后，将 `appcast.xml`、对应的原名安装包和校验文件上传至同一 GitHub Release。清单优先选用 DMG，只有 ZIP 时使用 ZIP。
 
 ## 上游与许可证
 

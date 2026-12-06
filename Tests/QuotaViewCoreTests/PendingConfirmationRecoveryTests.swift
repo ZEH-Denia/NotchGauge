@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class PendingConfirmationRecoveryTests: XCTestCase {
     private let date = Date(timeIntervalSince1970: 1_790_888_000)
@@ -518,7 +518,7 @@ final class PendingConfirmationRecoveryTests: XCTestCase {
         let model = IslandLiveStore(); start(model)
         func scoped(_ method: String, _ params: [String: Any], _ epoch: UInt64, id: Any? = nil) -> Data {
             var value = try! JSONSerialization.jsonObject(with: json(method, params, id: id)) as! [String: Any]
-            value["_quotaViewConnectionEpoch"] = epoch
+            value["_notchGaugeConnectionEpoch"] = epoch
             return try! JSONSerialization.data(withJSONObject: value)
         }
         model.receive(scoped("item/commandExecution/requestApproval", ["threadId": "dsh", "turnId": "turn", "itemId": "epoch-A",
