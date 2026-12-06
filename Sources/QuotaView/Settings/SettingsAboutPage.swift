@@ -62,14 +62,7 @@ extension SettingsView {
             settingsSection(copy.text("软件更新", "Software updates")) {
                 NativeSettingsCard {
                     if updateController.availability == .available {
-                        NativeSettingsRow(title: copy.text("自动检查更新", "Automatically check for updates"),
-                            subtitle: copy.text("每 24 小时；安装前确认。", "Every 24 hours; confirm before installing."),
-                            symbol: "clock.arrow.circlepath") {
-                            Toggle(copy.text("自动检查更新", "Automatically check for updates"), isOn: Binding(
-                                get: { updateController.automaticallyChecksForUpdates },
-                                set: { updateController.setAutomaticallyChecksForUpdates($0) }))
-                                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
-                        }
+                        updatePreferences
                         NativeSettingsDivider()
                         HStack {
                             Spacer(minLength: 0)
@@ -108,6 +101,53 @@ extension SettingsView {
         }
     }
 
+    @ViewBuilder
+    private var updatePreferences: some View {
+        let frequency = updateController.schedule.frequency
+        let frequencyTitle = copy.text("检查频率", "Check frequency")
+        NativeSettingsRow(title: frequencyTitle, symbol: "clock.arrow.circlepath") {
+            SettingsValueMenu(title: frequencyTitle, selection: $updateController.schedule.frequency,
+                options: [(.manual, copy.text("仅手动", "Manual only")),
+                          (.launch, copy.text("每次启动时", "At launch")),
+                          (.daily, copy.text("每天", "Daily")),
+                          (.weekly, copy.text("每周", "Weekly"))])
+        }
+        if frequency == .weekly {
+            NativeSettingsDivider()
+            let weekdayTitle = copy.text("检查日", "Day of the week")
+            NativeSettingsRow(title: weekdayTitle, symbol: "calendar") {
+                SettingsValueMenu(title: weekdayTitle, selection: $updateController.schedule.weekday,
+                                  options: updateWeekdays)
+            }
+        }
+        if frequency == .daily || frequency == .weekly {
+            NativeSettingsDivider()
+            let timeTitle = copy.text("检查时间", "Check time")
+            NativeSettingsRow(title: timeTitle, symbol: "clock") {
+                DatePicker(timeTitle, selection: $updateController.schedule.time, displayedComponents: .hourAndMinute)
+                    .labelsHidden().controlSize(.small).fixedSize()
+            }
+        }
+        if frequency != .manual {
+            NativeSettingsDivider()
+            preferenceToggle(copy.text("自动下载并安装更新", "Automatically download and install updates"),
+                subtitle: copy.text("关闭后，发现新版本时会询问是否安装。", "When off, you’ll be asked before installing updates."),
+                symbol: "arrow.down.circle",
+                isOn: Binding(get: { updateController.automaticallyInstallsUpdates },
+                              set: updateController.setAutomaticallyInstallsUpdates))
+        }
+    }
+
+    private var updateWeekdays: [(Int, String)] {
+        var calendar = Calendar.current
+        calendar.locale = preferences.locale
+        let names = calendar.weekdaySymbols
+        return (0..<7).map { offset in
+            let index = (calendar.firstWeekday - 1 + offset) % 7
+            return (index + 1, names[index])
+        }
+    }
+
     private var updateCheckHelpText: String {
         if updateController.availability == .available {
             return copy.text(
@@ -124,10 +164,7 @@ extension SettingsView {
     private var updateStatusText: String {
         switch updateController.availability {
         case .available:
-            return copy.text(
-                "每 24 小时检查一次，安装前会询问。",
-                "Check every 24 hours and ask before installing."
-            )
+            return updateCheckHelpText
         case .debugBuild:
             return copy.text(
                 "调试版不支持在线更新。",

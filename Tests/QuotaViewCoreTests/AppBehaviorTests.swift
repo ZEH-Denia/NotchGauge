@@ -216,7 +216,7 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertEqual(adHoc.availability, .available)
     }
 
-    func testNotchGaugeUpdateFeedIsSignedAndChecksDaily() throws {
+    func testNotchGaugeUpdateFeedRequiresOptInAndSignatures() throws {
         let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: repo.appendingPathComponent("Support/Info.plist"))
@@ -225,12 +225,45 @@ final class AppBehaviorTests: XCTestCase {
         let environment = makeUpdateEnvironment(feedURLString: info["SUFeedURL"] as? String,
                                                 publicEDKey: info["SUPublicEDKey"] as? String)
         XCTAssertEqual(environment.availability, .available)
-        XCTAssertEqual(info["SUEnableAutomaticChecks"] as? Bool, true)
-        XCTAssertEqual(info["SUScheduledCheckInterval"] as? Int, 86_400)
-        XCTAssertEqual(info["SUAllowsAutomaticUpdates"] as? Bool, false)
+        XCTAssertEqual(info["SUEnableAutomaticChecks"] as? Bool, false)
+        XCTAssertEqual(info["SUAutomaticallyUpdate"] as? Bool, false)
+        XCTAssertEqual(info["SUAllowsAutomaticUpdates"] as? Bool, true)
+        XCTAssertNil(info["SUScheduledCheckInterval"])
         XCTAssertEqual(info["SURequireSignedFeed"] as? Bool, true)
         XCTAssertEqual(info["SUVerifyUpdateBeforeExtraction"] as? Bool, true)
         XCTAssertEqual(info["SUSignedFeedFailureExpirationInterval"] as? Int, 0)
+    }
+
+    func testAppUpdateScheduleUsesLocalTimeAndPersistsChoices() throws {
+        let suite = "NotchGauge.UpdateTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let monday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 10)))
+        var schedule = AppUpdateSchedule.load(from: defaults)
+        XCTAssertEqual(schedule.frequency, .manual)
+        XCTAssertNil(schedule.nextCheck(after: monday, calendar: calendar))
+        schedule.frequency = .launch
+        XCTAssertNil(schedule.nextCheck(after: monday, calendar: calendar))
+        schedule.frequency = .daily
+        schedule.minuteOfDay = 10 * 60 + 15
+        let today = monday.addingTimeInterval(900)
+        XCTAssertEqual(schedule.nextCheck(after: monday, calendar: calendar), today)
+        XCTAssertEqual(schedule.nextCheck(after: today, calendar: calendar), today.addingTimeInterval(86400))
+        schedule.frequency = .weekly
+        schedule.weekday = 4
+        XCTAssertEqual(schedule.nextCheck(after: monday, calendar: calendar), today.addingTimeInterval(2 * 86400))
+        schedule.save(to: defaults)
+        XCTAssertEqual(AppUpdateSchedule.load(from: defaults), schedule)
+    }
+
+    func testAppUpdateScheduleFollowsDaylightSavingTime() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        let saturday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, hour: 9)))
+        let daily = AppUpdateSchedule(frequency: .daily, minuteOfDay: 9 * 60)
+        XCTAssertEqual(daily.nextCheck(after: saturday, calendar: calendar), saturday.addingTimeInterval(23 * 3600))
     }
 
     func testAppUpdateEnvironmentRejectsUnsafeLaunchContexts() {
@@ -286,13 +319,13 @@ final class AppBehaviorTests: XCTestCase {
 
         XCTAssertEqual(controller.availability, .debugBuild)
         XCTAssertFalse(controller.canCheckForUpdates)
-        XCTAssertFalse(controller.automaticallyChecksForUpdates)
+        XCTAssertFalse(controller.automaticallyInstallsUpdates)
 
         controller.checkForUpdates()
-        controller.setAutomaticallyChecksForUpdates(true)
+        controller.setAutomaticallyInstallsUpdates(true)
 
         XCTAssertFalse(controller.canCheckForUpdates)
-        XCTAssertFalse(controller.automaticallyChecksForUpdates)
+        XCTAssertFalse(controller.automaticallyInstallsUpdates)
     }
 
     private func makeUpdateEnvironment(

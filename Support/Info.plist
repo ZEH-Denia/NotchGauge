@@ -50,11 +50,11 @@
 	<key>QuotaViewAppGroupIdentifier</key>
 	<string>$(QUOTAVIEW_APP_GROUP_ID)</string>
 	<key>SUAllowsAutomaticUpdates</key>
-	<false/>
+	<true/>
 	<key>SUAutomaticallyUpdate</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUFeedURL</key>
 	<string>https://github.com/ZEH-Denia/NotchGauge/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
@@ -67,8 +67,6 @@
 	<false/>
 	<key>SURequireSignedFeed</key>
 	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 </dict>

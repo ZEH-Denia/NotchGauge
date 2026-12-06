@@ -3604,15 +3604,40 @@
     "ko": "소프트웨어 업데이트",
     "es": "Actualizaciones de software"
   },
-  "Automatically check for updates": {
-    "ja": "アップデートを自動確認",
-    "ko": "업데이트 자동 확인",
-    "es": "Buscar actualizaciones automáticamente"
+  "Check frequency": {
+    "ja": "確認頻度",
+    "ko": "확인 주기",
+    "es": "Frecuencia de búsqueda"
   },
-  "Every 24 hours; confirm before installing.": {
-    "ja": "24時間ごとに確認。インストール前に確認します。",
-    "ko": "24시간마다 확인하며 설치 전에 확인을 요청합니다.",
-    "es": "Cada 24 horas; pide confirmación antes de instalar."
+  "Manual only": {
+    "ja": "手動のみ",
+    "ko": "수동으로만",
+    "es": "Solo manualmente"
+  },
+  "At launch": {
+    "ja": "起動時",
+    "ko": "시작할 때",
+    "es": "Al iniciar"
+  },
+  "Day of the week": {
+    "ja": "曜日",
+    "ko": "요일",
+    "es": "Día de la semana"
+  },
+  "Check time": {
+    "ja": "確認時刻",
+    "ko": "확인 시간",
+    "es": "Hora de búsqueda"
+  },
+  "Automatically download and install updates": {
+    "ja": "アップデートを自動的にダウンロードしてインストール",
+    "ko": "업데이트 자동 다운로드 및 설치",
+    "es": "Descargar e instalar actualizaciones automáticamente"
+  },
+  "When off, you’ll be asked before installing updates.": {
+    "ja": "オフの場合、インストール前に確認します。",
+    "ko": "끄면 업데이트 설치 전에 확인합니다.",
+    "es": "Si se desactiva, se pedirá confirmación antes de instalar."
   },
   "Check for Updates…": {
     "ja": "アップデートを確認…",
@@ -3643,11 +3668,6 @@
     "ja": "このビルドはオンライン更新に対応していません。",
     "ko": "이 빌드는 온라인 업데이트를 지원하지 않습니다.",
     "es": "Esta compilación no admite actualizaciones en línea."
-  },
-  "Check every 24 hours and ask before installing.": {
-    "ja": "24時間ごとに確認し、インストール前に確認を求めます。",
-    "ko": "24시간마다 확인하고 설치 전에 확인을 요청합니다.",
-    "es": "Busca cada 24 horas y pregunta antes de instalar."
   },
   "Online updates are unavailable in debug builds.": {
     "ja": "デバッグビルドではオンライン更新を利用できません。",
