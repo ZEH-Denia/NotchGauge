@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 private struct IslandBoardTaskRow: View {
     @Environment(\.appLanguage) private var appLanguage
@@ -62,64 +62,24 @@ struct IslandBoardView: View {
             else {
                 VStack(spacing: 0) {
                     header
-                    if state.showsUsage {
-                        usageFlow
-                    } else if let approval = state.approval {
-                        IslandApprovalView(task: approval.task, metadata: state.display?.sessionMetadata[approval.task.id],
-                            request: approval.request, metrics: state.approvalMetrics(request: approval.request),
-                            english: state.english, visible: !state.compact && state.display?.visible == true,
-                            playbackEnabled: state.display?.playbackEnabled == true, reduceMotion: state.reduceMotion,
-                            scrollLink: approvalScrollLink,
-                            draft: state.approvalDraftBinding(for: approval.request.id),
-                            onDecision: { requestID, decision in state.onConfirmation?(approval.task.id, requestID, decision) },
-                            onDismiss: { state.onDismissConfirmation?(approval.task.id, approval.request.id) },
-                            showsLocalDismiss: approval.request.canDismissLocally,
-                            onArchive: { state.onArchive?(approval.task.id) },
-                            progressEffect: state.display?.effect ?? .dropField, utilities: IslandUtilityActions(state: state))
-                            .id(approval.request.id)
-                    } else {
-                        ForEach(state.expandedSectionOrder, id: \.self) { section in
-                            switch section {
-                            case .media:
-                                taskMediaControls
-                            case .tasks:
-                                taskList
-                            case .menuBar:
-                                let layout = state.hiddenMenuBarLayout
-                                if layout.height > 0 {
-                                    IslandHiddenMenuBarStrip(items: state.hiddenMenuBarItems, layout: layout,
-                                        copy: AppCopy(language: state.language)) { state.onOpenHiddenMenuBarItem?($0) }
-                                        .padding(.leading, IslandVibeLayout.listInset)
-                                        .padding(.trailing, state.taskListTrailingInset)
-                                }
-                            }
+                    ZStack(alignment: .top) {
+                        if state.showsUsage || state.usageTransitionActive {
+                            usageFlow
+                                .opacity(state.showsUsage ? 1 : 0)
+                                .allowsHitTesting(state.showsUsage)
+                                .accessibilityHidden(!state.showsUsage)
+                                .transition(.opacity)
                         }
-                        IslandChromeFooter {
-                            HStack(spacing: 12) {
-                                HStack(spacing: 5) {
-                                    Text(state.text("\(state.visibleTasks.count) 个会话", "\(state.visibleTasks.count) sessions"))
-                                    if state.showsScrollRail { Image(systemName: "arrow.up.arrow.down") }
-                                }
-                                if let memory = state.memoryActivity {
-                                    HStack(spacing: 5) {
-                                        IslandSmallActivityOrb(visualState: .compactingContext,
-                                            playback: state.playback && !state.compact)
-                                        Text(state.text("记忆整理", "Memory consolidation"))
-                                    }
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .help(memory.label(english: state.english, language: state.language))
-                                    .accessibilityElement(children: .ignore)
-                                    .accessibilityLabel(memory.label(english: state.english, language: state.language))
-                                }
-                            }.lineLimit(1)
-                        } trailing: {
-                            Text(footerStatus).lineLimit(1).truncationMode(.tail)
-                                .modifier(IslandFooterLabel())
-                                .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
-                                .accessibilityHint(footerStatus)
-                            IslandUtilityActions(state: state)
+                        if !state.showsUsage || state.usageTransitionActive {
+                            taskPage
+                                .opacity(state.showsUsage ? 0 : 1)
+                                .allowsHitTesting(!state.showsUsage)
+                                .accessibilityHidden(state.showsUsage)
+                                .transition(.opacity)
                         }
                     }
+                    .animation(state.usageTransitionActive ? .linear(duration: state.expansionSpeed.duration) : nil,
+                               value: state.showsUsage)
                 }
             }
         }
@@ -175,6 +135,67 @@ struct IslandBoardView: View {
         .transaction { $0.animation = nil }
         .accessibilityHidden(compactContent ? !state.compact : state.compact)
     }
+    private var taskPage: some View {
+        VStack(spacing: 0) {
+            if let approval = state.approval {
+                IslandApprovalView(task: approval.task, metadata: state.display?.sessionMetadata[approval.task.id],
+                    request: approval.request, metrics: state.approvalMetrics(request: approval.request),
+                    english: state.english, visible: !state.compact && state.display?.visible == true,
+                    playbackEnabled: state.display?.playbackEnabled == true, reduceMotion: state.reduceMotion,
+                    scrollLink: approvalScrollLink,
+                    draft: state.approvalDraftBinding(for: approval.request.id),
+                    onDecision: { requestID, decision in state.onConfirmation?(approval.task.id, requestID, decision) },
+                    onDismiss: { state.onDismissConfirmation?(approval.task.id, approval.request.id) },
+                    showsLocalDismiss: approval.request.canDismissLocally,
+                    onArchive: { state.onArchive?(approval.task.id) },
+                    progressEffect: state.display?.effect ?? .dropField, utilities: IslandUtilityActions(state: state))
+                    .id(approval.request.id)
+            } else {
+                ForEach(state.expandedSectionOrder, id: \.self) { section in
+                    switch section {
+                    case .media:
+                        taskMediaControls
+                    case .tasks:
+                        taskList
+                    case .menuBar:
+                        let layout = state.hiddenMenuBarLayout
+                        if layout.height > 0 {
+                            IslandHiddenMenuBarStrip(items: state.hiddenMenuBarItems, layout: layout,
+                                copy: AppCopy(language: state.language)) { state.onOpenHiddenMenuBarItem?($0) }
+                                .padding(.leading, IslandVibeLayout.listInset)
+                                .padding(.trailing, state.taskListTrailingInset)
+                        }
+                    }
+                }
+                IslandChromeFooter {
+                    HStack(spacing: 12) {
+                        HStack(spacing: 5) {
+                            Text(state.text("\(state.visibleTasks.count) 个会话", "\(state.visibleTasks.count) sessions"))
+                            if state.showsScrollRail { Image(systemName: "arrow.up.arrow.down") }
+                        }
+                        if let memory = state.memoryActivity {
+                            HStack(spacing: 5) {
+                                IslandSmallActivityOrb(visualState: .compactingContext,
+                                    playback: state.playback && !state.compact)
+                                Text(state.text("记忆整理", "Memory consolidation"))
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .help(memory.label(english: state.english, language: state.language))
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(memory.label(english: state.english, language: state.language))
+                        }
+                    }.lineLimit(1)
+                } trailing: {
+                    Text(footerStatus).lineLimit(1).truncationMode(.tail)
+                        .modifier(IslandFooterLabel())
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityHint(footerStatus)
+                    IslandUtilityActions(state: state)
+                }
+            }
+        }
+    }
+
     private var taskList: some View {
         let layout = IslandTaskListLayout(taskIDs: state.visibleTasks.map(\.id),
             detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: state.rowHeights)
@@ -198,7 +219,7 @@ struct IslandBoardView: View {
                 .padding(.vertical, IslandVibeLayout.listVerticalInset)
                 .background(IslandTaskScrollConfiguration(
                     layout: layout,
-                    active: state.showsExpandedContent && state.display?.visible == true,
+                    active: state.showsExpandedContent && !state.showsUsage && state.display?.visible == true,
                     onVisibilityChange: { visibility = $0 }, link: scrollLink, viewportHeight: state.listHeight))
         }.scrollIndicators(.never)
         .frame(height: state.listHeight)
@@ -232,7 +253,7 @@ struct IslandBoardView: View {
                 contentWidth: state.expandedWidth - IslandVibeLayout.listInset * 2,
                 options: state.display?.usageOptions ?? .init(),
                 privacy: state.display?.privacyMode == true,
-                playbackEnabled: !state.compact && state.playback && !state.showsReset && !state.resetTransitionInFlight,
+                playbackEnabled: !state.compact && state.showsUsage && state.playback && !state.showsReset && !state.resetTransitionInFlight,
                 hidesTicket: state.resetTransitionInFlight, onReset: state.openReset,
                 utilities: IslandUtilityActions(state: state), maximumHeight: state.maximumPageHeight, onHeightChange: state.updateUsageHeight,
                 claudeUsage: state.display?.claudeUsage, antigravityUsage: state.display?.antigravityUsage,
@@ -246,36 +267,42 @@ struct IslandBoardView: View {
                 .animation(state.reduceMotion ? nil : .easeOut(duration: 0.22), value: state.showsReset)
                 .allowsHitTesting(!state.showsReset && !state.resetTransitionInFlight)
                 .accessibilityHidden(state.showsReset)
-            IslandResetPage(data: .init(snapshot: state.display?.privacyMode == true ? nil
-                    : state.effectiveUsageProvider == .claudeCode ? state.display?.claudeUsage?.presentation : state.display?.usageSnapshot),
-                usageState: state.effectiveUsageProvider == .claudeCode ? .current : state.display?.usageState ?? .loading,
-                english: state.english, playbackEnabled: !state.compact && state.playback && state.showsReset && !state.resetTransitionInFlight,
-                hidesTicket: state.resetTransitionInFlight, utilities: IslandUtilityActions(state: state), maximumHeight: state.maximumPageHeight, onHeightChange: state.updateResetHeight,
-                provider: state.effectiveUsageProvider, resetController: state.resetController,
-                ticketIsEmptyOverride: state.resetTicketIsEmpty,
-                isPresented: state.showsReset && !state.compact && !state.resetTransitionInFlight)
-                .frame(width: state.resetWidth, height: min(state.resetHeight, state.maximumPageHeight), alignment: .top)
-                .environment(\.islandGlassActive, !state.compact && state.showsReset)
-                .opacity(state.showsReset ? 1 : 0)
-                .animation(state.reduceMotion ? nil : .easeOut(duration: 0.24), value: state.showsReset)
-                .allowsHitTesting(state.showsReset && !state.resetTransitionInFlight)
-                .accessibilityHidden(!state.showsReset)
+            Group {
+                if state.showsReset || state.resetTransitionInFlight {
+                    IslandResetPage(data: .init(snapshot: state.display?.privacyMode == true ? nil
+                            : state.effectiveUsageProvider == .claudeCode ? state.display?.claudeUsage?.presentation : state.display?.usageSnapshot),
+                        usageState: state.effectiveUsageProvider == .claudeCode ? .current : state.display?.usageState ?? .loading,
+                        english: state.english, playbackEnabled: !state.compact && state.playback && state.showsReset && !state.resetTransitionInFlight,
+                        hidesTicket: state.resetTransitionInFlight, utilities: IslandUtilityActions(state: state), maximumHeight: state.maximumPageHeight, onHeightChange: state.updateResetHeight,
+                        provider: state.effectiveUsageProvider, resetController: state.resetController,
+                        ticketIsEmptyOverride: state.resetTicketIsEmpty,
+                        isPresented: state.showsReset && !state.compact && !state.resetTransitionInFlight)
+                        .frame(width: state.resetWidth, height: min(state.resetHeight, state.maximumPageHeight), alignment: .top)
+                        .environment(\.islandGlassActive, !state.compact && state.showsReset)
+                        .opacity(state.showsReset ? 1 : 0)
+                        .allowsHitTesting(state.showsReset && !state.resetTransitionInFlight)
+                        .accessibilityHidden(!state.showsReset)
+                        .transition(.opacity)
+                }
+            }.animation(state.reduceMotion ? nil : .easeOut(duration: 0.24), value: state.showsReset)
         }.frame(width: state.expandedWidth, height: min(max(state.usageHeight, state.resetHeight), state.maximumPageHeight), alignment: .top)
             .overlayPreferenceValue(IslandResetTicketAnchors.self) { anchors in
                 GeometryReader { proxy in
-                    // Keep the host mounted even while preferences are settling.
-                    IslandResetTicketFlightView(serial: state.resetTransitionSerial, toReset: state.showsReset,
-                        active: state.resetTransitionInFlight && !state.compact && state.display?.visible != false,
-                        source: anchors[.usage].map { proxy[$0] } ?? .zero,
-                        destination: anchors[.reset].map { proxy[$0] } ?? .zero,
-                        reduceMotion: state.reduceMotion, provider: state.effectiveUsageProvider,
-                        isEmpty: state.resetTicketIsEmpty, onStart: state.didStartResetTransition, onCompletion: state.finishResetTransition)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                    if let controller = state.resetController {
+                    if state.resetTransitionInFlight {
+                        // Keep the flight host mounted while its two anchors settle.
+                        IslandResetTicketFlightView(serial: state.resetTransitionSerial, toReset: state.showsReset,
+                            active: !state.compact && state.display?.visible != false,
+                            source: anchors[.usage].map { proxy[$0] } ?? .zero,
+                            destination: anchors[.reset].map { proxy[$0] } ?? .zero,
+                            reduceMotion: state.reduceMotion, provider: state.effectiveUsageProvider,
+                            isEmpty: state.resetTicketIsEmpty, onStart: state.didStartResetTransition, onCompletion: state.finishResetTransition)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    if state.showsReset, let controller = state.resetController {
                         IslandResetDustOverlay(controller: controller,
                             cardRect: anchors[.reset].map { proxy[$0] } ?? .zero,
-                            playbackEnabled: state.showsReset && !state.compact && state.playback
+                            playbackEnabled: !state.compact && state.playback
                                 && state.effectiveUsageProvider == .codex && !state.resetTransitionInFlight,
                             reduceMotion: state.reduceMotion)
                     }

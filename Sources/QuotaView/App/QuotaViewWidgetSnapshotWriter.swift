@@ -1,24 +1,24 @@
-#if canImport(QuotaViewWidgetContract)
-import QuotaViewWidgetContract
+#if canImport(NotchGaugeWidgetContract)
+import NotchGaugeWidgetContract
 #endif
 
 import Foundation
 import OSLog
-import QuotaViewCore
+import NotchGaugeCore
 import WidgetKit
 
-struct QuotaViewWidgetSnapshotProjector {
+struct NotchGaugeWidgetSnapshotProjector {
     func makeSnapshot(
         presentation: CurrentCodexPresentation?,
         isAvailable: Bool,
         localeIdentifier: String,
         now: Date
-    ) -> QuotaViewWidgetSnapshot {
+    ) -> NotchGaugeWidgetSnapshot {
         guard isAvailable, let presentation else {
-            return QuotaViewWidgetSnapshot(
+            return NotchGaugeWidgetSnapshot(
                 generatedAt: now,
                 expiresAt: now.addingTimeInterval(
-                    QuotaViewWidgetConfiguration.snapshotLifetime
+                    NotchGaugeWidgetConfiguration.snapshotLifetime
                 ),
                 updatedAt: nil,
                 localeIdentifier: localeIdentifier,
@@ -33,10 +33,10 @@ struct QuotaViewWidgetSnapshotProjector {
         let metricFormatter = WidgetMetricFormatter(
             localeIdentifier: localeIdentifier
         )
-        return QuotaViewWidgetSnapshot(
+        return NotchGaugeWidgetSnapshot(
             generatedAt: now,
             expiresAt: now.addingTimeInterval(
-                QuotaViewWidgetConfiguration.snapshotLifetime
+                NotchGaugeWidgetConfiguration.snapshotLifetime
             ),
             updatedAt: presentation.lastUpdatedAt,
             localeIdentifier: localeIdentifier,
@@ -151,7 +151,7 @@ private struct WidgetMetricFormatter {
 }
 
 @MainActor
-final class QuotaViewWidgetSnapshotWriter {
+final class NotchGaugeWidgetSnapshotWriter {
     typealias ContainerURLProvider = (String) -> URL?
     typealias TimelineReloader = (String) -> Void
 
@@ -162,14 +162,14 @@ final class QuotaViewWidgetSnapshotWriter {
     }
 
     private static let logger = Logger(
-        subsystem: "com.quotaview.menubar",
+        subsystem: "com.zeh.notchgauge",
         category: "widget-snapshot"
     )
 
     private let appGroupIdentifier: String
     private let containerURLProvider: ContainerURLProvider
     private let timelineReloader: TimelineReloader
-    private let projector: QuotaViewWidgetSnapshotProjector
+    private let projector: NotchGaugeWidgetSnapshotProjector
     private var lastReloadAt: Date?
     private var lastReloadSignature: ReloadSignature?
     private var didLogUnavailableContainer = false
@@ -184,8 +184,8 @@ final class QuotaViewWidgetSnapshotWriter {
         timelineReloader: @escaping TimelineReloader = {
             WidgetCenter.shared.reloadTimelines(ofKind: $0)
         },
-        projector: QuotaViewWidgetSnapshotProjector =
-            QuotaViewWidgetSnapshotProjector()
+        projector: NotchGaugeWidgetSnapshotProjector =
+            NotchGaugeWidgetSnapshotProjector()
     ) {
         self.appGroupIdentifier =
             appGroupIdentifier ?? Self.configuredAppGroupIdentifier
@@ -233,7 +233,7 @@ final class QuotaViewWidgetSnapshotWriter {
     }
 
     private func reloadTimelineIfNeeded(
-        for snapshot: QuotaViewWidgetSnapshot,
+        for snapshot: NotchGaugeWidgetSnapshot,
         now: Date
     ) {
         let signature = ReloadSignature(
@@ -242,7 +242,7 @@ final class QuotaViewWidgetSnapshotWriter {
             provider: snapshot.provider
         )
         let reloadInterval =
-            QuotaViewWidgetConfiguration.minimumTimelineReloadInterval
+            NotchGaugeWidgetConfiguration.minimumTimelineReloadInterval
         let intervalElapsed = lastReloadAt.map {
             now.timeIntervalSince($0) >= reloadInterval
         } ?? true
@@ -253,7 +253,7 @@ final class QuotaViewWidgetSnapshotWriter {
 
         lastReloadAt = now
         lastReloadSignature = signature
-        timelineReloader(QuotaViewWidgetConfiguration.kind)
+        timelineReloader(NotchGaugeWidgetConfiguration.kind)
     }
 
     private func logUnavailableContainerOnce() {
@@ -268,8 +268,8 @@ final class QuotaViewWidgetSnapshotWriter {
 
     private static var configuredAppGroupIdentifier: String {
         Bundle.main.object(
-            forInfoDictionaryKey: "QuotaViewAppGroupIdentifier"
+            forInfoDictionaryKey: "NotchGaugeAppGroupIdentifier"
         ) as? String
-            ?? QuotaViewWidgetConfiguration.defaultAppGroupIdentifier
+            ?? NotchGaugeWidgetConfiguration.defaultAppGroupIdentifier
     }
 }

@@ -1,9 +1,9 @@
 import Darwin
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
-import QuotaViewActivityHookSupport
+@testable import NotchGauge
+@testable import NotchGaugeCore
+import NotchGaugeActivityHookSupport
 
 final class GrokBugFixSmokeTests: XCTestCase {
     private var root: URL!

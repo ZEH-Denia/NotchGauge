@@ -1,6 +1,6 @@
 import Foundation
 
-/// Official Claude Code subscription windows captured by the QuotaView status line.
+/// Official Claude Code subscription windows captured by the NotchGauge status line.
 public struct ClaudeCodeRateLimits: Equatable, Sendable {
     public struct Window: Equatable, Sendable {
         public let usedPercent: Double
@@ -46,7 +46,7 @@ public struct ClaudeCodeRateLimits: Equatable, Sendable {
 /// Daily token totals and list-price estimates from local Claude Code transcripts.
 public struct ClaudeCodeUsageSummary: Equatable, Sendable {
     public struct Day: Equatable, Sendable {
-        /// UTC midnight carrying the local calendar day, matching QuotaView's day charts.
+        /// UTC midnight carrying the local calendar day, matching NotchGauge's day charts.
         public let date: Date
         public let tokens: Int64
         /// Nil when any token on that day belongs to a model without a published price.

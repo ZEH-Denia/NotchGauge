@@ -1,6 +1,6 @@
 import MetalKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 enum IslandCardCompletionPhase: Equatable {
     case resting, filling, wave

@@ -458,7 +458,7 @@ public actor CodexDesktopIPCClient {
             }
             await self?.connectionEnded(epoch: run)
         }
-        let data = try await request(method: "initialize", version: 0, params: ["clientType": .string("quotaview")])
+        let data = try await request(method: "initialize", version: 0, params: ["clientType": .string("notchgauge")])
         let result = try DesktopIPCJSON.decode(data, limit: configuration.maximumFrameBytes)
         guard let id = result["clientId"]?.string, !id.isEmpty, started, run == epoch else { throw CodexDesktopIPCError.invalidMessage }
         clientID = id; initialized = true

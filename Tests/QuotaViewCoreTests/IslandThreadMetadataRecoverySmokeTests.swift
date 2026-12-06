@@ -1,10 +1,10 @@
 import Foundation
 import XCTest
 import SQLite3
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 #if SWIFT_PACKAGE
-@testable import QuotaViewActivityHookSupport
+@testable import NotchGaugeActivityHookSupport
 #endif
 
 @MainActor
@@ -96,8 +96,8 @@ final class IslandThreadMetadataRecoverySmokeTests: XCTestCase {
             (.claude(id), .claudeCode, "claude://claude.ai/epitaxy/local_" + text, "com.anthropic.claudefordesktop"),
             (.cursor(id), .cursor, "cursor.composer:" + text, "com.todesktop.230313mzl4w4u92"),
             (.devin(text), .devinDesktop, "vscode-cascade-editor:/cascade-devin-acp/devin-cli/" + text, "com.exafunction.windsurf"),
-            (.dsh(text), .dsh, "quotaview-dsh-row://session/" + text, "com.deepseek.dsh"),
-            (.antigravity(id), .antigravity, "quotaview-antigravity-row://session/" + text, "com.google.antigravity")
+            (.dsh(text), .dsh, "notchgauge-dsh-row://session/" + text, "com.deepseek.dsh"),
+            (.antigravity(id), .antigravity, "notchgauge-antigravity-row://session/" + text, "com.google.antigravity")
         ]
         for (target, provider, expected, bundle) in rows {
             for status in IslandTaskStatus.allCases {
@@ -297,11 +297,13 @@ final class IslandThreadMetadataRecoverySmokeTests: XCTestCase {
             let archive = try IslandConversationEditor.package(for: client, in: temp)
             XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
             let manifest = try JSONSerialization.jsonObject(with: Data(contentsOf: temp.appendingPathComponent("extension/package.json"))) as? [String: Any]
+            XCTAssertEqual(manifest?["publisher"] as? String, "notchgauge")
+            XCTAssertEqual(manifest?["displayName"] as? String, "NotchGauge Session Navigation")
             XCTAssertEqual(manifest?["activationEvents"] as? [String], ["onUri"])
             XCTAssertEqual(manifest?["extensionKind"] as? [String], ["ui"])
             let config = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: temp.appendingPathComponent("extension/navigation.json")))
             XCTAssertEqual(config["scheme"], client.scheme)
-            XCTAssertEqual(config["support"], client.support.path)
+            XCTAssertEqual(config["support"], client.support(legacy: false).path)
             let actual = try String(contentsOf: temp.appendingPathComponent("extension/extension.js"), encoding: .utf8)
             XCTAssertEqual(actual, IslandConversationEditor.handler)
         }

@@ -1,5 +1,5 @@
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class BrandAnnouncementTests: XCTestCase {
     func testEachEligibleReleaseGetsItsOwnReminder() {

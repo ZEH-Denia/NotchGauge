@@ -40,6 +40,51 @@ struct IslandMediaTrack: Decodable, Equatable, Sendable {
 private actor IslandMediaAdapter {
     static let shared = IslandMediaAdapter()
 
+    private struct StreamEvent: Decodable {
+        let track: IslandMediaTrack?
+        private enum CodingKeys: String, CodingKey { case type, diff, payload }
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            guard try fields.decode(String.self, forKey: .type) == "data",
+                  try fields.decode(Bool.self, forKey: .diff) == false else {
+                throw DecodingError.dataCorruptedError(forKey: .type, in: fields, debugDescription: "Expected a full media snapshot")
+            }
+            let payload = try? fields.decodeIfPresent(IslandMediaTrack.self, forKey: .payload)
+            track = payload.flatMap { $0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        }
+    }
+
+    func trackUpdates() -> AsyncStream<IslandMediaTrack?> {
+        let (stream, continuation) = AsyncStream<IslandMediaTrack?>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let pipe = Pipe()
+        // Players may publish the title just before the artwork. Coalesce that
+        // short burst and use full snapshots so a skipped update cannot lose art.
+        guard let process = launch(["stream", "--no-diff", "--debounce=60", "--allow-missing-title"], output: pipe) else {
+            continuation.finish()
+            return stream
+        }
+        let reader = Task.detached(priority: .utility) {
+            defer { continuation.finish() }
+            let decoder = JSONDecoder()
+            do {
+                for try await line in pipe.fileHandleForReading.bytes.lines {
+                    guard !Task.isCancelled else { return }
+                    guard line.utf8.count <= 16_000_000,
+                          let event = try? decoder.decode(StreamEvent.self, from: Data(line.utf8)) else { continue }
+                    if case .terminated = continuation.yield(event.track) { return }
+                }
+            } catch {
+                // The consumer switches to polling when the stream ends.
+            }
+        }
+        continuation.onTermination = { _ in
+            reader.cancel()
+            if process.isRunning { process.terminate() }
+        }
+        return stream
+    }
+
     func currentTrack() -> IslandMediaTrack? {
         guard let data = invoke(["get"]),
               let track = try? JSONDecoder().decode(IslandMediaTrack.self, from: data),
@@ -56,7 +101,7 @@ private actor IslandMediaAdapter {
         _ = invoke(["send", String(command)])
     }
 
-    private func invoke(_ arguments: [String]) -> Data? {
+    private func launch(_ arguments: [String], output: Pipe) -> Process? {
         guard let resources = Bundle.main.resourceURL else { return nil }
         let script = resources.appendingPathComponent("mediaremote-adapter.pl")
         let packagedFramework = Bundle.main.privateFrameworksURL?
@@ -68,14 +113,18 @@ private actor IslandMediaAdapter {
               let framework else { return nil }
 
         let process = Process()
-        let pipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
         process.arguments = [script.path, framework.path] + arguments
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = pipe
+        process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return nil }
+        return process
+    }
 
+    private func invoke(_ arguments: [String]) -> Data? {
+        let pipe = Pipe()
+        guard let process = launch(arguments, output: pipe) else { return nil }
         let timeout = DispatchWorkItem {
             if process.isRunning { process.terminate() }
         }
@@ -94,21 +143,41 @@ final class IslandMediaPlayback: ObservableObject {
     private(set) var artwork: NSImage?
     var onPlaybackChange: (() -> Void)?
     private let readTrack: () async -> IslandMediaTrack?
+    private let trackUpdates: (() async -> AsyncStream<IslandMediaTrack?>)?
+    private var watchID = 0
+    private var receivesLiveUpdates = false
+    private var latestSnapshot: IslandMediaTrack?
 
-    init(readTrack: (() async -> IslandMediaTrack?)? = nil) {
+    init(trackUpdates: (() async -> AsyncStream<IslandMediaTrack?>)? = nil,
+         readTrack: (() async -> IslandMediaTrack?)? = nil) {
         self.readTrack = readTrack ?? { await IslandMediaAdapter.shared.currentTrack() }
+        self.trackUpdates = trackUpdates ?? (readTrack == nil ? { await IslandMediaAdapter.shared.trackUpdates() } : nil)
     }
 
     func setMusicAppsOnly(_ value: Bool) {
         guard value != musicAppsOnly else { return }
         musicAppsOnly = value
-        if track?.isAllowed(musicAppsOnly: value) == false { updateTrack(nil) }
+        updateTrack(latestSnapshot)
     }
 
     func watch(while canPoll: () -> Bool) async {
-        while !Task.isCancelled && canPoll() {
-            await refresh(while: canPoll)
-            guard canPoll() else { return }
+        guard !Task.isCancelled, canPoll() else { return }
+        watchID &+= 1
+        let id = watchID
+        receivesLiveUpdates = false
+        defer { if id == watchID { receivesLiveUpdates = false } }
+        if let trackUpdates {
+            for await next in await trackUpdates() {
+                guard !Task.isCancelled, id == watchID, canPoll() else { return }
+                receivesLiveUpdates = true
+                updateTrack(next)
+            }
+            guard id == watchID else { return }
+            receivesLiveUpdates = false
+        }
+        while !Task.isCancelled && id == watchID && canPoll() {
+            await refresh { id == self.watchID && canPoll() }
+            guard id == watchID, canPoll() else { return }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
         }
     }
@@ -116,16 +185,20 @@ final class IslandMediaPlayback: ObservableObject {
     func send(_ command: Int) async {
         guard let track, track.isAllowed(musicAppsOnly: musicAppsOnly) else { return }
         await IslandMediaAdapter.shared.send(command, expectedTrack: track, musicAppsOnly: musicAppsOnly)
-        await refresh()
+        if !receivesLiveUpdates {
+            await refresh { !self.receivesLiveUpdates }
+        }
     }
 
-    private func refresh(while canApply: () -> Bool = { true }) async {
+    private func refresh(while canApply: () -> Bool) async {
         let next = await readTrack()
         guard !Task.isCancelled, canApply() else { return }
-        updateTrack(next.flatMap { $0.isAllowed(musicAppsOnly: musicAppsOnly) ? $0 : nil })
+        updateTrack(next)
     }
 
-    func updateTrack(_ next: IslandMediaTrack?) {
+    func updateTrack(_ snapshot: IslandMediaTrack?) {
+        latestSnapshot = snapshot
+        let next = snapshot.flatMap { $0.isAllowed(musicAppsOnly: musicAppsOnly) ? $0 : nil }
         guard track != next else { return }
         let playbackChanged = (track?.playing == true) != (next?.playing == true)
         if next?.artworkData != track?.artworkData || next?.bundleIdentifier != track?.bundleIdentifier {

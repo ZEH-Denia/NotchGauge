@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
-@testable import QuotaView
+@testable import NotchGaugeCore
+@testable import NotchGauge
 
 final class CodexRateLimitResetTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)

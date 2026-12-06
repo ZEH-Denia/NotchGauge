@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class NativeAgentDSHPluginTests: XCTestCase {
     func testAcknowledgedEventsDrainAndRetainNamespacesWithoutPrivateContent() async throws {

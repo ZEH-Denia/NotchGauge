@@ -104,7 +104,7 @@ actor IslandSystemHardware {
 
     func watchVolume(_ receive: @escaping @MainActor @Sendable (IslandSystemLevel?, ContinuousClock.Instant) -> Void) async {
         let (changes, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let queue = DispatchQueue(label: "com.quotaview.system-volume")
+        let queue = DispatchQueue(label: "com.zeh.notchgauge.system-volume")
         let listener: AudioObjectPropertyListenerBlock = { _, _ in signal.yield(()) }
         let system = AudioObjectID(kAudioObjectSystemObject)
         var outputAddress = Self.outputDeviceProperty
@@ -230,7 +230,7 @@ actor IslandSystemHardware {
 
 @MainActor
 final class IslandSystemControls: ObservableObject {
-    private static let logger = Logger(subsystem: "com.quotaview.island", category: "SystemHUD")
+    private static let logger = Logger(subsystem: "com.zeh.notchgauge.island", category: "SystemHUD")
     struct Feedback: Equatable {
         let kind: IslandSystemLevelKind
         let value: Double

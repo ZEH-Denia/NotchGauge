@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // Usage stays inside the notch; charts reuse the menu's quota/cost data contracts.
 // The pointer tracks the fixed 53.677 × 32 pt plane, never the transformed

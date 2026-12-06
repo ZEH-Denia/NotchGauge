@@ -1,6 +1,6 @@
 import AppKit
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class IslandScreenSelectionTests: XCTestCase {
     @MainActor func testIslandWindowJoinsDesktopSpacesWithoutJoiningFullScreen() throws {

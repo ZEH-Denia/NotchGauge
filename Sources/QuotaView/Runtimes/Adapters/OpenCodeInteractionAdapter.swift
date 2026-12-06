@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Holds a request only while its originating OpenCode client, session and turn can answer it.
 @MainActor

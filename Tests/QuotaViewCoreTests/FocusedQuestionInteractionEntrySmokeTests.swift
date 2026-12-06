@@ -2,8 +2,8 @@ import Combine
 import Foundation
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 @MainActor
 final class FocusedQuestionInteractionEntrySmokeTests: XCTestCase {

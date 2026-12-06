@@ -62,7 +62,7 @@ struct NativeQuotaClient {
         try Task.checkCancellation()
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("QuotaView", forHTTPHeaderField: "User-Agent")
+        request.setValue("NotchGauge", forHTTPHeaderField: "User-Agent")
         for (key, value) in headers {
             guard value.rangeOfCharacter(from: .controlCharacters) == nil else { throw URLError(.userAuthenticationRequired) }
             request.setValue(value, forHTTPHeaderField: key)

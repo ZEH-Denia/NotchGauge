@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Display names belong to the thread. An asynchronous fallback belongs to the
 /// execution which requested it, including the generation of a legacy turn.

@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 
 struct CodexActivityRenderState: Equatable {
     let taskIdentity: CodexActivityTaskIdentity?

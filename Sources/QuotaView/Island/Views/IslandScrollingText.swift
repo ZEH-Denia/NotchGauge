@@ -3,7 +3,7 @@ import CoreText
 import SwiftUI
 
 extension NSAttributedString.Key {
-    static let islandInlineImage = NSAttributedString.Key("QuotaView.islandInlineImage")
+    static let islandInlineImage = NSAttributedString.Key("NotchGauge.islandInlineImage")
 }
 
 // Text luminance is encoded in RGB, never by blending white over its backdrop.

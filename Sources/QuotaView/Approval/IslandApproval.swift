@@ -861,7 +861,7 @@ struct IslandApprovalView: View {
         }
         if isDSH { codexJumpMessage = text("请切换到对应的 DSH 客户端处理", "Switch to the corresponding DSH client"); return }
         if isClaude {
-            // Claude Code may run in any terminal or IDE; QuotaView cannot identify its window.
+            // Claude Code may run in any terminal or IDE; NotchGauge cannot identify its window.
             codexJumpMessage = text("请切换到运行 Claude Code 的终端处理", "Switch to the terminal running Claude Code"); return
         }
         if request.provider != .codex {

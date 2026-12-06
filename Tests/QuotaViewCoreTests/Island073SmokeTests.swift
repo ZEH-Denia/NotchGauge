@@ -3,8 +3,8 @@ import Foundation
 import Metal
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class Island073SmokeTests: XCTestCase {
     @MainActor

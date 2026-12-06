@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 private struct SettingsReorderDragItem: Codable, Transferable {
     let id: String
-    static let contentType = UTType(exportedAs: "com.quotaview.settings-reorder-item", conformingTo: .data)
+    static let contentType = UTType(exportedAs: "com.zeh.notchgauge.settings-reorder-item", conformingTo: .data)
 
     static var transferRepresentation: some TransferRepresentation {
         CodableRepresentation(contentType: contentType)

@@ -3,11 +3,11 @@ import Darwin
 import Foundation
 import OSLog
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 private let diagnosticLogger = Logger(
-    subsystem: "com.quotaview.menubar",
+    subsystem: "com.zeh.notchgauge",
     category: "CodexActivityHook"
 )
 

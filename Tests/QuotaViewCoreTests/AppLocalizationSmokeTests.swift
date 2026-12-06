@@ -1,6 +1,6 @@
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class AppLocalizationSmokeTests: XCTestCase {
     func testSystemLanguageResolutionAndStableIdentifiers() {

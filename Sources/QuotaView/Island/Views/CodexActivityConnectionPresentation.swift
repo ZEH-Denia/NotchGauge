@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 
 enum CodexActivityConnectionStatus: Equatable {

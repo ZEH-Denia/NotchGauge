@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import os
-import QuotaViewCore
+import NotchGaugeCore
 
 
 typealias CodexActivityDeliveryHandler = @Sendable (
@@ -39,7 +39,7 @@ final class CodexActivityUnixBridge: @unchecked Sendable {
     private let authenticationToken: String
     private let installationIdentifier: String
     private let queue = DispatchQueue(
-        label: "com.duoasa.QuotaView.codex-activity-bridge",
+        label: "com.zeh.notchgauge.codex-activity-bridge",
         qos: .utility
     )
     // Instances can hand off the same socket path. Serialize the bind/unlink pair
@@ -317,7 +317,7 @@ final class CodexActivityFileBridge: @unchecked Sendable {
     private let authenticationToken: String
     private let installationIdentifier: String
     private let queue = DispatchQueue(
-        label: "com.duoasa.QuotaView.codex-activity-file-bridge",
+        label: "com.zeh.notchgauge.codex-activity-file-bridge",
         qos: .utility
     )
     // All file state and asynchronous acknowledgements are confined to queue.
@@ -574,6 +574,26 @@ private func authenticationTokensMatch(
 enum ActivityChannelIdentity {
     static let distributionBundleIdentifier = "com.zeh.notchgauge"
     static let developmentBundleIdentifier = "com.quotaview.development073"
+
+    static let helperName = "NotchGaugeActivityHook"
+    static let legacyHelperName = "QuotaViewActivityHook"
+
+    static func installedHelper(in directory: URL, legacyRoute: URL? = nil) -> URL {
+        let old = directory.appendingPathComponent(legacyHelperName)
+        let current = directory.appendingPathComponent(helperName)
+        if FileManager.default.fileExists(atPath: old.path) { return old }
+        if let legacyRoute, !FileManager.default.fileExists(atPath: current.path),
+           FileManager.default.fileExists(atPath: legacyRoute.path) { return old }
+        return current
+    }
+
+    static func channelDirectory(_ channel: String, base: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) -> URL {
+        let path = "Channels/" + channel
+        let current = base.appendingPathComponent("NotchGauge/" + path)
+        let old = base.appendingPathComponent("QuotaView/" + path)
+        if channel != distributionBundleIdentifier && FileManager.default.fileExists(atPath: old.path) { return old }
+        return current
+    }
 
     static func supportFolder(for bundleIdentifier: String?) -> String {
         switch bundleIdentifier {

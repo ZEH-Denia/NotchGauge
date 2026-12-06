@@ -1,16 +1,17 @@
 #include "Shared.xcconfig"
 
 PRODUCT_NAME = NotchGauge
-EXECUTABLE_NAME = QuotaView
-PRODUCT_MODULE_NAME = QuotaView
-QUOTAVIEW_APP_BUNDLE_ID = com.quotaview.development073
-PRODUCT_BUNDLE_IDENTIFIER = $(QUOTAVIEW_APP_BUNDLE_ID)
-QUOTAVIEW_APP_DISPLAY_NAME = NotchGauge
+EXECUTABLE_NAME = NotchGauge
+PRODUCT_MODULE_NAME = NotchGauge
+NOTCHGAUGE_APP_BUNDLE_ID = com.quotaview.development073
+PRODUCT_BUNDLE_IDENTIFIER = $(NOTCHGAUGE_APP_BUNDLE_ID)
+NOTCHGAUGE_APP_DISPLAY_NAME = NotchGauge
 MARKETING_VERSION = 1.1.0
-CURRENT_PROJECT_VERSION = 348
+CURRENT_PROJECT_VERSION = 352
 
-QUOTAVIEW_APP_GROUP_ID = BUUH229D5Q.com.quotaview.development073.shared
-QUOTAVIEW_WIDGET_BUNDLE_ID = com.quotaview.development073.widget
+NOTCHGAUGE_APP_GROUP_ID = group.com.zeh.notchgauge
+NOTCHGAUGE_APP_GROUP_ID[config=Debug] = $(DEVELOPMENT_TEAM).com.quotaview.development073.shared
+NOTCHGAUGE_WIDGET_BUNDLE_ID = com.quotaview.development073.widget
 
 GENERATE_INFOPLIST_FILE = NO
 INFOPLIST_FILE = Support/Info.plist
@@ -18,6 +19,7 @@ INFOPLIST_FILE = Support/Info.plist
 ENABLE_APP_SANDBOX = NO
 ENABLE_HARDENED_RUNTIME = YES
 REGISTER_APP_GROUPS = YES
+REGISTER_APP_GROUPS[config=Debug] = NO
 CODE_SIGN_ENTITLEMENTS = Support/QuotaView.entitlements
 CODE_SIGN_ENTITLEMENTS[config=Debug] = Support/QuotaViewDevelopment.entitlements
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks

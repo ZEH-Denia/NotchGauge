@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 /// Bundled Figma snapshots replace the settings page's live shader previews.

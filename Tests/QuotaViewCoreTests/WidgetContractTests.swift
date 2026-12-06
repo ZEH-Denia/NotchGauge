@@ -1,12 +1,12 @@
 import Foundation
 import XCTest
-@testable import QuotaViewWidgetContract
+@testable import NotchGaugeWidgetContract
 
 final class WidgetContractTests: XCTestCase {
-    func testDefaultAppGroupUsesDeveloperTeamPrefix() {
+    func testDefaultAppGroupUsesNotchGaugeDistributionGroup() {
         XCTAssertEqual(
-            QuotaViewWidgetConfiguration.defaultAppGroupIdentifier,
-            "BUUH229D5Q.com.quotaview.shared"
+            NotchGaugeWidgetConfiguration.defaultAppGroupIdentifier,
+            "group.com.zeh.notchgauge"
         )
     }
 
@@ -121,7 +121,7 @@ final class WidgetContractTests: XCTestCase {
             )
         }
 
-        let unknown = QuotaViewWidgetSnapshot(
+        let unknown = NotchGaugeWidgetSnapshot(
             schemaVersion: 99,
             generatedAt: now,
             expiresAt: now.addingTimeInterval(900),
@@ -156,8 +156,8 @@ final class WidgetContractTests: XCTestCase {
 
     private func makeSnapshot(
         now: Date
-    ) -> QuotaViewWidgetSnapshot {
-        QuotaViewWidgetSnapshot(
+    ) -> NotchGaugeWidgetSnapshot {
+        NotchGaugeWidgetSnapshot(
             generatedAt: now,
             expiresAt: now.addingTimeInterval(900),
             updatedAt: now,

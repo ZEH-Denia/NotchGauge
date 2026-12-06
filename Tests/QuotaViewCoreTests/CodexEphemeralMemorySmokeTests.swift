@@ -1,8 +1,8 @@
 import Foundation
 import SQLite3
 import XCTest
-@testable import QuotaViewCore
-@testable import QuotaView
+@testable import NotchGaugeCore
+@testable import NotchGauge
 
 final class CodexEphemeralMemorySmokeTests: XCTestCase {
     private let now = Date()

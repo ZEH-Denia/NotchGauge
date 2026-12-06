@@ -2,8 +2,8 @@ import Darwin
 import Foundation
 import XCTest
 import os
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexActivityBridgeLifecycleTests: XCTestCase {
     private let token = "isolated-token"

@@ -1,6 +1,6 @@
 import AppKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 
 private extension CodexActivityVisualState {
     var activityShowsOperationSweep: Bool {

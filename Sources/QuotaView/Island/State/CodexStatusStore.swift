@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 @MainActor
@@ -24,7 +24,7 @@ final class CodexStatusStore: ObservableObject {
     private let projector: CurrentCodexPresentationProjector
     private let diagnostics: UserDefaults
     private let demoExecutor: any QuotaActionExecutor
-    private let widgetSnapshotWriter: QuotaViewWidgetSnapshotWriter
+    private let widgetSnapshotWriter: NotchGaugeWidgetSnapshotWriter
     private weak var preferences: AppPreferences?
     private var pollingTask: Task<Void, Never>?
     private var isPolling = false
@@ -50,7 +50,7 @@ final class CodexStatusStore: ObservableObject {
             CurrentCodexPresentationProjector(),
         demoExecutor: any QuotaActionExecutor =
             DemoQuotaActionExecutor(),
-        widgetSnapshotWriter: QuotaViewWidgetSnapshotWriter? = nil,
+        widgetSnapshotWriter: NotchGaugeWidgetSnapshotWriter? = nil,
         sleepForPolling: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         proxyClientFactory: @escaping @Sendable (ProxyConfiguration) -> CodexAppServerClient = {
             CodexAppServerClient(proxyConfiguration: $0)
@@ -82,7 +82,7 @@ final class CodexStatusStore: ObservableObject {
         self.projector = projector
         self.demoExecutor = demoExecutor
         self.widgetSnapshotWriter =
-            widgetSnapshotWriter ?? QuotaViewWidgetSnapshotWriter()
+            widgetSnapshotWriter ?? NotchGaugeWidgetSnapshotWriter()
         self.preferences = preferences
 
         if let preferences {
@@ -135,12 +135,12 @@ final class CodexStatusStore: ObservableObject {
 
     var accessibilityStatus: String {
         if let errorMessage {
-            return "QuotaView：\(errorMessage)"
+            return "NotchGauge：\(errorMessage)"
         }
         if let snapshot {
             return "Codex \(snapshot.availability.displayName)，剩余 \(snapshot.remainingPercent)%"
         }
-        return "QuotaView 正在连接"
+        return "NotchGauge 正在连接"
     }
 
     var hasCurrentCodexStatus: Bool {

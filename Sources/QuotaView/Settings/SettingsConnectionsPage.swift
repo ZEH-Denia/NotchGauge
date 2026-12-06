@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 extension SettingsView {
@@ -114,8 +114,8 @@ extension SettingsView {
             NativeSettingsDivider()
             NativeSettingsConnectionDetails(copy: copy, isExpanded: detailsExpanded) {
                 NativeSettingsNote(text: copy.text(
-                    "任务与用量来自本机 Codex。任务事件通过 Hook 补充，首次使用需在 Codex 中授权。停用只移除 QuotaView 的 Hook。",
-                    "Tasks and usage come from local Codex. Hooks provide additional task events and require authorization in Codex on first use. Disabling removes only QuotaView hooks."
+                    "任务与用量来自本机 Codex。任务事件通过 Hook 补充，首次使用需在 Codex 中授权。停用只移除 NotchGauge 的 Hook。",
+                    "Tasks and usage come from local Codex. Hooks provide additional task events and require authorization in Codex on first use. Disabling removes only NotchGauge hooks."
                 ), horizontalPadding: 0)
                 VStack(alignment: .leading, spacing: 10) {
                     LabeledContent(copy.text("Hook 配置目录", "Hook Configuration Directory"),
@@ -198,11 +198,11 @@ extension SettingsView {
     private var codexActivityActionHelp: String {
         switch activityRuntime.hookConnectionStatus {
         case .installedNeedsRestart, .awaitingTrust:
-            copy.text("通过 Codex 授权 QuotaView 的任务事件 Hook。", "Authorize QuotaView task event Hooks through Codex.")
+            copy.text("通过 Codex 授权 NotchGauge 的任务事件 Hook。", "Authorize NotchGauge task event Hooks through Codex.")
         case .awaitingFirstEvent, .connected:
             copy.text("停用 Hook，App Server 连接继续工作。", "Disable Hooks; the App Server connection keeps working.")
         case .notInstalled, .abnormal:
-            copy.text("检查并维护 QuotaView Hook，不更改其他 Hook。", "Check and maintain QuotaView Hooks while preserving other Hooks.")
+            copy.text("检查并维护 NotchGauge Hook，不更改其他 Hook。", "Check and maintain NotchGauge Hooks while preserving other Hooks.")
         }
     }
 

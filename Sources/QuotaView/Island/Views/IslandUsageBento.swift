@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
-import QuotaViewCore
-#if canImport(QuotaViewWidgetContract)
-import QuotaViewWidgetContract
+import NotchGaugeCore
+#if canImport(NotchGaugeWidgetContract)
+import NotchGaugeWidgetContract
 #endif
 
 // The badge and the capsule's leading semicircle share the same center.
@@ -698,7 +698,16 @@ struct IslandUsageBento: View {
                         activityButtons(grid, size: size)
                     } else {
                         activityCanvas(grid, size: size)
-                            .accessibilityRepresentation { activityButtons(grid, size: size) }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(text("Token 活动", "Token activity"))
+                            .accessibilityValue(activityReading(grid).map(activityAccessibilityLabel) ?? "")
+                            .accessibilityAdjustableAction { direction in
+                                let cells = grid.cells.prefix { !$0.future }
+                                guard let reading = activityReading(grid),
+                                      let index = cells.firstIndex(where: { $0.date == reading.date }) else { return }
+                                let adjacent = direction == .increment ? index + 1 : index - 1
+                                if cells.indices.contains(adjacent) { selectedActivity = cells[adjacent].date }
+                            }
                     }
                     ZStack(alignment: .topLeading) {
                         ForEach(grid.months, id: \.column) { month in
@@ -756,16 +765,27 @@ struct IslandUsageBento: View {
         .onTapGesture { point in
             if let index = grid.cellIndex(at: point, size: size) { selectedActivity = grid.cells[index].date }
         }
-        .overlay(alignment: .topLeading) {
-            if let index = hoveredActivity, grid.cells.indices.contains(index) {
-                let column = grid.mode == .daily ? index / grid.rows : index
-                let row = grid.mode == .daily ? index % grid.rows : 0
-                Color.clear.frame(width: size, height: size)
-                    .anchorPreference(key: IslandChartHoverAnchor.self, value: .bounds) { $0 }
-                    .offset(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch)
-                    .allowsHitTesting(false)
-            }
+        .overlay(alignment: .topLeading) { activityHoverAnchor(grid, size: size) }
+    }
+
+    @ViewBuilder private func activityHoverAnchor(_ grid: IslandActivityHeatmap, size: CGFloat) -> some View {
+        if let index = hoveredActivity, grid.cells.indices.contains(index) {
+            let pitch = size + IslandActivityHeatmap.gap
+            let column = grid.mode == .daily ? index / grid.rows : index
+            let row = grid.mode == .daily ? index % grid.rows : 0
+            Color.clear.frame(width: size, height: size)
+                .anchorPreference(key: IslandChartHoverAnchor.self, value: .bounds) { $0 }
+                .offset(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch)
+                .allowsHitTesting(false)
         }
+    }
+
+    private func activityAccessibilityLabel(_ cell: IslandActivityHeatmap.Cell) -> String {
+        cell.date.formatted(date: .abbreviated, time: .omitted) + ": " + tokens(cell.tokens)
+    }
+
+    private func activityReading(_ grid: IslandActivityHeatmap) -> IslandActivityHeatmap.Cell? {
+        grid.cells.first { $0.date == selectedActivity && !$0.future } ?? grid.cells.last { !$0.future }
     }
 
     private func activityColor(_ grid: IslandActivityHeatmap, column: Int, row: Int, highlighted: Bool) -> Color {
@@ -793,14 +813,11 @@ struct IslandUsageBento: View {
                                 } else if hoveredActivity == index { hoveredActivity = nil }
                             }
                             .opacity(cell.future ? 0 : 1)
-                            .accessibilityLabel(cell.date.formatted(date: .abbreviated, time: .omitted) + ": " + tokens(cell.tokens))
-                            .anchorPreference(key: IslandChartHoverAnchor.self, value: .bounds) {
-                                hoveredActivity == index && (activityMode == .daily || row == 0) ? $0 : nil
-                            }
+                            .accessibilityLabel(activityAccessibilityLabel(cell))
                     }
                 }
             }
-        }
+        }.overlay(alignment: .topLeading) { activityHoverAnchor(grid, size: size) }
     }
 
     private func chartTooltip<Content: View>(anchor: Anchor<CGRect>?, height: CGFloat,

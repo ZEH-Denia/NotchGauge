@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 // Shared rhythm for detail pages; sidebar navigation keeps its own compact metrics.

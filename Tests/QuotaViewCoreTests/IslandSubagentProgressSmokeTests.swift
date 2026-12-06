@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class IslandSubagentProgressSmokeTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 200)

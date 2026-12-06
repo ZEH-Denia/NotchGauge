@@ -1,7 +1,7 @@
 import AppKit
 import CoreText
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class IslandSubagentMarqueeSmokeTests: XCTestCase {
     @MainActor

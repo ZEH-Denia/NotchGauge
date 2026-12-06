@@ -27,9 +27,9 @@
 必需检查和实际 `main` 的 CI。用户数据、开发身份、不可变发布资产和回滚
 约束继续生效。
 
-## 默认自动检查更新
+## 默认更新偏好
 
-2026-10-29 用户要求：后续 Release 包默认开启自动检查更新。macOS `SUEnableAutomaticChecks` 必须为 `true`，`scripts/build-app.sh` 必须验证最终包中的值；保持 24 小时周期、用户可关闭以及手动确认下载安装。已有用户偏好优先，不强制改写。此要求不等于任何版本的 Release 或 appcast 发布授权。
+从 NotchGauge 1.1.0 起默认手动检查。用户可以在「设置 → 关于」选择每次启动、每天或每周检查，也可以独立开启自动下载与安装。打包脚本验证默认偏好和签名要求，发布版本加入公开更新序列仍须遵循下方门禁。
 
 ## 版本身份与文档联动
 
@@ -51,23 +51,12 @@
   手写中英文正文被重复显示；
 - 删除 Release 后仍在 `VERSION_HISTORY.md` 保留“已撤回”记录，说明原因
   和替代版本，防止后续恢复问题版本；
-- 产品可见 Build Number 按 Marketing Version 独立计数：Marketing Version
-  变化时重置为 `Build 1`；Marketing Version 不变时，每个后续发布构建
-  必须递增，不得复用旧发布 Build Number。2026-10-12 用户要求每批开发版应用修改也递增产品 Build
-  和内部更新序号，Marketing Version 保持不变，开发 Bundle ID 与数据身份不变。每个发布构建
-  使用唯一 tag 和带 Build Number 的 ZIP；Marketing Version 是否升级由
-  用户明确决定。
-- Sparkle 使用的 `CFBundleVersion` / `CURRENT_PROJECT_VERSION` 是机器可读的
-  内部更新序号，必须跨 Marketing Version 单调递增，不能随产品可见 Build
-  归 1。产品可见 Build 使用 `QuotaViewDisplayBuildNumber` /
-  `QUOTAVIEW_DISPLAY_BUILD_NUMBER`；设置界面、tag、ZIP、Handoff 与版本历史
-  均使用产品可见 Build。App、Widget 和兼容 `Info.plist` 中的 Marketing
-  Version、内部更新序号与产品 Build 必须在同一任务内同步。
+- 从 NotchGauge 1.1.0 起，产品显示、发行文件名和 Git 标签采用独立的三段式版本号。后续版本使用 1.1.1、1.1.2 等递增版本。Git 标签加 `v` 前缀。
+- Sparkle 使用的 `CFBundleVersion` 和 `CURRENT_PROJECT_VERSION` 是机器可读的更新序号，升级三段式版本时仍单调递增。App、Widget 和兼容 `Info.plist` 均需同步。
 
 出现版本信息冲突时：
 
-1. 先以用户当前指令和生产代码中的 `CFBundleShortVersionString`、
-   `QuotaViewDisplayBuildNumber` 与 `CFBundleVersion` 为准；
+1. 先以用户当前指令和生产代码中的 `CFBundleShortVersionString` 与 `CFBundleVersion` 为准；
 2. 通过 GitHub Release/tag 和最终发布提交核实已经发生的发布事实；
 3. 在同一任务内修正 `VERSION_HISTORY.md` 与 `HANDOFF.md`；
 4. 不得把计划、候选包或尚未完成的 Release 写成已经发布；

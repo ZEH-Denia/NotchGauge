@@ -66,7 +66,7 @@ fi
 
 app="$stage/check/NotchGauge.app"
 info="$app/Contents/Info.plist"
-widget="$app/Contents/PlugIns/QuotaViewWidgetExtension.appex/Contents/Info.plist"
+widget="$app/Contents/PlugIns/NotchGaugeWidgetExtension.appex/Contents/Info.plist"
 codesign --verify --deep --strict "$app"
 signature="$(codesign -dv --verbose=4 "$app" 2>&1)"
 identity="$(value "$info" NotchGaugeUpdateSigningIdentity)"
@@ -83,7 +83,7 @@ fi
 for plist in "$info" "$widget"; do
     [[ "$(value "$plist" CFBundleShortVersionString)" == "$version" ]]
     [[ "$(value "$plist" CFBundleVersion)" == "$sequence" ]]
-    [[ "$(value "$plist" QuotaViewAppGroupIdentifier)" == "$group" ]]
+    [[ "$(value "$plist" NotchGaugeAppGroupIdentifier)" == "$group" ]]
 done
 [[ "$(value "$info" CFBundleIdentifier)" == "$account" ]]
 [[ "$(value "$widget" CFBundleIdentifier)" == "$account.widget" ]]

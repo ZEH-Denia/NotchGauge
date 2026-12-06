@@ -1,6 +1,6 @@
 import AppKit
 import ApplicationServices
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 extension SettingsView {
@@ -27,6 +27,8 @@ extension SettingsView {
             settingsSection(copy.text("布局与显示", "Layout and display")) {
                 NativeSettingsCard {
                     islandWidthSettings
+                    NativeSettingsDivider()
+                    expansionSpeedSettings
                     NativeSettingsDivider()
                     preferenceToggle(copy.text("悬停展开", "Open on hover"),
                         subtitle: copy.text("关闭后，点击灵动岛即可展开。", "When off, click the island to open it."),
@@ -106,6 +108,16 @@ extension SettingsView {
             SettingsValueMenu(title: title, selection: $preferences.codexActivityHiddenDelayAfterCompact,
                 options: stride(from: range.lowerBound, through: range.upperBound, by: AppPreferences.CodexActivityTiming.step)
                     .map { ($0, copy.text("\($0) 秒", "\($0) s")) })
+        }
+    }
+
+    private var expansionSpeedSettings: some View {
+        let title = copy.text("展开速度", "Expansion speed")
+        return NativeSettingsRow(title: title,
+            subtitle: copy.text("灵动岛与用量页共用此速度。", "Applies to the island and the usage page."),
+            symbol: "speedometer") {
+            SettingsValueMenu(title: title, selection: $preferences.islandExpansionSpeed,
+                options: AppPreferences.IslandExpansionSpeed.allCases.map { ($0, $0.title(copy)) })
         }
     }
 

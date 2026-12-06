@@ -1,6 +1,6 @@
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 extension NativeAgentInstaller {
     /// Called under the per-channel/provider installation lock. Only our exact
@@ -154,7 +154,7 @@ extension NativeAgentInstaller {
     }
 }
 
-/// Edits only QuotaView-owned command nodes. The client's JSONC comments,
+/// Edits only NotchGauge-owned command nodes. The client's JSONC comments,
 /// unknown settings and foreign hook bytes survive enable/disable operations.
 private struct DevinHookConfiguration {
     final class Node {

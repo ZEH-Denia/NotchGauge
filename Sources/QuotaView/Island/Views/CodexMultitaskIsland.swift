@@ -1,13 +1,13 @@
 import AppKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // A clipped text viewport, animated within the same jelly container as the
 // satellite shell. No per-frame timer or duplicate title copies are needed.
 final class CodexMultitaskMarqueeView: NSView {
     private let textLayer = CATextLayer()
     private static let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    private static let scrollKey = "quotaview.satellite.title-scroll"
+    private static let scrollKey = "notchgauge.satellite.title-scroll"
     private var scrollingEnabled = false
     private var reduceMotion = false
     private var layoutKey: LayoutKey?
@@ -438,6 +438,7 @@ struct CodexMultitaskDisplay: Equatable {
     var automaticPopupEnabled = true
     var automaticPopupDuration = AppPreferences.CodexActivityAutomaticPopupTiming.defaultDuration
     var expandedWidth = AppPreferences.IslandExpandedWidth.defaultValue
+    var islandExpansionSpeed: AppPreferences.IslandExpansionSpeed = .medium
     var islandFloatingUsageEnabled = false
     var islandOpenOnHover = true
     var showsCompactText = true

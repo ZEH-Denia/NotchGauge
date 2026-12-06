@@ -1,8 +1,8 @@
 import Foundation
 import SQLite3
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 @MainActor
 final class CodexFirstConnectionTests: XCTestCase {

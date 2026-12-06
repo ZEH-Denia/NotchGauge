@@ -153,7 +153,7 @@ public actor CodexSharedAppServerActivityClient {
         public static func isAutomaticDiscoveryDisabled(
             environment: [String: String]
         ) -> Bool {
-            environment["QUOTAVIEW_CODEX_SOCKET_DISABLED"] == "1"
+            (environment["NOTCHGAUGE_CODEX_SOCKET_DISABLED"] ?? environment["QUOTAVIEW_CODEX_SOCKET_DISABLED"]) == "1"
         }
 
         public static func defaultSocketURL(
@@ -387,8 +387,8 @@ public actor CodexSharedAppServerActivityClient {
             method: "initialize",
             params: [
                 "clientInfo": [
-                    "name": "quotaview",
-                    "title": "QuotaView",
+                    "name": "notchgauge",
+                    "title": "NotchGauge",
                     "version": configuration.clientVersion
                 ],
                 "capabilities": [

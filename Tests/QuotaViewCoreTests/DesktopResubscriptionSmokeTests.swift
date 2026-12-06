@@ -1,6 +1,6 @@
 import Foundation
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 import XCTest
 
 final class DesktopResubscriptionSmokeTests: XCTestCase {

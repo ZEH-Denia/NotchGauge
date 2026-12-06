@@ -17,17 +17,17 @@ private extension View {
     }
 }
 
-struct QuotaViewWidgetEntry: TimelineEntry {
+struct NotchGaugeWidgetEntry: TimelineEntry {
     let date: Date
-    let snapshot: QuotaViewWidgetSnapshot?
+    let snapshot: NotchGaugeWidgetSnapshot?
     let isPlaceholder: Bool
 }
 
-struct QuotaViewWidgetProvider: TimelineProvider {
+struct NotchGaugeWidgetProvider: TimelineProvider {
     func placeholder(
         in context: Context
-    ) -> QuotaViewWidgetEntry {
-        QuotaViewWidgetEntry(
+    ) -> NotchGaugeWidgetEntry {
+        NotchGaugeWidgetEntry(
             date: Date(),
             snapshot: nil,
             isPlaceholder: true
@@ -36,7 +36,7 @@ struct QuotaViewWidgetProvider: TimelineProvider {
 
     func getSnapshot(
         in context: Context,
-        completion: @escaping (QuotaViewWidgetEntry) -> Void
+        completion: @escaping (NotchGaugeWidgetEntry) -> Void
     ) {
         if context.isPreview {
             completion(placeholder(in: context))
@@ -47,15 +47,15 @@ struct QuotaViewWidgetProvider: TimelineProvider {
 
     func getTimeline(
         in context: Context,
-        completion: @escaping (Timeline<QuotaViewWidgetEntry>) -> Void
+        completion: @escaping (Timeline<NotchGaugeWidgetEntry>) -> Void
     ) {
         let now = Date()
         let entry = loadEntry(now: now)
         let earliestReload = now.addingTimeInterval(
-            QuotaViewWidgetConfiguration.minimumTimelineReloadInterval
+            NotchGaugeWidgetConfiguration.minimumTimelineReloadInterval
         )
         let latestReload = now.addingTimeInterval(
-            QuotaViewWidgetConfiguration.snapshotLifetime
+            NotchGaugeWidgetConfiguration.snapshotLifetime
         )
         let snapshotExpiry = entry.snapshot?.expiresAt ?? latestReload
         let reloadDate = min(
@@ -71,11 +71,11 @@ struct QuotaViewWidgetProvider: TimelineProvider {
         )
     }
 
-    private func loadEntry(now: Date) -> QuotaViewWidgetEntry {
+    private func loadEntry(now: Date) -> NotchGaugeWidgetEntry {
         let appGroupIdentifier = Bundle.main.object(
-            forInfoDictionaryKey: "QuotaViewAppGroupIdentifier"
+            forInfoDictionaryKey: "NotchGaugeAppGroupIdentifier"
         ) as? String
-            ?? QuotaViewWidgetConfiguration.defaultAppGroupIdentifier
+            ?? NotchGaugeWidgetConfiguration.defaultAppGroupIdentifier
         guard !appGroupIdentifier.isEmpty,
               let containerURL = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier:
@@ -85,14 +85,14 @@ struct QuotaViewWidgetProvider: TimelineProvider {
                 containerURL: containerURL
               ).read(now: now)
         else {
-            return QuotaViewWidgetEntry(
+            return NotchGaugeWidgetEntry(
                 date: now,
                 snapshot: nil,
                 isPlaceholder: false
             )
         }
 
-        return QuotaViewWidgetEntry(
+        return NotchGaugeWidgetEntry(
             date: now,
             snapshot: snapshot,
             isPlaceholder: false
@@ -100,13 +100,13 @@ struct QuotaViewWidgetProvider: TimelineProvider {
     }
 }
 
-struct QuotaViewWidgetView: View {
+struct NotchGaugeWidgetView: View {
     @Environment(\.accessibilityReduceMotion)
     private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.widgetFamily) private var family
 
-    let entry: QuotaViewWidgetEntry
+    let entry: NotchGaugeWidgetEntry
 
     private var copy: WidgetCopy {
         WidgetCopy(
@@ -675,14 +675,14 @@ private struct WidgetPalette {
 
     var logoAssetName: String {
         isDark
-            ? "QuotaViewWidgetLogoOnDark"
-            : "QuotaViewWidgetLogoOnLight"
+            ? "NotchGaugeWidgetLogoOnDark"
+            : "NotchGaugeWidgetLogoOnLight"
     }
 
     var clockAssetName: String {
         isDark
-            ? "QuotaViewWidgetClockOnDark"
-            : "QuotaViewWidgetClockOnLight"
+            ? "NotchGaugeWidgetClockOnDark"
+            : "NotchGaugeWidgetClockOnLight"
     }
 
     func quotaColor(_ remainingFraction: Double) -> Color {
@@ -817,17 +817,17 @@ private struct WidgetCopy {
 }
 
 @main
-struct QuotaViewUsageWidget: Widget {
+struct NotchGaugeUsageWidget: Widget {
     init() {
         AstaSansFontRegistrar.registerBundledFonts()
     }
 
     var body: some WidgetConfiguration {
         StaticConfiguration(
-            kind: QuotaViewWidgetConfiguration.kind,
-            provider: QuotaViewWidgetProvider()
+            kind: NotchGaugeWidgetConfiguration.kind,
+            provider: NotchGaugeWidgetProvider()
         ) { entry in
-            QuotaViewWidgetView(entry: entry)
+            NotchGaugeWidgetView(entry: entry)
         }
         .configurationDisplayName("NotchGauge")
         .description("Codex quota status at a glance.")

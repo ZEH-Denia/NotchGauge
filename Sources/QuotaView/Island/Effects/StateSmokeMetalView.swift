@@ -1,7 +1,7 @@
 import AppKit
 import MetalKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 import simd
 
 private extension CodexActivityVisualState {
@@ -77,7 +77,7 @@ private struct ActivityStateSmokeUniforms {
 let activityStateSmokeShaderSource: String = {
     #if SWIFT_PACKAGE
     let bundle = Bundle.main.resourceURL
-        .flatMap { Bundle(url: $0.appendingPathComponent("QuotaView_QuotaView.bundle")) }
+        .flatMap { Bundle(url: $0.appendingPathComponent("NotchGauge_NotchGauge.bundle")) }
         ?? Bundle.module
     #else
     let bundle = Bundle.main
@@ -149,7 +149,7 @@ private final class ActivityStateSmokePipelineCache {
         }
 
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.label = "QuotaView State Smoke"
+        descriptor.label = "NotchGauge State Smoke"
         descriptor.vertexFunction = vertex
         descriptor.fragmentFunction = fragment
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
