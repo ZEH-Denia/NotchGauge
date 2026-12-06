@@ -53,7 +53,7 @@ Developer ID 签名、公证或正式安装替换。交付说明分别记录源�
 自动触发。核对实际产物的 Marketing Version、产品 Build、内部序号、Universal
 `x86_64 arm64`、`AppIcon.icns`、`Assets.car` 和新增资源。版本来自
 `Configs/App.xcconfig`、App/Widget 配置及包内 Info.plist。
-正式发布还需签名、公证/Staple、动态库加载、解压启动、最终 SHA-256、
+正式发布还需临时签名、动态库加载、解压启动、最终 SHA-256、
 公开回下载及获准 appcast 的签名验证；编译通过不能替代这些证据。
 
 ## 文档与结果
