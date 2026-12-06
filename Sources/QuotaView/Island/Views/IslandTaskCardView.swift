@@ -1,7 +1,7 @@
 import AppKit
 import CoreText
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // Official Codex and Claude app icons retain their original transparent canvas.
 // Other providers reuse the brand assets from the connection list.

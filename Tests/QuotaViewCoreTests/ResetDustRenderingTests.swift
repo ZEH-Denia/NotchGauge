@@ -1,8 +1,8 @@
 import MetalKit
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 @MainActor
 final class ResetDustRenderingTests: XCTestCase {

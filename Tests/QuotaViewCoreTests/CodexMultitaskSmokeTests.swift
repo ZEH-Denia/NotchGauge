@@ -1,8 +1,8 @@
 import AppKit
 import CoreText
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 /// Bounded, local smoke coverage; no native connection, model request or UI automation.
 final class CodexMultitaskSmokeTests: XCTestCase {
@@ -286,7 +286,7 @@ final class CodexMultitaskSmokeTests: XCTestCase {
         XCTAssertEqual(glow.superview?.layer?.masksToBounds, false)
         XCTAssertGreaterThan(glow.frame.width, 104, "External glow has room around the clipped black capsule")
         let layers = try XCTUnwrap(glow.layer?.sublayers)
-        let key = "quotaview.activity.completion-glow.radius"
+        let key = "notchgauge.activity.completion-glow.radius"
         let breath = try XCTUnwrap(layers.first?.animation(forKey: key))
         XCTAssertEqual(breath.repeatCount, .infinity)
         XCTAssertEqual(layers.first?.shadowColor, CodexActivityIslandCompletionPalette.violet.cgColor)

@@ -250,7 +250,7 @@ private struct IslandResetDustView: NSViewRepresentable {
 }
 
 final class IslandResetDustHost: MTKView, MTKViewDelegate {
-    private static let logger = Logger(subsystem: "com.quotaview.menubar", category: "reset-dust")
+    private static let logger = Logger(subsystem: "com.zeh.notchgauge", category: "reset-dust")
     override var isOpaque: Bool { false }
     private var pipeline: MTLRenderPipelineState?
     private var commandQueue: MTLCommandQueue?

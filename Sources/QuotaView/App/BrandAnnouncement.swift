@@ -64,34 +64,9 @@ struct AnnouncementContent {
         let version = (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
             .flatMap { $0.isEmpty ? nil : VersionTransition(previous: nil, current: $0) }
         return Self(title: copy.text("更新与公告", "Updates & announcements"), version: version, sections: [
-            // 0.9.9 changes since public v0.9.7-build.1.
-            Section(id: "announcements", category: .announcement, items: [
-                Item(id: "open-source-and-website", title: copy.text("版本与官网说明", "Version and website"),
-                     body: copy.text("0.9.9 是 QuotaView 的最后一个开源版本，项目官网即将上线。", "0.9.9 is the last open-source version of QuotaView. The project’s official website is coming soon."))
-            ]),
-            Section(id: "highlights", category: .highlight, items: [
-                Item(id: "steps-and-plan-progress", title: copy.text("步骤与计划进度", "Current step and plan progress"),
-                     body: copy.text("Antigravity 卡片同步显示当前步骤，完成后切换为最终回答；Antigravity 与 Claude Code 接入多步骤计划进度条（步骤全勾后停在 95%，确认结束至 100%）。", "The Antigravity card shows the current step, then the final answer. Plans in Antigravity and Claude Code reach 95% when every step is checked off and 100% when the agent confirms completion.")),
-                Item(id: "single-question-replies", title: copy.text("岛内直答单题", "Answer a question from the island"),
-                     body: copy.text("Codex 桌面端已打开的单题可直接在灵动岛点选或输入答案，结果自动提交回原问题。", "For a single question open in Codex desktop, select an option or type an answer in the island. Your reply is submitted to the original question.")),
-                Item(id: "more-agent-approvals", title: copy.text("更多岛内审批", "More approvals in the island"),
-                     body: copy.text("DSH、Antigravity 与 OpenCode 支持岛内处理兼容单题与审批；Antigravity 网络命令可选授权范围，Devin 桌面端与 CLI 可分别开启单次审批。", "Handle supported single questions and approvals from DSH, Antigravity, and OpenCode in the island. Choose the permission scope for Antigravity network commands, and enable one-time approvals separately for Devin desktop and CLI.")),
-                Item(id: "native-provider-quotas", title: copy.text("多平台额度查询", "Quotas across providers"),
-                     body: copy.text("可直接查询 DeepSeek、Kimi Code、Gemini CLI、OpenCode Go、GitHub Copilot、Cursor 与 Devin 额度或余额，DSH 可沿用已有 DeepSeek 凭据。", "Check quotas or balances directly for DeepSeek, Kimi Code, Gemini CLI, OpenCode Go, GitHub Copilot, Cursor, and Devin. DSH can reuse your existing DeepSeek credentials."))
-            ]),
-            Section(id: "features", category: .feature, items: [
-                Item(id: "terminal-open-conversation", title: copy.text("终端「前往对话」", "Open the original terminal conversation"),
-                     body: copy.text("使用 Claude Code、Kimi Code、Gemini CLI、Copilot CLI 或 Devin CLI 时，可一键回到对应的 Terminal 标签页或 iTerm2 会话。", "With Claude Code, Kimi Code, Gemini CLI, Copilot CLI, or Devin CLI, return to the matching Terminal tab or iTerm2 session in one click.")),
-                Item(id: "antigravity-background-refresh", title: copy.text("Antigravity 后台刷新", "Antigravity background refresh"),
-                     body: copy.text("支持通过官方 agy 在后台刷新额度，缺少有效读数时显示为未知，修复离线记录误报剩余 100% 的问题。", "Refresh quotas in the background with the official agy tool. Missing readings are shown as unknown, fixing an issue where offline records showed 100% remaining."))
-            ]),
-            Section(id: "improvements", category: .improvement, items: [
-                Item(id: "agent-connection-management", title: copy.text("Agent 接入管理", "Manage agent connections"),
-                     body: copy.text("11 个 Agent 接入项统一开关与状态提示，支持整行拖动排序，并可在详情页分项检查任务、额度、审批与问答连接。", "All 11 agent entries have a connection switch and status indicator. Drag a row to reorder it, or open its details to check tasks, quotas, approvals, and replies individually.")),
-                Item(id: "replayed-questions-and-card-highlights", title: copy.text("问答与高亮修复", "Repeated questions and card highlights"),
-                     body: copy.text("修复 OpenCode 已答问题重复弹出、Codex 重连重现已答问题及后台完成卡片持续高亮的问题；多任务并行时高亮仅跟随当前选中卡片。", "Answered OpenCode questions no longer reappear, and reconnecting Codex no longer brings back answered questions. When several tasks run, only the selected card stays highlighted after a background task finishes.")),
-                Item(id: "quota-countdown-refresh", title: copy.text("局部刷新优化", "Quota countdown refresh"),
-                     body: copy.text("额度倒计时改为局部刷新，减少任务无变化时的重复绘制。", "Only the quota countdown refreshes when its timer ticks, reducing redraws while tasks stay unchanged."))
+            Section(id: "island", category: .highlight, items: [
+                Item(id: "compact-island", title: copy.text("灵动岛", "Island"),
+                     body: copy.text("收起时，灵动岛会随音乐和 AI 任务内容调整宽度。", "The compact island adjusts its width to the music and AI tasks on display."))
             ])
         ])
     }
@@ -103,7 +78,7 @@ struct BrandAnnouncementCampaign {
     let releaseBuilds: Set<String>
 
     // Each approved stable release has an independent acknowledgement.
-    static let current = Self(id: "brand-refresh-2026", releaseBuilds: ["102", "149", "158", "189", "238", "281"])
+    static let current = Self(id: "notchgauge", releaseBuilds: [])
     var storageKey: String { "announcement.\(id).acknowledgedBuilds" }
 
     func shouldPresent(build: String, acknowledged: Set<String>) -> Bool {
@@ -122,13 +97,6 @@ final class BrandAnnouncementController: NSObject, NSWindowDelegate {
     private var controller: NSWindowController?
     private var acknowledge: (() -> Void)?
 
-    static var isAvailable: Bool {
-        #if DEBUG
-        if Bundle.main.bundleIdentifier == "com.quotaview.development073" { return true }
-        #endif
-        return !BrandAnnouncementCampaign.current.releaseBuilds.isEmpty
-    }
-
     func presentOnLaunch(copy: AppCopy, bundle: Bundle = .main, defaults: UserDefaults = .standard) {
         #if DEBUG
         if bundle.bundleIdentifier == "com.quotaview.development073",
@@ -138,7 +106,7 @@ final class BrandAnnouncementController: NSObject, NSWindowDelegate {
         }
         #endif
         let campaign = BrandAnnouncementCampaign.current
-        guard bundle.bundleIdentifier == "com.quotaview.menubar",
+        guard bundle.bundleIdentifier == ActivityChannelIdentity.distributionBundleIdentifier,
               let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
               campaign.shouldPresent(build: build, acknowledged: Set(defaults.stringArray(forKey: campaign.storageKey) ?? []))
         else { return }
@@ -150,7 +118,7 @@ final class BrandAnnouncementController: NSObject, NSWindowDelegate {
 
     func showPreview(copy: AppCopy) {
         // Manual viewing never consumes either release's first-launch reminder.
-        present(copy: copy, preview: BrandAnnouncementCampaign.current.releaseBuilds.isEmpty, onDismiss: nil)
+        present(copy: copy, preview: false, onDismiss: nil)
     }
 
     private func present(copy: AppCopy, preview: Bool, onDismiss: (() -> Void)?) {
@@ -210,7 +178,7 @@ private enum BrandAnnouncementResources {
         let bundle = Bundle.main
         #endif
         // Load the original PNG directly, without asset-catalog or ICNS representations.
-        guard let url = bundle.url(forResource: "QuotaViewAppIcon", withExtension: "png"),
+        guard let url = bundle.url(forResource: "NotchGaugeAppIcon", withExtension: "png"),
               let image = NSImage(contentsOf: url) else {
             assertionFailure("Missing announcement PNG icon")
             return NSImage(size: NSSize(width: 64, height: 64))

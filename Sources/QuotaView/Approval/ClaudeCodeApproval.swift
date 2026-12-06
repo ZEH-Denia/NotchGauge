@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 /// Maps a Claude Code PermissionRequest onto the island's typed request model,
 /// and the island's chosen result back onto Claude Code's Hook decision.
@@ -63,7 +63,7 @@ enum ClaudeCodeApproval {
         if wire.kind == .questions {
             let answers = result["answers"].object ?? [:]
             guard !answers.isEmpty else {
-                return ["behavior": "deny", "message": "The user skipped these questions in QuotaView."]
+                return ["behavior": "deny", "message": "The user skipped these questions in NotchGauge."]
             }
             var mapped: [String: String] = [:]
             for question in wire.questions {
@@ -83,8 +83,8 @@ enum ClaudeCodeApproval {
                 object["destination"] = "session"
                 return object
             }]
-        case "decline": return ["behavior": "deny", "message": "The user declined this request in QuotaView."]
-        case "cancel": return ["behavior": "deny", "message": "The user cancelled this request in QuotaView.", "interrupt": true]
+        case "decline": return ["behavior": "deny", "message": "The user declined this request in NotchGauge."]
+        case "cancel": return ["behavior": "deny", "message": "The user cancelled this request in NotchGauge.", "interrupt": true]
         default: return nil
         }
     }

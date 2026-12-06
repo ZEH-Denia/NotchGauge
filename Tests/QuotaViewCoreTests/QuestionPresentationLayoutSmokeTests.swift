@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import SwiftUI
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 @MainActor
 final class QuestionPresentationLayoutSmokeTests: XCTestCase {

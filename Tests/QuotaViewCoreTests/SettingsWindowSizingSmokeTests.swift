@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
-@testable import QuotaView
+@testable import NotchGauge
 
 final class SettingsWindowSizingSmokeTests: XCTestCase {
     @MainActor func testAgentOrderPersistsMovesAndAppendsMissingAgents() throws {
@@ -86,7 +86,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
 
     @MainActor func testNavigationHeaderOccupiesNativeTitlebarAfterSidebar() throws {
         _ = NSApplication.shared
-        let window = QuotaViewSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
+        let window = NotchGaugeSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         SettingsWindowMetrics.configureTitlebar(of: window)
@@ -113,7 +113,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
 
     @MainActor func testSettingsWindowFollowsGlassAppearanceAndRestoresInheritance() {
         _ = NSApplication.shared
-        let window = QuotaViewSettingsWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        let window = NotchGaugeSettingsWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
         window.contentView = NSHostingView(rootView: Text("Settings"))
         SettingsWindowMetrics.applyAppearance(.light, to: window)
         XCTAssertEqual(window.appearance?.name, .aqua)
@@ -131,7 +131,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
         let original = app.appearance
         defer { app.appearance = original }
         app.appearance = NSAppearance(named: .aqua)
-        let window = QuotaViewSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
+        let window = NotchGaugeSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
             styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         SettingsWindowMetrics.configureTitlebar(of: window)
         let header = SettingsTitlebarHeader<Text>()
@@ -153,7 +153,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
 
     @MainActor func testSettingsWidthIsFixedWhileHeightRemainsResizableAndZoomIsDisabled() {
         _ = NSApplication.shared
-        let window = QuotaViewSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
+        let window = NotchGaugeSettingsWindow(contentRect: NSRect(origin: .zero, size: SettingsWindowMetrics.defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         SettingsWindowMetrics.applySizingPolicy(to: window)

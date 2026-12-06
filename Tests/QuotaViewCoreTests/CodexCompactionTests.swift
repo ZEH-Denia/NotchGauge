@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexCompactionTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 2_000_000_000)

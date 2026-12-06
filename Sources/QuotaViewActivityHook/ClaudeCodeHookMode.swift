@@ -1,20 +1,20 @@
 import Darwin
 import Foundation
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// Claude Code entry points of the shared activity helper.
 ///
 /// `--claude-code --configuration <route.json>` is installed as a Claude Code
-/// command hook. It forwards a bounded copy of the hook input to QuotaView over
+/// command hook. It forwards a bounded copy of the hook input to NotchGauge over
 /// the private Unix socket. For PermissionRequest it can wait for a decision
 /// made in the island; any failure prints nothing so Claude Code keeps its own
 /// terminal dialog.
 ///
 /// `--claude-statusline --configuration <route.json>` is installed as the
 /// Claude Code status line. It records the official `rate_limits` snapshot for
-/// QuotaView and then prints the user's original status line (or a compact one).
+/// NotchGauge and then prints the user's original status line (or a compact one).
 enum ClaudeCodeHookMode {
     static func handles(_ arguments: [String]) -> Bool {
         guard let mode = arguments.first,
@@ -96,7 +96,7 @@ enum ClaudeCodeHookIO {
               let data = try? JSONSerialization.data(withJSONObject: ["v": value], options: [.fragmentsAllowed]) else { return nil }
         if data.count <= maximumBytes { return value }
         let text = String(decoding: data.prefix(maximumBytes), as: UTF8.self)
-        return ["_quotaViewTruncated": true, "preview": text]
+        return ["_notchGaugeTruncated": true, "preview": text]
     }
 }
 

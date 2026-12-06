@@ -1,7 +1,7 @@
 import AppKit
 import MetalKit
 import QuartzCore
-import QuotaViewCore
+import NotchGaugeCore
 import simd
 
 enum CodexActivityRippleGlowContract {
@@ -286,7 +286,7 @@ private enum RippleGlowShaderResource {
     static func source() throws -> String {
         #if SWIFT_PACKAGE
         let bundle = Bundle.main.resourceURL
-            .flatMap { Bundle(url: $0.appendingPathComponent("QuotaView_QuotaView.bundle")) }
+            .flatMap { Bundle(url: $0.appendingPathComponent("NotchGauge_NotchGauge.bundle")) }
             ?? Bundle.module
         #else
         let bundle = Bundle.main
@@ -425,7 +425,7 @@ private final class RippleGlowPipelineCache {
         }
 
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.label = "QuotaView Ripple Glow Orb"
+        descriptor.label = "NotchGauge Ripple Glow Orb"
         descriptor.vertexFunction = vertex
         descriptor.fragmentFunction = fragment
         descriptor.colorAttachments[0].pixelFormat = pixelFormat

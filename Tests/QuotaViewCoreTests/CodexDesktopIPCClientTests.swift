@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
 import Darwin
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexDesktopIPCClientTests: XCTestCase {
     func testSuccessfulShortConnectionsStillBackOffBeforeReconnecting() async throws {

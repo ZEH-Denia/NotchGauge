@@ -1,9 +1,9 @@
 import Foundation
 import Darwin
 import XCTest
-import QuotaViewCore
-import QuotaViewActivityHookSupport
-@testable import QuotaView
+import NotchGaugeCore
+import NotchGaugeActivityHookSupport
+@testable import NotchGauge
 
 final class AgentOutputRateSmokeTests: XCTestCase {
     @MainActor

@@ -1,13 +1,12 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 @main
-struct QuotaViewProbe {
+struct NotchGaugeProbe {
     static func main() async {
-        let timeout = ProcessInfo.processInfo.environment[
-            "QUOTAVIEW_TIMEOUT_SECONDS"
-        ]
-        .flatMap(TimeInterval.init) ?? 45
+        let environment = ProcessInfo.processInfo.environment
+        let timeout = (environment["NOTCHGAUGE_TIMEOUT_SECONDS"] ?? environment["QUOTAVIEW_TIMEOUT_SECONDS"])
+            .flatMap(TimeInterval.init) ?? 45
         let client = CodexAppServerClient(
             startupTimeoutSeconds: timeout,
             requestTimeoutSeconds: timeout
@@ -82,7 +81,7 @@ struct QuotaViewProbe {
             await client.stop()
         } catch {
             fputs(
-                "QuotaView probe failed: "
+                "NotchGauge probe failed: "
                     + error.localizedDescription
                     + "\n",
                 stderr

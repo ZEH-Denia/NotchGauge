@@ -1,9 +1,9 @@
 import AppKit
 import Combine
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// A value-only result crossing from the I/O worker to the UI actor.
@@ -719,7 +719,7 @@ final class ClaudeCodeRuntime: ObservableObject {
         }
         let rawInput = payload["tool_input"] as? [String: Any]
         // A truncated input cannot be echoed back safely in updatedInput.
-        let complete = rawInput != nil && rawInput?["_quotaViewTruncated"] == nil
+        let complete = rawInput != nil && rawInput?["_notchGaugeTruncated"] == nil && rawInput?["_quotaViewTruncated"] == nil
         let input = rawInput ?? [:]
         let suggestions = payload["permission_suggestions"] as? [Any] ?? []
         let toolUseID = payload["tool_use_id"] as? String ?? message.eventID

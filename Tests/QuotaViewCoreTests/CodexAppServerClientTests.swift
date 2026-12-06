@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexAppServerClientTests: XCTestCase {
     func testServerRequestIDCannotConsumePendingClientRequest() async throws {

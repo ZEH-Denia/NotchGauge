@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class CodexAppServerActivityNotificationDecoderTests: XCTestCase {
     func testLocalRolloutKeepsOnlyLifecycleAndTokenFields() throws {

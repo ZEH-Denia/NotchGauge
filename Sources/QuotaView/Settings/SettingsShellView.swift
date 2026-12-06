@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 enum IslandSettingsPage: String, CaseIterable, Identifiable {

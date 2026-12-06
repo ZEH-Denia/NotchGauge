@@ -45,7 +45,7 @@ if [[ "$adhoc" == true ]]; then
 else
     if [[ -z "$identity" || -z "$profile" || ! "$team" =~ '^[A-Z0-9]{10}$' ]]; then
         print -u2 "Distribution requires CODESIGN_IDENTITY, NOTARY_PROFILE and NOTCHGAUGE_TEAM_ID."
-        print -u2 "Use --preview for an ad-hoc-signed preview without Apple notarization."
+        print -u2 "Use --adhoc for an ad-hoc-signed release without Apple notarization."
         exit 2
     fi
     inventory="$(security find-identity -v -p codesigning)"
@@ -81,7 +81,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-xcodebuild -project QuotaView.xcodeproj -scheme QuotaView -configuration Release \
+xcodebuild -project QuotaView.xcodeproj -scheme NotchGauge -configuration Release \
     -xcconfig Configs/Distribution.xcconfig -destination 'generic/platform=macOS' \
     -derivedDataPath "$derived" ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
@@ -92,8 +92,8 @@ app="$stage/NotchGauge.app"
 contents="$app/Contents"
 frameworks="$contents/Frameworks"
 resources="$contents/Resources"
-widget="$contents/PlugIns/QuotaViewWidgetExtension.appex"
-helper="$contents/Helpers/QuotaViewActivityHook"
+widget="$contents/PlugIns/NotchGaugeWidgetExtension.appex"
+helper="$contents/Helpers/NotchGaugeActivityHook"
 sparkle="$frameworks/Sparkle.framework/Versions/B"
 
 if [[ "$preview" == true ]]; then
@@ -113,9 +113,9 @@ install -m 0644 LICENSES/Yams.txt "$resources/Yams-LICENSE.txt"
 "$repo/scripts/build-media-adapter.sh" "$app"
 
 # The linker's debug map contains absolute object paths. Keep dSYMs in DerivedData.
-for binary in "$contents/MacOS/QuotaView" "$helper" \
-    "$widget/Contents/MacOS/QuotaViewWidgetExtension" \
-    "$frameworks/QuotaViewCore.framework/Versions/A/QuotaViewCore"; do
+for binary in "$contents/MacOS/NotchGauge" "$helper" \
+    "$widget/Contents/MacOS/NotchGaugeWidgetExtension" \
+    "$frameworks/NotchGaugeCore.framework/Versions/A/NotchGaugeCore"; do
     xcrun strip -S "$binary"
     if LC_ALL=C grep -aFq -- "$repo/" "$binary" || LC_ALL=C grep -aFq -- "$derived/" "$binary"; then
         print -u2 "Local build path found in ${binary:t}."
@@ -178,7 +178,7 @@ else
     verified="$stage/verify/NotchGauge.app"
 fi
 verified_contents="$verified/Contents"
-verified_widget="$verified_contents/PlugIns/QuotaViewWidgetExtension.appex/Contents"
+verified_widget="$verified_contents/PlugIns/NotchGaugeWidgetExtension.appex/Contents"
 app_info="$verified_contents/Info.plist"
 widget_info="$verified_widget/Info.plist"
 
@@ -205,14 +205,14 @@ fi
 for plist in "$app_info" "$widget_info"; do
     [[ "$(plist_value "$plist" CFBundleShortVersionString)" == "$version" ]]
     [[ "$(plist_value "$plist" CFBundleVersion)" == "$internal_build" ]]
-    [[ "$(plist_value "$plist" QuotaViewAppGroupIdentifier)" == "$group" ]]
+    [[ "$(plist_value "$plist" NotchGaugeAppGroupIdentifier)" == "$group" ]]
 done
 for executable in \
-    "$verified_contents/MacOS/QuotaView" \
-    "$verified_widget/MacOS/QuotaViewWidgetExtension" \
-    "$verified_contents/Helpers/QuotaViewActivityHook" \
+    "$verified_contents/MacOS/NotchGauge" \
+    "$verified_widget/MacOS/NotchGaugeWidgetExtension" \
+    "$verified_contents/Helpers/NotchGaugeActivityHook" \
     "$verified_contents/Frameworks/Sparkle.framework/Versions/B/Sparkle" \
-    "$verified_contents/Frameworks/QuotaViewCore.framework/Versions/A/QuotaViewCore" \
+    "$verified_contents/Frameworks/NotchGaugeCore.framework/Versions/A/NotchGaugeCore" \
     "$verified_contents/Frameworks/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter"; do
     architectures="$(/usr/bin/lipo -archs "$executable")"
     [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]

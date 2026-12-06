@@ -1,8 +1,8 @@
 import Foundation
 import XCTest
 import SQLite3
-@testable import QuotaView
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeCore
 
 final class CodexActivityOwnershipTests: XCTestCase {
     @MainActor

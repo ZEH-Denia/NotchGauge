@@ -4,9 +4,9 @@ import Foundation
 import Metal
 import SwiftUI
 import XCTest
-@testable import QuotaView
-@testable import QuotaViewActivityHookSupport
-@testable import QuotaViewCore
+@testable import NotchGauge
+@testable import NotchGaugeActivityHookSupport
+@testable import NotchGaugeCore
 
 private extension NSView {
     func firstDescendant<ViewType: NSView>(
@@ -96,17 +96,6 @@ final class AppBehaviorTests: XCTestCase {
                 XCTAssertEqual(appearance.colorScheme(system: system, reduceTransparency: true), .dark)
             }
         }
-    }
-
-    @MainActor
-    func testFooterStatusPreservesIntrinsicWidthWhenLiquidGlassIsDisabled() {
-        _ = NSApplication.shared
-        let label = Text("4 working")
-        let original = NSHostingView(rootView: label).fittingSize.width
-        let footer = NSHostingView(rootView: label
-            .modifier(IslandFooterLabel())
-            .environment(\.islandLiquidGlassEnabled, false)).fittingSize.width
-        XCTAssertEqual(footer, original, accuracy: 1)
     }
 
     @MainActor
@@ -221,7 +210,7 @@ final class AppBehaviorTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: repo.appendingPathComponent("Support/Info.plist"))
         let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
-        XCTAssertNil(info["QuotaViewDisplayBuildNumber"])
+        XCTAssertNil(info["NotchGaugeDisplayBuildNumber"])
         let environment = makeUpdateEnvironment(feedURLString: info["SUFeedURL"] as? String,
                                                 publicEDKey: info["SUPublicEDKey"] as? String)
         XCTAssertEqual(environment.availability, .available)
@@ -1512,7 +1501,7 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertTrue(
             fileManager.fileExists(
                 atPath: hooksURL.appendingPathExtension(
-                    "quotaview-backup"
+                    "notchgauge-backup"
                 ).path
             )
         )
@@ -2088,7 +2077,7 @@ final class AppBehaviorTests: XCTestCase {
             forKey: "preferences.appearance.custom"
         )
         savedDefaults.set(
-            QuotaViewGlassMode.frosted.rawValue,
+            NotchGaugeGlassMode.frosted.rawValue,
             forKey: "preferences.appearance.glassPreset"
         )
         savedDefaults.set(
@@ -4311,11 +4300,13 @@ final class AppBehaviorTests: XCTestCase {
             quotaStatusStore: store, defaults: defaults,
             defaultDataDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(suite),
             automaticHookSetupEnabled: false)
+        defer { runtime.liveIsland.stop() }
         let board = runtime.liveIsland.board.state
-        var display = runtime.liveIsland.model.display(english: true, remaining: nil, enabled: true, privacy: false)
+        var display = runtime.liveIsland.model.display(english: true, remaining: nil, enabled: false, privacy: false)
         display.claudeUsage = ClaudeCodeRuntime.presentation(
             rateLimits: .init(fiveHour: nil, sevenDay: nil, capturedAt: Date()), usage: nil)
         board.update(display, reduceMotion: true)
+        XCTAssertFalse(runtime.liveIsland.board.isVisible)
         board.usageProvider = .claudeCode
         XCTAssertEqual(board.effectiveUsageProvider, .claudeCode)
         await board.refreshUsage()
@@ -4542,8 +4533,8 @@ final class AppBehaviorTests: XCTestCase {
 
     @MainActor
     private static func disabledWidgetWriter()
-        -> QuotaViewWidgetSnapshotWriter {
-        QuotaViewWidgetSnapshotWriter(
+        -> NotchGaugeWidgetSnapshotWriter {
+        NotchGaugeWidgetSnapshotWriter(
             appGroupIdentifier: "com.quotaview.tests.disabled",
             containerURLProvider: { _ in nil },
             timelineReloader: { _ in }

@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
-import QuotaViewCore
-@testable import QuotaView
+import NotchGaugeCore
+@testable import NotchGauge
 
 final class TaskCardSettingsSmokeTests: XCTestCase {
     @MainActor func testDefaultsAndIndependentPersistence() throws {

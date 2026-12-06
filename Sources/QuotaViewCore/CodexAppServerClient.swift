@@ -54,9 +54,9 @@ public enum CodexHookConfigurationError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .incomplete:
-            "QuotaView Hook 配置不完整，未修改 Codex 的授权。"
+            "NotchGauge Hook 配置不完整，未修改 Codex 的授权。"
         case .disabled:
-            "QuotaView Hook 已被禁用，未修改 Codex 的授权。"
+            "NotchGauge Hook 已被禁用，未修改 Codex 的授权。"
         case .authorizationNotConfirmed:
             "Codex 未确认当前 Hook 定义的授权，请重试。"
         }
@@ -355,7 +355,7 @@ public actor CodexAppServerClient: CodexResetTransport {
         )
     }
 
-    /// Called only after the user authorizes QuotaView's installed observers.
+    /// Called only after the user authorizes NotchGauge's installed observers.
     /// Writes only the discovered hashes for this exact command and source.
     public func authorizeOwnedHooks(
         sourceURL: URL,
@@ -572,8 +572,8 @@ public actor CodexAppServerClient: CodexResetTransport {
                 method: "initialize",
                 params: [
                     "clientInfo": [
-                        "name": "quotaview",
-                        "title": "QuotaView",
+                        "name": "notchgauge",
+                        "title": "NotchGauge",
                         "version": clientVersion
                     ]
                 ],

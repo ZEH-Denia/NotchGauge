@@ -1,7 +1,7 @@
 import XCTest
 import Metal
-import QuotaViewCore
-@testable import QuotaView
+import NotchGaugeCore
+@testable import NotchGauge
 
 final class ActivityQuantumMotionTests: XCTestCase {
     func testInterruptedTransitionRetainsPhaseAndDisplacement() {

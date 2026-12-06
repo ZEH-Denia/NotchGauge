@@ -6,7 +6,7 @@ import OSLog
 /// Operates only on the question form mounted by the desktop app. The ordinary
 /// composer is outside that form, even though both expose a ProseMirror editor.
 enum CodexDesktopQuestionInput {
-    static let log = Logger(subsystem: "com.quotaview", category: "codex-question")
+    static let log = Logger(subsystem: "com.zeh.notchgauge", category: "codex-question")
 
     struct Target: Equatable {
         let thread: UUID

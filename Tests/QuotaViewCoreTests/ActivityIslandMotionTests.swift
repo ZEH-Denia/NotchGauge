@@ -1,6 +1,6 @@
 import XCTest
 import CoreGraphics
-@testable import QuotaView
+@testable import NotchGauge
 
 final class ActivityIslandMotionTests: XCTestCase {
     private let expanded = ActivityIslandMotion.Pose(width: 462, height: 128, visibility: 1)

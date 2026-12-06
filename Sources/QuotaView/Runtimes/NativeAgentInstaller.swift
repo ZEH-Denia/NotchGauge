@@ -1,9 +1,9 @@
 import AppKit
 import Darwin
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
-/// Owns only QuotaView's marked integration blocks. Other tools' hooks remain intact.
+/// Owns only NotchGauge's marked integration blocks. Other tools' hooks remain intact.
 struct NativeAgentInstaller: Sendable {
     let provider: IslandAgentProvider
     let socketURL: URL
@@ -42,23 +42,23 @@ struct NativeAgentInstaller: Sendable {
         }
         home = (homeOverride ?? custom ?? defaultHome).resolvingSymlinksInPath()
         let channel = ClaudeCodeChannel.identifier
-        let supportFolder = channel == ActivityChannelIdentity.distributionBundleIdentifier
-            ? ActivityChannelIdentity.supportFolder(for: channel) : "QuotaView"
-        support = supportOverride ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(supportFolder + "/Channels/" + channel + "/" + provider.rawValue)
-        bundledHelper = helperOverride ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/QuotaViewActivityHook")
+        support = supportOverride ?? ActivityChannelIdentity.channelDirectory(channel).appendingPathComponent(provider.rawValue)
+        bundledHelper = helperOverride ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/" + ActivityChannelIdentity.helperName)
     }
 
     var route: URL { support.appendingPathComponent("route.json") }
-    var helper: URL { support.appendingPathComponent("QuotaViewActivityHook") }
-    var plugin: URL { support.appendingPathComponent("quotaview-dsh.mjs") }
+    var helper: URL { ActivityChannelIdentity.installedHelper(in: support, legacyRoute: route) }
+    var plugin: URL { support.appendingPathComponent("notchgauge-dsh.mjs") }
     private var desktopPlugin: URL { support.appendingPathComponent("official-desktop-navigation") }
 
     private func isOfficialDesktopProfile(home: URL, profile: String) -> Bool {
         let standard = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".dsh")
         return profile == "desktop" && home.resolvingSymlinksInPath().standardizedFileURL.path == standard.resolvingSymlinksInPath().standardizedFileURL.path
     }
-    var marker: String { "quotaview-" + ClaudeCodeChannel.identifier + "-" + provider.rawValue }
+    var marker: String {
+        let prefix = helper.lastPathComponent == ActivityChannelIdentity.legacyHelperName ? "quotaview-" : "notchgauge-"
+        return prefix + ClaudeCodeChannel.identifier + "-" + provider.rawValue
+    }
     private var begin: String { "# >>> " + marker + " >>>" }
     private var end: String { "# <<< " + marker + " <<<" }
 
@@ -106,7 +106,7 @@ struct NativeAgentInstaller: Sendable {
         try fm.createDirectory(at: support, withIntermediateDirectories: true)
         chmod(support.path, 0o700)
         // Both Devin surfaces share the same user config, including across
-        // QuotaView channels. Serialize updates with one private per-user lock.
+        // NotchGauge channels. Serialize updates with one private per-user lock.
         let lockURL = provider.isDevin
             ? FileManager.default.temporaryDirectory.appendingPathComponent("quotaview-devin-" + String(CodexActivityPrivacy.hashIdentifier(home.path).prefix(20)) + ".lock")
             : support.appendingPathComponent("install.lock")
@@ -147,12 +147,12 @@ struct NativeAgentInstaller: Sendable {
                 try privateWrite(Data(source.utf8), to: plugin)
                 if discovered.contains(where: { isOfficialDesktopProfile(home: $0.home, profile: $0.path.deletingLastPathComponent().lastPathComponent) }) {
                     try fm.createDirectory(at: desktopPlugin, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-                    let package = "quotaview-navigation-" + ClaudeCodeChannel.identifier
+                    let package = "notchgauge-navigation-" + ClaudeCodeChannel.identifier
                     let client = NativeAgentDSHPlugin.desktopClient.replacingOccurrences(of: "__PACKAGE__", with: package)
                     let manifest = NativeAgentDSHPlugin.desktopManifest.replacingOccurrences(of: "__PACKAGE__", with: package)
                     try privateWrite(Data(client.utf8), to: desktopPlugin.appendingPathComponent("client.js"))
                     try privateWrite(Data(manifest.utf8), to: desktopPlugin.appendingPathComponent("package.json"))
-                    try privateWrite(Data("export { apply } from '../quotaview-dsh.mjs';".utf8), to: desktopPlugin.appendingPathComponent("host.mjs"))
+                    try privateWrite(Data("export { apply } from '../notchgauge-dsh.mjs';".utf8), to: desktopPlugin.appendingPathComponent("host.mjs"))
                 }
             }
         }
@@ -189,7 +189,7 @@ struct NativeAgentInstaller: Sendable {
         for (path, original, result) in edits where original != Data(result.utf8) && !(original == nil && result.isEmpty) {
             guard try read(path) == original else { throw Failure.configurationChanged }
             if let original {
-                let backup = path.appendingPathExtension("quotaview-" + String(CodexActivityPrivacy.hashIdentifier(String(decoding: original, as: UTF8.self)).prefix(12)) + ".backup")
+                let backup = path.appendingPathExtension("notchgauge-" + String(CodexActivityPrivacy.hashIdentifier(String(decoding: original, as: UTF8.self)).prefix(12)) + ".backup")
                 if !fm.fileExists(atPath: backup.path) { try privateWrite(original, to: backup) }
             }
             let permissions = (try? fm.attributesOfItem(atPath: path.path)[.posixPermissions] as? NSNumber)?.uint16Value ?? 0o600
@@ -309,7 +309,7 @@ struct NativeAgentInstaller: Sendable {
         return try Data(contentsOf: path)
     }
     func privateWrite(_ data: Data, to url: URL, mode: mode_t = 0o600) throws {
-        let temporary = url.deletingLastPathComponent().appendingPathComponent(".quotaview-" + UUID().uuidString)
+        let temporary = url.deletingLastPathComponent().appendingPathComponent(".notchgauge-" + UUID().uuidString)
         let fd = Darwin.open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode)
         guard fd >= 0 else { throw Failure.invalidConfiguration }
         defer { Darwin.close(fd); unlink(temporary.path) }

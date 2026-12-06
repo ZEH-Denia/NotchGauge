@@ -1,4 +1,29 @@
 {
+  "Expansion speed": {
+    "ja": "展開速度",
+    "ko": "펼치기 속도",
+    "es": "Velocidad de expansión"
+  },
+  "Applies to the island and the usage page.": {
+    "ja": "アイランドと使用状況ページの両方に適用されます。",
+    "ko": "아일랜드와 사용량 페이지에 모두 적용됩니다.",
+    "es": "Se aplica a la isla y a la página de uso."
+  },
+  "Fast": {
+    "ja": "速い",
+    "ko": "빠름",
+    "es": "Rápida"
+  },
+  "Medium": {
+    "ja": "標準",
+    "ko": "보통",
+    "es": "Media"
+  },
+  "Slow": {
+    "ja": "遅い",
+    "ko": "느림",
+    "es": "Lenta"
+  },
   "Expanded section order": {
     "ja": "展開時のセクションの順序",
     "ko": "펼친 화면의 섹션 순서",
@@ -279,11 +304,6 @@
     "ko": "버전 및 공식 웹사이트",
     "es": "Versión y sitio web"
   },
-  "0.9.9 is the last open-source version of QuotaView. The project’s official website is coming soon.": {
-    "ja": "0.9.9 は QuotaView の最後のオープンソース版です。プロジェクトの公式サイトは近日公開予定です。",
-    "ko": "0.9.9는 QuotaView의 마지막 오픈 소스 버전입니다. 프로젝트 공식 웹사이트가 곧 공개됩니다.",
-    "es": "La 0.9.9 es la última versión de código abierto de QuotaView. El sitio web oficial del proyecto estará disponible próximamente."
-  },
   "Current step and plan progress": {
     "ja": "現在のステップと計画の進捗",
     "ko": "현재 단계 및 계획 진행률",
@@ -534,7 +554,7 @@
     "ko": "시스템 설정에서 권한 관리",
     "es": "Gestionar el permiso en Ajustes del Sistema"
   },
-  "Accessibility lets QuotaView answer Codex questions, open DSH and Antigravity conversations, and read Antigravity quotas.": {
+  "Accessibility lets NotchGauge answer Codex questions, open DSH and Antigravity conversations, and read Antigravity quotas.": {
     "ja": "アクセシビリティを使って Codex の質問に回答し、DSH と Antigravity の会話を開き、Antigravity の利用枠を読み取ります。",
     "ko": "손쉬운 사용으로 Codex 질문에 답하고 DSH 및 Antigravity 대화를 열고 Antigravity 할당량을 읽습니다.",
     "es": "Accesibilidad permite responder preguntas de Codex, abrir conversaciones de DSH y Antigravity y leer las cuotas de Antigravity."
@@ -979,11 +999,6 @@
     "ko": "프록시 설정, 연결 테스트, 오류 안내를 더 간결하게 배치했습니다.",
     "es": "Accede a la configuración del proxy, las pruebas de conexión y los errores en una interfaz más sencilla."
   },
-  "A fresh look for QuotaView": {
-    "ja": "QuotaViewの新しい装い",
-    "ko": "QuotaView의 새로운 모습",
-    "es": "Una nueva imagen para QuotaView"
-  },
   "We're preparing a new visual identity. Keep using the app as usual; more details will follow here.": {
     "ja": "新しいビジュアルを準備中です。引き続き通常どおりご利用ください。詳細はここでお知らせします。",
     "ko": "새로운 디자인을 준비하고 있습니다. 평소처럼 앱을 사용하세요. 자세한 내용은 이곳에서 알려드리겠습니다.",
@@ -1234,10 +1249,10 @@
     "ko": "설정에서 Hook 인증을 다시 확인하세요",
     "es": "Revisa la autorización de Hook en Ajustes"
   },
-  "Authorize the Hook connection in QuotaView Settings": {
-    "ja": "QuotaViewの設定でHook接続を許可してください",
-    "ko": "QuotaView 설정에서 Hook 연결을 허용하세요",
-    "es": "Autoriza la conexión de Hook en los ajustes de QuotaView"
+  "Authorize the Hook connection in NotchGauge Settings": {
+    "ja": "NotchGaugeの設定でHook接続を許可してください",
+    "ko": "NotchGauge 설정에서 Hook 연결을 허용하세요",
+    "es": "Autoriza la conexión de Hook en los ajustes de NotchGauge"
   },
   "Send a new Codex message to finish connecting": {
     "ja": "新しいCodexメッセージを送信すると接続が完了します",
@@ -1429,30 +1444,30 @@
     "ko": "훅은 비활성화되었지만 설정이 남아 있습니다. 다시 비활성화하여 정리하세요.",
     "es": "Los hooks están desactivados, pero quedan ajustes. Vuelve a desactivarlos para terminar la limpieza."
   },
-  "Hooks have not fully loaded. Check QuotaView in Codex Hooks settings.": {
-    "ja": "フックが完全に読み込まれていません。CodexのHooks設定でQuotaViewを確認してください。",
-    "ko": "훅이 완전히 로드되지 않았습니다. Codex Hooks 설정에서 QuotaView를 확인하세요.",
-    "es": "Los hooks no se han cargado por completo. Revisa QuotaView en los ajustes de Hooks de Codex."
+  "Hooks have not fully loaded. Check NotchGauge in Codex Hooks settings.": {
+    "ja": "フックが完全に読み込まれていません。CodexのHooks設定でNotchGaugeを確認してください。",
+    "ko": "훅이 완전히 로드되지 않았습니다. Codex Hooks 설정에서 NotchGauge를 확인하세요.",
+    "es": "Los hooks no se han cargado por completo. Revisa NotchGauge en los ajustes de Hooks de Codex."
   },
-  "QuotaView Hooks are disabled in Codex.": {
-    "ja": "CodexでQuotaViewのフックが無効になっています。",
-    "ko": "Codex에서 QuotaView 훅이 비활성화되어 있습니다.",
-    "es": "Los hooks de QuotaView están desactivados en Codex."
+  "NotchGauge Hooks are disabled in Codex.": {
+    "ja": "CodexでNotchGaugeのフックが無効になっています。",
+    "ko": "Codex에서 NotchGauge 훅이 비활성화되어 있습니다.",
+    "es": "Los hooks de NotchGauge están desactivados en Codex."
   },
-  "Authorization was not confirmed. Check QuotaView in Codex Hooks settings and retry.": {
-    "ja": "認証を確認できませんでした。CodexのHooks設定でQuotaViewを確認し、再試行してください。",
-    "ko": "인증이 확인되지 않았습니다. Codex Hooks 설정에서 QuotaView를 확인하고 다시 시도하세요.",
-    "es": "No se confirmó la autorización. Revisa QuotaView en los ajustes de Hooks de Codex y reinténtalo."
+  "Authorization was not confirmed. Check NotchGauge in Codex Hooks settings and retry.": {
+    "ja": "認証を確認できませんでした。CodexのHooks設定でNotchGaugeを確認し、再試行してください。",
+    "ko": "인증이 확인되지 않았습니다. Codex Hooks 설정에서 NotchGauge를 확인하고 다시 시도하세요.",
+    "es": "No se confirmó la autorización. Revisa NotchGauge en los ajustes de Hooks de Codex y reinténtalo."
   },
   "Hooks are disabled in Codex. Enable them in Codex Settings and recheck.": {
     "ja": "Codexでフックが無効です。Codexの設定で有効にして再確認してください。",
     "ko": "Codex에서 훅이 비활성화되어 있습니다. Codex 설정에서 활성화하고 다시 확인하세요.",
     "es": "Los hooks están desactivados en Codex. Actívalos en los ajustes de Codex y vuelve a comprobarlo."
   },
-  "Codex has not fully loaded QuotaView Hooks. Check Codex Hooks settings and retry.": {
-    "ja": "CodexがQuotaViewのフックを完全に読み込んでいません。Hooks設定を確認し、再試行してください。",
-    "ko": "Codex가 QuotaView 훅을 완전히 로드하지 못했습니다. Codex Hooks 설정을 확인하고 다시 시도하세요.",
-    "es": "Codex no ha cargado todos los hooks de QuotaView. Revisa los ajustes de Hooks de Codex y reinténtalo."
+  "Codex has not fully loaded NotchGauge Hooks. Check Codex Hooks settings and retry.": {
+    "ja": "CodexがNotchGaugeのフックを完全に読み込んでいません。Hooks設定を確認し、再試行してください。",
+    "ko": "Codex가 NotchGauge 훅을 완전히 로드하지 못했습니다. Codex Hooks 설정을 확인하고 다시 시도하세요.",
+    "es": "Codex no ha cargado todos los hooks de NotchGauge. Revisa los ajustes de Hooks de Codex y reinténtalo."
   },
   "Compacting": {
     "ja": "圧縮中",
@@ -3394,10 +3409,10 @@
     "ko": "비활성화",
     "es": "Desactivar"
   },
-  "Tasks and usage come from local Codex. Hooks provide additional task events and require authorization in Codex on first use. Disabling removes only QuotaView hooks.": {
-    "ja": "タスクと使用量はローカルのCodexから取得します。フックは追加のタスクイベントを提供し、初回はCodexで認証が必要です。無効にするとQuotaViewのフックのみを削除します。",
-    "ko": "작업과 사용량은 로컬 Codex에서 가져옵니다. 훅은 추가 작업 이벤트를 제공하며 처음 사용할 때 Codex 인증이 필요합니다. 비활성화하면 QuotaView 훅만 제거합니다.",
-    "es": "Las tareas y el uso provienen de Codex local. Los hooks aportan eventos adicionales y requieren autorización inicial en Codex. Al desactivarlos, solo se eliminan los hooks de QuotaView."
+  "Tasks and usage come from local Codex. Hooks provide additional task events and require authorization in Codex on first use. Disabling removes only NotchGauge hooks.": {
+    "ja": "タスクと使用量はローカルのCodexから取得します。フックは追加のタスクイベントを提供し、初回はCodexで認証が必要です。無効にするとNotchGaugeのフックのみを削除します。",
+    "ko": "작업과 사용량은 로컬 Codex에서 가져옵니다. 훅은 추가 작업 이벤트를 제공하며 처음 사용할 때 Codex 인증이 필요합니다. 비활성화하면 NotchGauge 훅만 제거합니다.",
+    "es": "Las tareas y el uso provienen de Codex local. Los hooks aportan eventos adicionales y requieren autorización inicial en Codex. Al desactivarlos, solo se eliminan los hooks de NotchGauge."
   },
   "Hook Configuration Directory": {
     "ja": "Hook設定ディレクトリ",
@@ -3604,41 +3619,6 @@
     "ko": "소프트웨어 업데이트",
     "es": "Actualizaciones de software"
   },
-  "Check frequency": {
-    "ja": "確認頻度",
-    "ko": "확인 주기",
-    "es": "Frecuencia de búsqueda"
-  },
-  "Manual only": {
-    "ja": "手動のみ",
-    "ko": "수동으로만",
-    "es": "Solo manualmente"
-  },
-  "At launch": {
-    "ja": "起動時",
-    "ko": "시작할 때",
-    "es": "Al iniciar"
-  },
-  "Day of the week": {
-    "ja": "曜日",
-    "ko": "요일",
-    "es": "Día de la semana"
-  },
-  "Check time": {
-    "ja": "確認時刻",
-    "ko": "확인 시간",
-    "es": "Hora de búsqueda"
-  },
-  "Automatically download and install updates": {
-    "ja": "アップデートを自動的にダウンロードしてインストール",
-    "ko": "업데이트 자동 다운로드 및 설치",
-    "es": "Descargar e instalar actualizaciones automáticamente"
-  },
-  "When off, you’ll be asked before installing updates.": {
-    "ja": "オフの場合、インストール前に確認します。",
-    "ko": "끄면 업데이트 설치 전에 확인합니다.",
-    "es": "Si se desactiva, se pedirá confirmación antes de instalar."
-  },
   "Check for Updates…": {
     "ja": "アップデートを確認…",
     "ko": "업데이트 확인…",
@@ -3694,11 +3674,6 @@
     "ko": "빌드 날짜 {{0}}",
     "es": "Compilado el {{0}}"
   },
-  "Version {{0}}": {
-    "ja": "バージョン{{0}}",
-    "ko": "버전 {{0}}",
-    "es": "Versión {{0}}"
-  },
   "Authorizing": {
     "ja": "認証中",
     "ko": "인증 중",
@@ -3719,20 +3694,20 @@
     "ko": "훅 비활성화",
     "es": "Desactivar hooks"
   },
-  "Authorize QuotaView task event Hooks through Codex.": {
-    "ja": "Codexを通じてQuotaViewのタスクイベントフックを認証します。",
-    "ko": "Codex를 통해 QuotaView 작업 이벤트 훅을 인증합니다.",
-    "es": "Autoriza los hooks de eventos de tareas de QuotaView mediante Codex."
+  "Authorize NotchGauge task event Hooks through Codex.": {
+    "ja": "Codexを通じてNotchGaugeのタスクイベントフックを認証します。",
+    "ko": "Codex를 통해 NotchGauge 작업 이벤트 훅을 인증합니다.",
+    "es": "Autoriza los hooks de eventos de tareas de NotchGauge mediante Codex."
   },
   "Disable Hooks; the App Server connection keeps working.": {
     "ja": "フックを無効にしてもApp Server接続は維持されます。",
     "ko": "훅을 비활성화해도 App Server 연결은 유지됩니다.",
     "es": "Desactiva los hooks; la conexión con App Server sigue funcionando."
   },
-  "Check and maintain QuotaView Hooks while preserving other Hooks.": {
-    "ja": "他のフックを保持しながらQuotaViewのフックを確認・管理します。",
-    "ko": "다른 훅을 유지하면서 QuotaView 훅을 확인하고 관리합니다.",
-    "es": "Comprueba y mantiene los hooks de QuotaView conservando los demás."
+  "Check and maintain NotchGauge Hooks while preserving other Hooks.": {
+    "ja": "他のフックを保持しながらNotchGaugeのフックを確認・管理します。",
+    "ko": "다른 훅을 유지하면서 NotchGauge 훅을 확인하고 관리합니다.",
+    "es": "Comprueba y mantiene los hooks de NotchGauge conservando los demás."
   },
   "Checking and configuring automatically…": {
     "ja": "自動確認・設定中…",
@@ -3879,20 +3854,20 @@
     "ko": "{{0}} {{1}} 남음, {{2}} 후 초기화",
     "es": "{{0}} {{1}} restante, se restablece en {{2}}"
   },
-  "QuotaView: {{0}}": {
-    "ja": "QuotaView：{{0}}",
-    "ko": "QuotaView: {{0}}",
-    "es": "QuotaView: {{0}}"
+  "NotchGauge: {{0}}": {
+    "ja": "NotchGauge：{{0}}",
+    "ko": "NotchGauge: {{0}}",
+    "es": "NotchGauge: {{0}}"
   },
   "Codex {{0}}, {{1}}% remaining": {
     "ja": "Codex {{0}}、残り{{1}}%",
     "ko": "Codex {{0}}, {{1}}% 남음",
     "es": "Codex {{0}}, queda {{1}}%"
   },
-  "QuotaView is connecting": {
-    "ja": "QuotaView接続中",
-    "ko": "QuotaView 연결 중",
-    "es": "QuotaView se está conectando"
+  "NotchGauge is connecting": {
+    "ja": "NotchGauge接続中",
+    "ko": "NotchGauge 연결 중",
+    "es": "NotchGauge se está conectando"
   },
   "Available": {
     "ja": "利用可能",
@@ -4499,11 +4474,6 @@
     "ko": "설정 레이아웃",
     "es": "Diseño de los ajustes"
   },
-  "Choose Light, Dark, or Auto in General & Display. Quit QuotaView is now at the bottom of the sidebar.": {
-    "ja": "「一般と表示」でライト、ダーク、自動を切り替えられます。終了ボタンはサイドバーの下部に移動しました。",
-    "ko": "‘일반 및 디스플레이’에서 라이트, 다크 또는 자동 모드를 선택하세요. 종료 버튼은 사이드바 하단에 있습니다.",
-    "es": "Elige el aspecto claro, oscuro o automático en «General y pantalla». El botón para salir de QuotaView está al pie de la barra lateral."
-  },
   "Connect": {
     "ja": "接続",
     "ko": "연결",
@@ -4973,5 +4943,50 @@
     "ja": "{{0}} · アイコン {{1}}",
     "ko": "{{0}} · 아이콘 {{1}}",
     "es": "{{0}} · Icono {{1}}"
+  },
+  "The compact island adjusts its width to the music and AI tasks on display.": {
+    "ja": "コンパクト表示のアイランドは、表示中の音楽と AI タスクに合わせて幅を調整します。",
+    "ko": "축소된 아일랜드는 표시 중인 음악과 AI 작업에 맞춰 너비를 조절합니다.",
+    "es": "La isla compacta ajusta su anchura a la música y las tareas de IA que se muestran."
+  },
+  "Check frequency": {
+    "ja": "確認頻度",
+    "ko": "확인 주기",
+    "es": "Frecuencia de búsqueda"
+  },
+  "Manual only": {
+    "ja": "手動のみ",
+    "ko": "수동으로만",
+    "es": "Solo manualmente"
+  },
+  "At launch": {
+    "ja": "起動時",
+    "ko": "시작할 때",
+    "es": "Al iniciar"
+  },
+  "Day of the week": {
+    "ja": "曜日",
+    "ko": "요일",
+    "es": "Día de la semana"
+  },
+  "Check time": {
+    "ja": "確認時刻",
+    "ko": "확인 시간",
+    "es": "Hora de búsqueda"
+  },
+  "Automatically download and install updates": {
+    "ja": "アップデートを自動的にダウンロードしてインストール",
+    "ko": "업데이트 자동 다운로드 및 설치",
+    "es": "Descargar e instalar actualizaciones automáticamente"
+  },
+  "When off, you’ll be asked before installing updates.": {
+    "ja": "オフの場合、インストール前に確認します。",
+    "ko": "끄면 업데이트 설치 전에 확인합니다.",
+    "es": "Si se desactiva, se pedirá confirmación antes de instalar."
+  },
+  "Version {{0}}": {
+    "ja": "バージョン{{0}}",
+    "ko": "버전 {{0}}",
+    "es": "Versión {{0}}"
   }
 }

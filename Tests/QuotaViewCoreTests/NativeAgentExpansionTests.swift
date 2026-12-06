@@ -1,8 +1,8 @@
 import Darwin
 import Foundation
 import XCTest
-import QuotaViewActivityHookSupport
-@testable import QuotaView
+import NotchGaugeActivityHookSupport
+@testable import NotchGauge
 
 final class NativeAgentExpansionTests: XCTestCase {
     func testOfficialHookMappingFiltersPrivateDataAndSubagentStops() throws {

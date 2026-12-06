@@ -16,7 +16,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000000000000000000001"
                BuildableName = "NotchGauge.app"
-               BlueprintName = "QuotaView"
+               BlueprintName = "NotchGauge"
                ReferencedContainer = "container:QuotaView.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -29,8 +29,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000000000000000000004"
-               BuildableName = "QuotaViewWidgetExtension.appex"
-               BlueprintName = "QuotaViewWidgetExtension"
+               BuildableName = "NotchGaugeWidgetExtension.appex"
+               BlueprintName = "NotchGaugeWidgetExtension"
                ReferencedContainer = "container:QuotaView.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -43,8 +43,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000000000000000000003"
-               BuildableName = "QuotaViewTests.xctest"
-               BlueprintName = "QuotaViewTests"
+               BuildableName = "NotchGaugeTests.xctest"
+               BlueprintName = "NotchGaugeTests"
                ReferencedContainer = "container:QuotaView.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -61,8 +61,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A10000000000000000000003"
-               BuildableName = "QuotaViewTests.xctest"
-               BlueprintName = "QuotaViewTests"
+               BuildableName = "NotchGaugeTests.xctest"
+               BlueprintName = "NotchGaugeTests"
                ReferencedContainer = "container:QuotaView.xcodeproj">
             </BuildableReference>
          </TestableReference>
@@ -84,7 +84,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000000001"
             BuildableName = "NotchGauge.app"
-            BlueprintName = "QuotaView"
+            BlueprintName = "NotchGauge"
             ReferencedContainer = "container:QuotaView.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -101,7 +101,7 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000000001"
             BuildableName = "NotchGauge.app"
-            BlueprintName = "QuotaView"
+            BlueprintName = "NotchGauge"
             ReferencedContainer = "container:QuotaView.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

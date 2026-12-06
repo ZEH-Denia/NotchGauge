@@ -1,5 +1,5 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 
 struct DailyTokenActivity: Equatable, Sendable, Identifiable {
     let date: Date

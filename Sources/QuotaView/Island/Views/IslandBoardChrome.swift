@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
-import QuotaViewCore
+import NotchGaugeCore
 
 // Measured from the visible native Vibe Island reference, in logical points.
 // Shared metrics keep row layout, hit regions and the fixed canvas consistent.
@@ -251,19 +251,17 @@ extension View {
 
 // Regular glass adapts its own labels to the backdrop behind each capsule.
 struct IslandFooterLabel: ViewModifier {
-    var fallbackLeadingInset: CGFloat = 0
     @Environment(\.islandGlassActive) private var active
     @Environment(\.islandLiquidGlassEnabled) private var liquidGlassEnabled
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
+        let label = content.padding(.horizontal, IslandChromeMetrics.labelInset)
         if #available(macOS 26.0, *), liquidGlassEnabled && !reduceTransparency {
-            content.padding(.horizontal, IslandChromeMetrics.labelInset)
-                .frame(height: IslandChromeMetrics.buttonSize)
+            label.frame(height: IslandChromeMetrics.buttonSize)
                 .glassEffect(active ? .regular : .identity, in: Capsule())
         } else {
-            content.padding(.leading, fallbackLeadingInset)
-                .modifier(IslandGlassForeground())
+            label.modifier(IslandGlassForeground())
         }
     }
 }
@@ -276,7 +274,7 @@ struct IslandChromeFooter<Leading: View, Trailing: View>: View {
     }
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            leading.modifier(IslandFooterLabel(fallbackLeadingInset: IslandChromeMetrics.labelInset))
+            leading.modifier(IslandFooterLabel())
             Spacer(minLength: 8)
             trailing
         }.font(IslandChromeMetrics.font)
@@ -488,11 +486,10 @@ struct IslandUtilityButtonStyle: ButtonStyle {
             } else {
                 let ink: Color = colorScheme == .light ? .black : .white
                 let glassTint: Color = clearSurface ? .white.opacity(colorScheme == .light ? 0.22 : 0.04) : .black.opacity(0.28)
-                let label = configuration.label.foregroundStyle(ink)
-                Group {
-                    if adaptsToBackdrop { label.tint(ink) }
-                    else { label }
-                }.islandGlass(Capsule(), tint: glassTint, clearSurface: clearSurface)
+                configuration.label
+                    .foregroundStyle(ink)
+                    .tint(ink)
+                    .islandGlass(Capsule(), tint: glassTint, clearSurface: clearSurface)
             }
         }
             .contentShape(Capsule())

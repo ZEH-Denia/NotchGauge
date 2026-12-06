@@ -1,7 +1,7 @@
 import Foundation
-import QuotaViewCore
+import NotchGaugeCore
 #if SWIFT_PACKAGE
-import QuotaViewActivityHookSupport
+import NotchGaugeActivityHookSupport
 #endif
 
 /// Common hook session, turn and observation ingress. Interactive requests are

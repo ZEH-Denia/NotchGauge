@@ -1,5 +1,5 @@
 import AppKit
-import QuotaViewCore
+import NotchGaugeCore
 import SwiftUI
 
 extension SettingsView {
@@ -10,7 +10,7 @@ extension SettingsView {
         #else
         let resources = Bundle.main
         #endif
-        if let url = resources.url(forResource: "QuotaViewAppIcon", withExtension: "png"),
+        if let url = resources.url(forResource: "NotchGaugeAppIcon", withExtension: "png"),
            let image = NSImage(contentsOf: url) { return image }
         if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
            let image = NSImage(contentsOf: url) { return image }
@@ -75,14 +75,12 @@ extension SettingsView {
                     }
                 }
             }
-            if BrandAnnouncementController.isAvailable {
-                NativeSettingsCard {
-                    NativeSettingsRow(title: copy.text("更新与公告", "Updates & announcements"),
-                        symbol: "list.bullet.clipboard.fill") {
-                        Button(copy.text("查看", "View")) {
-                            BrandAnnouncementController.shared.showPreview(copy: copy)
-                        }.nativeSettingsActionStyle()
-                    }
+            NativeSettingsCard {
+                NativeSettingsRow(title: copy.text("更新与公告", "Updates & announcements"),
+                    symbol: "list.bullet.clipboard.fill") {
+                    Button(copy.text("查看", "View")) {
+                        BrandAnnouncementController.shared.showPreview(copy: copy)
+                    }.nativeSettingsActionStyle()
                 }
             }
             NativeSettingsCard {
@@ -206,10 +204,10 @@ extension SettingsView {
             forInfoDictionaryKey: "CFBundleShortVersionString"
         ) as? String ?? "—"
         let isPreview = Bundle.main.object(
-            forInfoDictionaryKey: "QuotaViewReleaseChannel"
+            forInfoDictionaryKey: "NotchGaugeReleaseChannel"
         ) as? String == "preview"
         let previewNumber = Bundle.main.object(
-            forInfoDictionaryKey: "QuotaViewPreviewNumber"
+            forInfoDictionaryKey: "NotchGaugePreviewNumber"
         ) as? String ?? "1"
         let channelSuffix = isPreview ? " · Preview \(previewNumber)" : ""
         let label = version + channelSuffix

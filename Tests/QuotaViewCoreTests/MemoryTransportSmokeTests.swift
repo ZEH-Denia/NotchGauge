@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import QuotaViewCore
+@testable import NotchGaugeCore
 
 final class MemoryTransportSmokeTests: XCTestCase {
     func testScopedSharedLaneKeepsMemoryLifecycleAndMetadataWithoutContentOrActions() async throws {
