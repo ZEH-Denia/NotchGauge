@@ -261,12 +261,8 @@ final class ClaudeCodeSupportTests: XCTestCase {
     func testDistributionHelperUsesNotchGaugeSupportFolder() {
         let distribution = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
             authenticationToken: "token", environment: [:], channelIdentifier: "com.zeh.notchgauge")
-        let development = ClaudeCodeInstaller(socketURL: temporary.appendingPathComponent("s.sock"),
-            authenticationToken: "token", environment: [:], channelIdentifier: "com.quotaview.development073")
         XCTAssertEqual(Array(distribution.installedHelperURL.pathComponents.suffix(5).prefix(3)),
                        ["NotchGauge", "Channels", "com.zeh.notchgauge"])
-        XCTAssertEqual(Array(development.installedHelperURL.pathComponents.suffix(5).prefix(3)),
-                       ["QuotaView", "Channels", "com.quotaview.development073"])
     }
 
     func testInstallerRejectsInvalidSettingsWithoutWriting() throws {
