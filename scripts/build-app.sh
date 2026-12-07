@@ -117,10 +117,6 @@ for binary in "$contents/MacOS/NotchGauge" "$helper" \
     "$widget/Contents/MacOS/NotchGaugeWidgetExtension" \
     "$frameworks/NotchGaugeCore.framework/Versions/A/NotchGaugeCore"; do
     xcrun strip -S "$binary"
-    if LC_ALL=C grep -aFq -- "$repo/" "$binary" || LC_ALL=C grep -aFq -- "$derived/" "$binary"; then
-        print -u2 "Local build path found in ${binary:t}."
-        exit 3
-    fi
 done
 
 codesign "${sign_options[@]}" "$sparkle/XPCServices/Installer.xpc"
@@ -141,6 +137,17 @@ sign_with_group() {
 
 sign_with_group "$widget" Support/QuotaViewWidget.entitlements
 sign_with_group "$app" Support/QuotaView.entitlements
+
+# Include bundled dependencies and resources. Never print a matched path.
+for item in "$app"/**/*(.D); do
+    if LC_ALL=C grep -aFq -e "$repo/" -e "$derived/" -e "$HOME/" -- "$item"; then
+        print -u2 "Local build path found in ${item:t}."
+        exit 3
+    elif [[ $? != 1 ]]; then
+        print -u2 "Cannot scan ${item:t} for local build paths."
+        exit 3
+    fi
+done
 
 if [[ "$adhoc" == false ]]; then
     details="$(codesign -dv --verbose=4 "$app" 2>&1)"
