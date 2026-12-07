@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.4 正式版
+
+灵动岛的外框与内容裁剪在展开、收回和中途反向时共用一份过渡几何。中途反向从当前呈现的尺寸继续。保留现有展开速度、内容布局、淡入淡出及辅助功能偏好。交互已在开发版验收，正式版已同步发布到 GitHub 和 Sparkle。[开发交接](../../HANDOFF.md#notchgauge-114-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-114)
+
 ## NotchGauge 1.1.3 正式版
 
 未授权时点击菜单栏快捷键会显示非模态权限提示，沿用原有布局，并让其他窗口继续响应。设置和菜单栏入口共用异步授权流程。用户已验收，本机已更新，GitHub 与 Sparkle 已同步发布。[开发交接](../../HANDOFF.md#notchgauge-113-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-113)

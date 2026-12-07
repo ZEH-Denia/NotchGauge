@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.4 正式版
+
+2026-12-07 20:40（北京时间），1.1.4（内部 357）已发布为 GitHub Latest 并同步上线 Sparkle。灵动岛两层边框在展开、收回及中途反向时共用过渡几何，开发版交互已由用户验收。完成 PR 和发布提交 CI、签名包隐私检查、隔离启动及公开回下载。回滚标签为 `v1.1.3`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-114)
+
 ## 2026-12-07 推送和安装包隐私检查
 
 - 15:08（北京时间），在 `fix/privacy-guards` 分支新增 `.githooks/pre-push` 和 `.github/workflows/privacy.yml`，接入 `scripts/privacy/guard.py`。更新贡献指南、双语 README 和发布规则，说明安装、手工复核及草稿回下载步骤。CI 参数模拟覆盖普通推送、新分支、基线不可达及手动运行。

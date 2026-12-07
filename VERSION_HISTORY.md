@@ -16,9 +16,21 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.1.3](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.3)，内部 356，2026-12-06 发布 | [1.1.2](#notchgauge-112) |
+| NotchGauge macOS | [1.1.4](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.4)，内部 357，2026-12-07 发布 | [1.1.3](#notchgauge-113) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.1.4
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.4)，标签 `v1.1.4`，内部 357，源码提交 `4a670e3d654c1c44da7b4bc13951b64631805ddb` |
+| 改动 | 灵动岛展开、收回和中途反向时，外框与内容裁剪共用过渡几何。保留展开速度、内容淡入淡出及系统的辅助功能偏好。开发版交互已由用户验收。 |
+| 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.4/NotchGauge-v1.1.4-adhoc.dmg)，30,782,585 字节，SHA-256 `60699554c528d0d66a1a6bb4a7a15da9c611ea0a9a525a475aa5c284191b318e` · [校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.4/NotchGauge-v1.1.4-adhoc.dmg.sha256)，94 字节，SHA-256 `54cc5d7ed1b26ea572048fa7ef37be29ea70aba99bf59e65608dc3115f8f4d8a` · [签名 appcast](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.4/appcast.xml)，1,335 字节，SHA-256 `df97cb588eb860be31692897baffdd35dca9fa95a09f8dde9d7a8eb194a2d307` |
+| 验证 | 988 项 Swift 测试中 14 项按条件跳过，零失败。本地化检查、44 项原生问答契约、[发布 PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47820112510)、[发布提交 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47821144153)和[主分支隐私检查](https://github.com/ZEH-Denia/NotchGauge/actions/runs/47821144190)通过。公开资产、草稿回下载及本地原件逐字节一致。正式包在隔离配置中完成解压启动和核心框架加载验证。 |
+| 安装包隐私 | 对正式签名 DMG 扫描了 100 个包内文件条目。附加检查涵盖开发产物、本机路径、Mach-O 依赖和图片元数据，未发现凭据、个人数据或本机开发文件。 |
+| 兼容性 | macOS 14 或更新版本，arm64 与 x86_64。菜单栏快捷键功能需要 macOS 27 或更新版本。 |
+| 签名与更新 | 临时签名，DMG 无 Apple 公证票据。GitHub Latest 与 Sparkle 同步上线，清单与 DMG 通过 EdDSA 验签。隔离客户端 356 发现 357，357 确认为最新。回滚入口为 `v1.1.3`。 |
 
 ### NotchGauge 1.1.3
 
