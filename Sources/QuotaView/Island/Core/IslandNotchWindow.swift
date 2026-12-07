@@ -222,28 +222,90 @@ struct IslandUsageCapsuleContent: View {
     }
 }
 
+struct IslandGlassContour: Equatable {
+    let rect: CGRect
+    let radius: CGFloat
+    let compactOpacity: Double
+}
+
+struct IslandGlassContourMotion: Equatable {
+    let from: IslandGlassContour
+    let to: IslandGlassContour
+    let start: CFTimeInterval
+    let duration: CFTimeInterval
+
+    func sample(at time: CFTimeInterval) -> IslandGlassContour {
+        guard duration > 0, time < start + duration else { return to }
+        let progress = max(0, (time - start) / duration)
+        func lerp(_ source: CGFloat, _ target: CGFloat) -> CGFloat {
+            source + (target - source) * progress
+        }
+        return IslandGlassContour(
+            rect: CGRect(x: lerp(from.rect.minX, to.rect.minX), y: lerp(from.rect.minY, to.rect.minY),
+                         width: lerp(from.rect.width, to.rect.width), height: lerp(from.rect.height, to.rect.height)),
+            radius: lerp(from.radius, to.radius), compactOpacity: lerp(from.compactOpacity, to.compactOpacity))
+    }
+}
+
+@MainActor
+private final class IslandGlassBackdropGeometry: ObservableObject {
+    @Published var motion: IslandGlassContourMotion
+    @Published var degree: Double
+
+    init(contour: IslandGlassContour, degree: Double) {
+        motion = .init(from: contour, to: contour, start: 0, duration: 0)
+        self.degree = degree
+    }
+}
+
+// Commit the native viewport and hit-test path with the same sample that lays out the glass.
+private struct IslandGlassContourBridge: NSViewRepresentable {
+    let contour: IslandGlassContour
+    let motion: IslandGlassContourMotion
+    let finished: Bool
+    let present: (IslandGlassContour, IslandGlassContourMotion, Bool) -> Void
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        present(contour, motion, finished)
+    }
+}
+
 private struct IslandExpandedGlassBackdrop: View {
-    @ObservedObject var geometry: IslandGlassGeometry
+    @ObservedObject var geometry: IslandGlassBackdropGeometry
     @ObservedObject var state: IslandBoardState
+    let present: (IslandGlassContour, IslandGlassContourMotion, Bool) -> Void
 
     var body: some View {
-        let value = geometry.value
-        let shape = IslandNotchShape(bottomRadius: value.radius)
-        let stops = AppPreferences.IslandGlassDegree.gradientStops(geometry.degree)
-        ZStack(alignment: .topLeading) {
-            Color.clear
-            Color.clear
-                .frame(width: value.rect.width, height: value.rect.height)
-                .modifier(IslandNativeBackdropMaterial(shape: shape))
-                .overlay {
-                    // Only the shade is clipped. Native glass owns its contour.
-                    LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-                    .clipShape(shape)
-                }
-                .overlay { shape.fill(.black).opacity(value.compact ? 1 : 0) }
-                .position(x: value.rect.midX, y: value.rect.midY)
+        let motion = geometry.motion
+        TimelineView(.animation(paused: motion.duration == 0)) { _ in
+            let time = CACurrentMediaTime()
+            let contour = motion.sample(at: time)
+            let shape = IslandNotchShape(bottomRadius: contour.radius)
+            let stops = AppPreferences.IslandGlassDegree.gradientStops(geometry.degree)
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                Color.clear
+                    .frame(width: contour.rect.width, height: contour.rect.height)
+                    .modifier(IslandNativeBackdropMaterial(shape: shape))
+                    .overlay {
+                        // Only the shade is clipped. Native glass owns its contour.
+                        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+                            .clipShape(shape)
+                    }
+                    .overlay { shape.fill(.black).opacity(contour.compactOpacity) }
+                    .position(x: contour.rect.midX, y: contour.rect.midY)
+            }
+            .background {
+                IslandGlassContourBridge(contour: contour, motion: motion,
+                    finished: motion.duration > 0 && time >= motion.start + motion.duration, present: present)
+            }
+            .transaction {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
         }
-        .id(geometry.generation)
         .modifier(IslandGlassColorScheme())
         .modifier(IslandGlassAppearanceContext(appearance: state.display?.islandGlassAppearance ?? .dark,
             material: state.display?.islandMaterial ?? .liquidGlass))
@@ -270,8 +332,7 @@ struct IslandNativeBackdropMaterial<Outline: Shape>: ViewModifier {
     }
 }
 
-/// Fixed window and content frames; a small native backdrop tree owns geometry
-/// interpolation, while the classic shell keeps its existing path animation.
+/// Fixed window and content frames; the backdrop and viewport share a contour.
 @MainActor
 final class IslandNotchSurface: NSView {
     override var isFlipped: Bool { true }
@@ -281,7 +342,8 @@ final class IslandNotchSurface: NSView {
     private let clipping = CAShapeLayer()
     private let glassContainer = NSView()
     private var glassMaterial: NSHostingView<IslandExpandedGlassBackdrop>?
-    private var glassGeometry: IslandGlassGeometry?
+    private var glassGeometry: IslandGlassBackdropGeometry?
+    private var presentedGlassContour: IslandGlassContour?
     private let floatingUsageGeometry = IslandGlassGeometry(value: .init(rect: .zero, radius: 0, compact: true), degree: 0)
     private var floatingUsageHost: NSHostingView<IslandFloatingUsageCapsule>?
     private let content = NSView()
@@ -327,8 +389,7 @@ final class IslandNotchSurface: NSView {
         addSubview(confirmationGlow)
         confirmationGlow.layer?.zPosition = -1
         layer?.addSublayer(shell)
-        // One native backdrop for the whole expanded island. No snapshots,
-        // private filters or display links. Cards own their separate content.
+        // One native backdrop for the whole island. Cards retain their own material.
         glassContainer.wantsLayer = true
         addSubview(glassContainer)
         addSubview(content); content.layer?.mask = clipping
@@ -356,28 +417,66 @@ final class IslandNotchSurface: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private func synchronizeGlassMaterial(enabled: Bool, rect: CGRect, radius: CGFloat,
-                                          compact: Bool, degree: Double, duration: Double?) {
+    private func synchronizeGlassMaterial(enabled: Bool, contour: IslandGlassContour, degree: Double,
+                                          changed: Bool, duration: Double?, now: CFTimeInterval) {
         guard enabled else {
             glassMaterial?.removeFromSuperview()
             glassMaterial = nil
             glassGeometry = nil
+            presentedGlassContour = nil
             return
         }
-        let value = IslandGlassGeometry.Value(rect: rect, radius: radius, compact: compact)
         if let glassMaterial, let glassGeometry {
             if glassMaterial.frame != glassContainer.bounds { glassMaterial.frame = glassContainer.bounds }
-            glassGeometry.update(value: value, degree: degree, duration: duration)
+            if glassGeometry.degree != degree { glassGeometry.degree = degree }
+            guard changed else { return }
+            if let duration, let presentedGlassContour {
+                transitionCount += 1
+                glassGeometry.motion = .init(from: presentedGlassContour, to: contour, start: now, duration: duration)
+            } else {
+                glassGeometry.motion = .init(from: contour, to: contour, start: now, duration: 0)
+                applyGlassContour(contour, force: true)
+            }
         } else {
-            let geometry = IslandGlassGeometry(value: value, degree: degree)
-            let host = NSHostingView(rootView: IslandExpandedGlassBackdrop(geometry: geometry, state: state))
+            let geometry = IslandGlassBackdropGeometry(contour: contour, degree: degree)
+            let host = NSHostingView(rootView: IslandExpandedGlassBackdrop(geometry: geometry, state: state) { [weak self] in
+                self?.presentGlassContour($0, for: $1, finished: $2)
+            })
             host.sizingOptions = []
             host.frame = glassContainer.bounds
             glassGeometry = geometry
             glassMaterial = host
+            applyGlassContour(contour)
             glassContainer.addSubview(host)
             host.layoutSubtreeIfNeeded()
         }
+    }
+
+    var glassContourMotion: IslandGlassContourMotion? { glassGeometry?.motion }
+
+    func presentGlassContour(_ contour: IslandGlassContour, for motion: IslandGlassContourMotion, finished: Bool) {
+        guard glassGeometry?.motion == motion else { return }
+        applyGlassContour(contour)
+        if finished {
+            // TimelineView is rendering. Publish the settled state after this pass.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let geometry = self.glassGeometry, geometry.motion == motion else { return }
+                geometry.motion = .init(from: motion.to, to: motion.to, start: motion.start, duration: 0)
+                self.contourDidSettle()
+            }
+        }
+    }
+
+    private func applyGlassContour(_ contour: IslandGlassContour, force: Bool = false) {
+        guard force || presentedGlassContour != contour else { return }
+        presentedGlassContour = contour
+        applyContour(contour, glass: true, glowDuration: nil)
+    }
+
+    private func contourDidSettle() {
+        usageTransitionEnd = 0
+        if state.usageTransitionActive { state.usageTransitionActive = false }
+        onContourSettled?()
     }
 
     override func viewDidMoveToWindow() {
@@ -425,23 +524,19 @@ final class IslandNotchSurface: NSView {
             : CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0, width: state.surfaceWidth, height: state.height)
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         let usesGlass = state.display?.islandMaterial != .classic && !reduceTransparency
+        let materialChanged = glassContainer.isHidden == usesGlass
         let changed = targetRect != newRect || lastCompact != state.compact || changesUsagePage || content.frame != bounds
-            || glassContainer.isHidden == usesGlass
+            || materialChanged
+        if materialChanged { contourDuration = nil }
         let glassDuration = contourDuration ?? (animated && !changed ? speed : nil)
         let radius: CGFloat = state.compact ? 13 : 24
         let compactFrame = compactLayout.rect(centerX: bounds.midX,
             y: bounds.height - state.geometry.bandHeight, height: state.geometry.bandHeight)
-        let viewport = expandedViewport.layer
-        let oldViewportBounds = viewport.map { $0.presentation()?.bounds ?? $0.bounds }
-        let oldViewportPosition = viewport.map { $0.presentation()?.position ?? $0.position }
-        let viewportFrame = CGRect(x: 0, y: bounds.height - newRect.height,
-                                   width: bounds.width, height: newRect.height)
+        let contour = IslandGlassContour(rect: newRect, radius: radius, compactOpacity: state.compact ? 1 : 0)
         // content is unflipped. Its hosted views are laid out once at final size.
         CATransaction.begin(); CATransaction.setDisableActions(true)
         if confirmationGlow.frame != bounds { confirmationGlow.frame = bounds }
         if content.frame != bounds { content.frame = bounds }
-        if expandedViewport.frame != viewportFrame { expandedViewport.frame = viewportFrame }
-        if expandedViewport.bounds != viewportFrame { expandedViewport.bounds = viewportFrame }
         if compactContent.frame != content.bounds { compactContent.frame = content.bounds }
         if glassContainer.frame != bounds { glassContainer.frame = bounds }
         glassContainer.isHidden = !usesGlass
@@ -471,10 +566,6 @@ final class IslandNotchSurface: NSView {
         if floatingUsageHost?.frame != bounds { floatingUsageHost?.frame = bounds }
         floatingUsageGeometry.update(value: .init(rect: newRect, radius: radius, compact: state.compact), degree: 0, duration: glassDuration)
         if !animated || changed && contourDuration == nil { cancelAnimations() }
-        synchronizeGlassMaterial(enabled: usesGlass, rect: newRect, radius: radius,
-            compact: state.compact,
-            degree: state.display?.islandGlassDegree ?? AppPreferences.IslandGlassDegree.defaultValue,
-            duration: glassDuration)
         confirmationGlow.confirmationColor = state.showsResetConfirmationGlow ? .systemRed : nil
         confirmationGlow.update(
             edgeEmphasis: state.showsResetConfirmationGlow || state.tasks.contains { IslandBoardState.needsAttention($0) }
@@ -484,53 +575,11 @@ final class IslandNotchSurface: NSView {
         confirmationGlow.updateIslandConfirmationPulse(animated: state.playback)
         synchronizeCompactMedia(state: state, frame: compactFrame, layout: compactLayout,
             duration: animated && state.display?.privacyMode != true ? speed : nil)
+        synchronizeGlassMaterial(enabled: usesGlass, contour: contour,
+            degree: state.display?.islandGlassDegree ?? AppPreferences.IslandGlassDegree.defaultValue,
+            changed: changed || !animated, duration: contourDuration, now: now)
         guard changed else { return }
-        let oldPath = shell.presentation()?.path ?? shell.path
-        let path = shapePath(rect: newRect, radius: radius)
-        // Mask lives on an unflipped content layer; mirror only its geometry.
-        var mirror = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
-        let maskPath = path.copy(using: &mirror)!
-        let oldMask = clipping.presentation()?.path ?? clipping.path
-        let oldCompactMask = compactClip.presentation()?.path ?? compactClip.path
-        let sourceInset = CodexActivityIslandCompletionGlowGeometry.sourceInset
-        let glowPath = shapePath(rect: newRect.insetBy(dx: sourceInset, dy: sourceInset), radius: radius - sourceInset)
-        confirmationGlow.setIslandContour(glowPath.copy(using: &mirror)!,
-            duration: !confirmationGlow.isHidden ? contourDuration : nil)
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        shell.path = path; shell.shadowPath = path; clipping.path = maskPath
-        compactClip.path = maskPath
-        // The classic shadowPath paints a full dark silhouette beneath clear glass.
-        // Native glass already supplies its own depth; avoid doubling that backing.
-        shell.shadowOpacity = usesGlass ? 0 : (state.compact ? 0.10 : 0.26)
-        shell.shadowRadius = state.compact ? 5 : 10
-        CATransaction.commit()
-        if let duration = contourDuration, let oldPath, let oldMask {
-            transitionCount += 1
-            contourSerial &+= 1
-            let serial = contourSerial
-            CATransaction.begin()
-            CATransaction.setCompletionBlock { [weak self] in
-                DispatchQueue.main.async {
-                    guard let self, self.contourSerial == serial else { return }
-                    self.usageTransitionEnd = 0
-                    if state.usageTransitionActive { state.usageTransitionActive = false }
-                    self.onContourSettled?()
-                }
-            }
-            animate(layer: shell, key: "path", from: oldPath, to: path, duration: duration)
-            animate(layer: shell, key: "shadowPath", from: oldPath, to: path, duration: duration)
-            animate(layer: clipping, key: "path", from: oldMask, to: maskPath, duration: duration)
-            if let oldCompactMask {
-                animate(layer: compactClip, key: "path", from: oldCompactMask, to: maskPath, duration: duration)
-            }
-            if let viewport, let oldViewportBounds, let oldViewportPosition {
-                animate(layer: viewport, key: "bounds", from: NSValue(rect: oldViewportBounds),
-                        to: NSValue(rect: viewport.bounds), duration: duration)
-                animate(layer: viewport, key: "position", from: NSValue(point: oldViewportPosition),
-                        to: NSValue(point: viewport.position), duration: duration)
-            }
-            CATransaction.commit()
-        }
+        if !usesGlass { updateClassicContour(contour, duration: contourDuration, now: now) }
         if lastCompact != state.compact {
             CATransaction.begin()
             if fadingExpandedContent {
@@ -549,6 +598,64 @@ final class IslandNotchSurface: NSView {
         targetRect = newRect; lastCompact = state.compact; lastShowsUsage = state.showsUsage
         compactHost.setAccessibilityHidden(!state.compact)
         expandedHost.setAccessibilityHidden(state.compact)
+    }
+
+    private func applyContour(_ contour: IslandGlassContour, glass: Bool, glowDuration: Double?) {
+        let rect = contour.rect
+        let radius = contour.radius
+        let path = shapePath(rect: rect, radius: radius)
+        // The clip and viewport live in the unflipped content coordinate space.
+        var mirror = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
+        let maskPath = path.copy(using: &mirror)!
+        let viewportFrame = rect.applying(mirror)
+        let sourceInset = CodexActivityIslandCompletionGlowGeometry.sourceInset
+        let glowPath = shapePath(rect: rect.insetBy(dx: sourceInset, dy: sourceInset), radius: radius - sourceInset)
+        confirmationGlow.setIslandContour(glowPath.copy(using: &mirror)!, duration: glowDuration)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        if expandedViewport.frame != viewportFrame { expandedViewport.frame = viewportFrame }
+        if expandedViewport.bounds != viewportFrame { expandedViewport.bounds = viewportFrame }
+        shell.path = path; shell.shadowPath = path; clipping.path = maskPath
+        compactClip.path = maskPath
+        // Native glass already supplies depth. Keep the classic shadow out of its backing.
+        let compact = contour.compactOpacity == 1
+        shell.shadowOpacity = glass ? 0 : (compact ? 0.10 : 0.26)
+        shell.shadowRadius = compact ? 5 : 10
+        CATransaction.commit()
+    }
+
+    private func updateClassicContour(_ contour: IslandGlassContour, duration: Double?, now: CFTimeInterval) {
+        let oldPath = shell.presentation()?.path ?? shell.path
+        let oldMask = clipping.presentation()?.path ?? clipping.path
+        let oldCompactMask = compactClip.presentation()?.path ?? compactClip.path
+        let viewport = expandedViewport.layer
+        let oldViewportBounds = viewport.map { $0.presentation()?.bounds ?? $0.bounds }
+        let oldViewportPosition = viewport.map { $0.presentation()?.position ?? $0.position }
+        applyContour(contour, glass: false, glowDuration: confirmationGlow.isHidden ? nil : duration)
+        if let duration, let oldPath, let oldMask, let path = shell.path, let maskPath = clipping.path {
+            transitionCount += 1
+            contourSerial &+= 1
+            let serial = contourSerial
+            CATransaction.begin()
+            CATransaction.setCompletionBlock { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self, self.contourSerial == serial else { return }
+                    self.contourDidSettle()
+                }
+            }
+            animate(layer: shell, key: "path", from: oldPath, to: path, duration: duration, beginTime: now)
+            animate(layer: shell, key: "shadowPath", from: oldPath, to: path, duration: duration, beginTime: now)
+            animate(layer: clipping, key: "path", from: oldMask, to: maskPath, duration: duration, beginTime: now)
+            if let oldCompactMask {
+                animate(layer: compactClip, key: "path", from: oldCompactMask, to: maskPath, duration: duration, beginTime: now)
+            }
+            if let viewport, let oldViewportBounds, let oldViewportPosition {
+                animate(layer: viewport, key: "bounds", from: NSValue(rect: oldViewportBounds),
+                        to: NSValue(rect: viewport.bounds), duration: duration, beginTime: now)
+                animate(layer: viewport, key: "position", from: NSValue(point: oldViewportPosition),
+                        to: NSValue(point: viewport.position), duration: duration, beginTime: now)
+            }
+            CATransaction.commit()
+        }
     }
     private func synchronizeCompactMedia(state: IslandBoardState, frame: CGRect, layout: IslandCompactLayout, duration: Double?) {
         let hasMediaLayout = state.compactMediaTrack != nil && state.compactSystemFeedback == nil
@@ -591,10 +698,11 @@ final class IslandNotchSurface: NSView {
         var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY)
         return IslandNotchShape(bottomRadius: radius).path(in: CGRect(origin: .zero, size: rect.size)).cgPath.copy(using: &transform)!
     }
-    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double) {
+    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double, beginTime: CFTimeInterval? = nil) {
         let animation = CABasicAnimation(keyPath: key)
         animation.fromValue = from; animation.toValue = to; animation.duration = duration
         animation.timingFunction = IslandSurfaceMotion.timingFunction
+        if let beginTime { animation.beginTime = layer.convertTime(beginTime, from: nil) }
         layer.add(animation, forKey: key)
     }
     private func setContent(_ host: NSView, visible: Bool, duration: Double?) {
@@ -625,7 +733,8 @@ final class IslandNotchSurface: NSView {
         return host.hitTest(convert(local, to: host.superview))
     }
     var hasActiveAnimations: Bool {
-        [shell, clipping, compactClip, expandedViewport.layer, mediaLeading.layer, mediaTrailing.layer,
+        (glassGeometry?.motion.duration ?? 0) > 0
+        || [shell, clipping, compactClip, expandedViewport.layer, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }
             .contains { !($0.animationKeys() ?? []).isEmpty }
             || (confirmationGlow.layer?.sublayers ?? []).contains { !($0.animationKeys() ?? []).isEmpty }
@@ -634,6 +743,11 @@ final class IslandNotchSurface: NSView {
         contourSerial &+= 1
         usageTransitionEnd = 0
         if state.usageTransitionActive { state.usageTransitionActive = false }
+        if let geometry = glassGeometry, geometry.motion.duration > 0 {
+            let target = geometry.motion.to
+            geometry.motion = .init(from: target, to: target, start: 0, duration: 0)
+            applyGlassContour(target)
+        }
         [shell, clipping, compactClip, expandedViewport.layer, mediaLeading.layer, mediaTrailing.layer,
          compactHost.layer, expandedHost.layer].compactMap { $0 }.forEach { $0.removeAllAnimations() }
         confirmationGlow.cancelIslandContourAnimations()
@@ -641,7 +755,6 @@ final class IslandNotchSurface: NSView {
     func stop() {
         if state.expandedContentFadingOut { state.expandedContentFadingOut = false }
         cancelAnimations()
-        glassGeometry?.stop()
         floatingUsageGeometry.stop()
         confirmationGlow.update(edgeEmphasis: .none, reduceMotion: true, playbackVisible: false)
     }

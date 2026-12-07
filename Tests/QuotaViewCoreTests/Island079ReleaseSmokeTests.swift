@@ -612,14 +612,27 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 let prior = sides.map { $0.frame.midX }
                 board.media.updateTrack(playing ? track : nil)
                 surface.update(state: board, animated: true)
-                let contour = try XCTUnwrap(shell.animation(forKey: "path") as? CABasicAnimation)
-                let clip = try XCTUnwrap(mask.animation(forKey: "path") as? CABasicAnimation)
-                XCTAssertEqual(clip.duration, contour.duration)
+                let duration: CFTimeInterval
+                if material == .liquidGlass {
+                    let motion = try XCTUnwrap(surface.glassContourMotion)
+                    let frame = motion.sample(at: motion.start + motion.duration * 0.5)
+                    surface.presentGlassContour(frame, for: motion, finished: false)
+                    XCTAssertEqual(mask.path?.boundingBox.width, shell.path?.boundingBox.width)
+                    XCTAssertNil(mask.animation(forKey: "path"))
+                    duration = motion.duration
+                    surface.presentGlassContour(motion.to, for: motion, finished: false)
+                } else {
+                    let contour = try XCTUnwrap(shell.animation(forKey: "path") as? CABasicAnimation)
+                    let clip = try XCTUnwrap(mask.animation(forKey: "path") as? CABasicAnimation)
+                    XCTAssertEqual(clip.duration, contour.duration)
+                    XCTAssertEqual(clip.beginTime, contour.beginTime)
+                    duration = contour.duration
+                }
                 XCTAssertEqual(mask.path?.boundingBox.width, surface.targetRect.width)
                 for (side, oldX) in zip(sides, prior) {
                     let layer = try XCTUnwrap(side.layer)
-                    XCTAssertEqual(layer.animation(forKey: "position")?.duration, contour.duration)
-                    XCTAssertEqual(layer.animation(forKey: "opacity")?.duration, contour.duration)
+                    XCTAssertEqual(layer.animation(forKey: "position")?.duration, duration)
+                    XCTAssertEqual(layer.animation(forKey: "opacity")?.duration, duration)
                     XCTAssertEqual(layer.opacity, playing ? 1 : 0)
                     let center = surface.bounds.midX
                     if playing {
@@ -635,6 +648,70 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             XCTAssertNil(mask.animation(forKey: "path"))
             XCTAssertTrue(sides.allSatisfy { $0.layer?.opacity == 1 && $0.layer?.animationKeys() == nil })
         }
+    }
+
+    @MainActor
+    func testGlassKeepsTheContentViewportOnItsMovingContour() throws {
+        _ = NSApplication.shared
+        let board = IslandBoardState()
+        var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+        display.islandMaterial = .liquidGlass
+        board.update(display, reduceMotion: false)
+        let surface = IslandNotchSurface(state: board)
+        defer { surface.stop() }
+        surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+        surface.update(state: board, animated: false)
+        let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+        let expanded = try XCTUnwrap(surface.subviews.flatMap(\.subviews).flatMap(\.subviews)
+            .compactMap { $0 as? NSHostingView<IslandBoardView> }.first { !$0.rootView.compactContent })
+        let viewport = try XCTUnwrap(expanded.superview)
+        XCTAssertEqual(viewport.frame.width, surface.targetRect.width)
+        let mask = try XCTUnwrap(surface.subviews.flatMap(\.subviews).compactMap { $0.layer?.mask as? CAShapeLayer }.first)
+
+        func assertFrame(_ contour: IslandGlassContour) throws {
+            let path = try XCTUnwrap(shell.path)
+            var translation = CGAffineTransform(translationX: contour.rect.minX, y: contour.rect.minY)
+            let rendered = IslandNotchShape(bottomRadius: contour.radius)
+                .path(in: CGRect(origin: .zero, size: contour.rect.size)).cgPath.copy(using: &translation)
+            XCTAssertEqual(path, rendered)
+            var mirror = CGAffineTransform(translationX: 0, y: surface.bounds.height).scaledBy(x: 1, y: -1)
+            XCTAssertEqual(mask.path, path.copy(using: &mirror))
+            XCTAssertEqual(viewport.frame, contour.rect.applying(mirror))
+            XCTAssertEqual(viewport.bounds, viewport.frame)
+        }
+
+        board.preview()
+        surface.update(state: board, animated: true)
+        XCTAssertNil(shell.animation(forKey: "path"))
+        XCTAssertNil(viewport.layer?.animation(forKey: "bounds"))
+        let opening = try XCTUnwrap(surface.glassContourMotion)
+        let openingFrame = opening.sample(at: opening.start + opening.duration * 0.4)
+        XCTAssertGreaterThan(openingFrame.rect.width, opening.from.rect.width)
+        XCTAssertLessThan(openingFrame.rect.height, opening.to.rect.height)
+        surface.presentGlassContour(openingFrame, for: opening, finished: false)
+        try assertFrame(openingFrame)
+        let expandedFrame = expanded.frame
+
+        board.collapse()
+        surface.update(state: board, animated: true)
+        let closing = try XCTUnwrap(surface.glassContourMotion)
+        XCTAssertEqual(closing.from, openingFrame)
+        surface.presentGlassContour(opening.to, for: opening, finished: true)
+        try assertFrame(openingFrame)
+        let closingFrame = closing.sample(at: closing.start + closing.duration * 0.5)
+        XCTAssertLessThan(closingFrame.rect.width, openingFrame.rect.width)
+        surface.presentGlassContour(closingFrame, for: closing, finished: false)
+        try assertFrame(closingFrame)
+        XCTAssertEqual(expanded.frame, expandedFrame)
+
+        board.preview()
+        surface.update(state: board, animated: true)
+        let reopening = try XCTUnwrap(surface.glassContourMotion)
+        XCTAssertEqual(reopening.from, closingFrame)
+        try assertFrame(closingFrame)
+        surface.update(state: board, animated: false)
+        try assertFrame(reopening.to)
+        XCTAssertEqual(surface.glassContourMotion?.duration, 0)
     }
 
     @MainActor
@@ -784,13 +861,23 @@ final class Island079ReleaseSmokeTests: XCTestCase {
 
                 board.preview()
                 surface.update(state: board, animated: true)
-                XCTAssertEqual(shell.animation(forKey: "path")?.duration, speed.duration)
+                XCTAssertEqual(surface.glassContourMotion?.duration ?? shell.animation(forKey: "path")?.duration,
+                    speed.duration)
                 XCTAssertEqual(expanded.layer?.animation(forKey: "opacity")?.duration, speed.duration)
 
                 board.openUsage()
                 surface.update(state: board, animated: true)
-                XCTAssertEqual(viewport.layer?.animation(forKey: "bounds")?.duration, speed.duration)
-                XCTAssertEqual(viewport.layer?.animation(forKey: "position")?.duration, speed.duration)
+                if let motion = surface.glassContourMotion {
+                    XCTAssertEqual(motion.duration, speed.duration)
+                    surface.presentGlassContour(motion.to, for: motion, finished: false)
+                    XCTAssertNil(viewport.layer?.animation(forKey: "bounds"))
+                } else {
+                    let path = try XCTUnwrap(shell.animation(forKey: "path"))
+                    let bounds = try XCTUnwrap(viewport.layer?.animation(forKey: "bounds"))
+                    XCTAssertEqual(bounds.duration, speed.duration)
+                    XCTAssertEqual(bounds.beginTime, path.beginTime)
+                    XCTAssertEqual(viewport.layer?.animation(forKey: "position")?.beginTime, path.beginTime)
+                }
                 XCTAssertEqual(viewport.bounds.height, surface.targetRect.height)
                 XCTAssertEqual(viewport.bounds.maxY, surface.bounds.height)
                 let commits = surface.layoutCommitCount
@@ -802,7 +889,8 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 XCTAssertTrue(board.usageTransitionActive)
                 surface.update(state: board, animated: true)
                 XCTAssertTrue(board.usageTransitionActive, "Unchanged refresh preserves the outgoing usage page")
-                XCTAssertEqual(viewport.layer?.animation(forKey: "bounds")?.duration, speed.duration)
+                XCTAssertEqual(surface.glassContourMotion?.duration ?? viewport.layer?.animation(forKey: "bounds")?.duration,
+                    speed.duration)
                 surface.update(state: board, animated: false)
                 XCTAssertFalse(board.usageTransitionActive)
                 XCTAssertNil(viewport.layer?.animation(forKey: "bounds"))
@@ -830,12 +918,19 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             board.update(model.display(english: true, remaining: quota, enabled: true, privacy: false), reduceMotion: false)
             surface.update(state: board, animated: true)
         }
+        if let motion = surface.glassContourMotion {
+            surface.presentGlassContour(motion.to, for: motion, finished: true)
+            surface.presentGlassContour(motion.to, for: motion, finished: true)
+        }
         await fulfillment(of: [settled], timeout: 1)
         let canceled = expectation(description: "disable motion invalidates the pending callback")
         canceled.isInverted = true
         surface.onContourSettled = { canceled.fulfill() }
         board.preview()
         surface.update(state: board, animated: true)
+        if let motion = surface.glassContourMotion {
+            surface.presentGlassContour(motion.to, for: motion, finished: true)
+        }
         surface.update(state: board, animated: false)
         await fulfillment(of: [canceled], timeout: 0.5)
         XCTAssertTrue(surface.containsSurfacePoint(CGPoint(x: surface.targetRect.midX, y: surface.targetRect.midY)))
