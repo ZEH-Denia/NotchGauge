@@ -337,6 +337,7 @@ struct IslandNativeBackdropMaterial<Outline: Shape>: ViewModifier {
 final class IslandNotchSurface: NSView {
     override var isFlipped: Bool { true }
     private let state: IslandBoardState
+    private let shouldReduceTransparency: @MainActor () -> Bool
     let confirmationGlow = ActivityIslandCompletionGlowView(frame: .zero)
     private let shell = CAShapeLayer()
     private let clipping = CAShapeLayer()
@@ -367,8 +368,11 @@ final class IslandNotchSurface: NSView {
     private(set) var layoutCommitCount = 0
 
 
-    init(state: IslandBoardState) {
+    init(state: IslandBoardState, shouldReduceTransparency: @escaping @MainActor () -> Bool = {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+    }) {
         self.state = state
+        self.shouldReduceTransparency = shouldReduceTransparency
         taskScrollLink = state.taskScrollLink
         mediaLeading = NSHostingView(rootView: IslandCompactMediaSide(state: state, leading: true))
         mediaTrailing = NSHostingView(rootView: IslandCompactMediaSide(state: state, leading: false))
@@ -522,8 +526,7 @@ final class IslandNotchSurface: NSView {
         let compactLayout = state.compactLayout
         let newRect = state.compact ? compactLayout.rect(centerX: bounds.midX, y: 0, height: state.height)
             : CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0, width: state.surfaceWidth, height: state.height)
-        let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        let usesGlass = state.display?.islandMaterial != .classic && !reduceTransparency
+        let usesGlass = state.display?.islandMaterial != .classic && !shouldReduceTransparency()
         let materialChanged = glassContainer.isHidden == usesGlass
         let changed = targetRect != newRect || lastCompact != state.compact || changesUsagePage || content.frame != bounds
             || materialChanged

@@ -593,7 +593,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             var display = IslandLiveStore().display(english: false, remaining: 67, enabled: true, privacy: false)
             display.islandMaterial = material
             board.update(display, reduceMotion: false)
-            let surface = IslandNotchSurface(state: board)
+            let surface = IslandNotchSurface(state: board, shouldReduceTransparency: { false })
             surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
             defer { surface.stop() }
             surface.update(state: board, animated: false)
@@ -657,7 +657,8 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
         display.islandMaterial = .liquidGlass
         board.update(display, reduceMotion: false)
-        let surface = IslandNotchSurface(state: board)
+        var reduceTransparency = false
+        let surface = IslandNotchSurface(state: board, shouldReduceTransparency: { reduceTransparency })
         defer { surface.stop() }
         surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
         surface.update(state: board, animated: false)
@@ -712,6 +713,11 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         surface.update(state: board, animated: false)
         try assertFrame(reopening.to)
         XCTAssertEqual(surface.glassContourMotion?.duration, 0)
+
+        reduceTransparency = true
+        surface.update(state: board, animated: true)
+        XCTAssertNil(surface.glassContourMotion)
+        try assertFrame(reopening.to)
     }
 
     @MainActor
@@ -847,7 +853,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 display.islandMaterial = material
                 display.islandExpansionSpeed = speed
                 board.update(display, reduceMotion: false)
-                let surface = IslandNotchSurface(state: board)
+                let surface = IslandNotchSurface(state: board, shouldReduceTransparency: { false })
                 defer { surface.stop() }
                 surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
                 surface.update(state: board, animated: false)
@@ -904,7 +910,7 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         let board = IslandBoardState()
         let model = IslandLiveStore()
         board.update(model.display(english: true, remaining: 80, enabled: true, privacy: false), reduceMotion: false)
-        let surface = IslandNotchSurface(state: board)
+        let surface = IslandNotchSurface(state: board, shouldReduceTransparency: { false })
         surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
         surface.update(state: board, animated: false)
         let settled = expectation(description: "final contour settled once")
