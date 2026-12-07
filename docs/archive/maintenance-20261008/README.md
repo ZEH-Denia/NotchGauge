@@ -4,7 +4,7 @@
 
 ## 文档快照与恢复
 
-[markdown-before.tar.gz](markdown-before.tar.gz)保存清理前 111 份 Markdown（含已有未提交内容），[manifest.json](manifest.json)记录逐文件 SHA256、字节数与行数。2026-12-07 已隐去开发者邮箱，将个人主目录替换为 `~`，移除归档中的文件属主信息。清单对应脱敏后的 111 份文档。
+[markdown-before.tar.gz](markdown-before.tar.gz)保存清理前 111 份 Markdown（含已有未提交内容），[manifest.json](manifest.json)记录逐文件 SHA256、字节数与行数。2026-12-07 已隐去开发者邮箱，将个人主目录替换为 `~`，移除归档中的文件属主信息。清理记录和文档中的 macOS 用户临时目录前缀以 `${DARWIN_USER_ROOT}` 表示。清单对应脱敏后的 111 份文档。
 
 归档路径：`active/` 为当前工作区，`entry/` 为旧根入口，`legacy-entry/HANDOFF.md` 为 0.4.8 过渡入口。完整旧 Handoff、阶段续接文档、规格索引、生产审核稿、Prototype 迭代与 UI 参数均可追溯；其中“当前”“下一步”和旧 PID 仅对原日期有效。
 

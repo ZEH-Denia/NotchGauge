@@ -1638,7 +1638,7 @@
       "result": "deleted"
     },
     {
-      "path": "/var/folders/zy/l0cfwlkd1gd9bnc1yh71bn0r0000gn/T/qv-claude-5D5AAF3D-4E06-4437-A4FA-71D8699CE423",
+      "path": "${DARWIN_USER_ROOT}/T/qv-claude-5D5AAF3D-4E06-4437-A4FA-71D8699CE423",
       "workspace": null,
       "reason": "orphan isolated Claude smoke fixture",
       "allocated_bytes": 24576,

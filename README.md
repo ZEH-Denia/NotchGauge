@@ -52,7 +52,7 @@ Run `swift test` with Swift 6.4 or later for the command-line test suite. To con
 
 ## Package for distribution
 
-Install [CMake](https://cmake.org/download/) and run `./scripts/build-app.sh --preview --dmg` to build a Universal DMG and SHA-256 checksum in `dist/`. Omit `--dmg` to build a ZIP. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the packaged app and widget.
+Install [CMake](https://cmake.org/download/), run `python3 scripts/privacy/guard.py install-tool` to install the pinned privacy scanner, then run `./scripts/build-app.sh --preview --dmg` to build a Universal DMG and SHA-256 checksum in `dist/`. Omit `--dmg` to build a ZIP. The packaging script builds [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) from pinned source, includes its BSD 3-Clause license, and verifies the packaged app and widget.
 
 Release and preview downloads use ad-hoc signing and carry no Apple notarization ticket. Distribution uses the `com.zeh.notchgauge` bundle ID. Users on 1.0.2 Build 2 or earlier need to manually install 1.1.0 or a later release from GitHub Releases. Checks are manual by default. In Settings > About, choose to check at launch, daily, or weekly. Daily and weekly checks run at the selected local time while the app is running. Weekly checks also let you pick the day. Automatic download and installation are off by default and can be enabled separately for scheduled or launch checks.
 

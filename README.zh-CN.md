@@ -52,7 +52,7 @@ open .xcode-derived/Build/Products/Debug/NotchGauge.app
 
 ## 打包
 
-安装 [CMake](https://cmake.org/download/) 后，运行 `./scripts/build-app.sh --preview --dmg`。Universal DMG 和 SHA-256 校验文件会生成在 `dist/`。省略 `--dmg` 可生成 ZIP。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验包内的 App 和 Widget。
+安装 [CMake](https://cmake.org/download/) 后，先执行 `python3 scripts/privacy/guard.py install-tool` 安装固定版本的隐私扫描工具，再运行 `./scripts/build-app.sh --preview --dmg`。Universal DMG 和 SHA-256 校验文件会生成在 `dist/`。省略 `--dmg` 可生成 ZIP。脚本使用锁定的 [MediaRemoteAdapter v0.9.1](https://github.com/ungive/mediaremote-adapter/tree/v0.9.1) 源码构建适配器，附带 BSD 3-Clause 许可证，并核验包内的 App 和 Widget。
 
 正式版与预发布包均采用临时签名，无 Apple 公证票据。发行版的 Bundle ID 为 `com.zeh.notchgauge`。从 1.0.2 Build 2 或更早版本升级时，需从 GitHub Releases 手动安装一次 1.1.0 或后续正式版。默认仅手动检查。可在「设置」的「关于」中选择每次启动时、每天或每周检查。每天和每周可指定本地时间，每周还可选择星期几。定时检查在应用运行时执行。自动下载并安装默认关闭，可在选择自动检查频率后单独开启。
 

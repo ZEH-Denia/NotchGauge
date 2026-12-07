@@ -10,9 +10,9 @@
     "bytes": 40715
   },
   "active/HANDOFF-NEXT-SESSION-2026-09-27.md": {
-    "sha256": "3b574445404e1acbce615e1d84c72bd2dcbd9e97af87b3807f0bd1b28bf122b1",
+    "sha256": "b0f3510dbb0c0ddbf35cc3bfee9aeb1ec5953c92ccc86bca02339f26a9efcfee",
     "lines": 543,
-    "bytes": 73186
+    "bytes": 71835
   },
   "active/README.md": {
     "sha256": "acf82c6875e5de332f82605e21f97579ea4d8838c2d958484c60dbb43e376463",
@@ -45,9 +45,9 @@
     "bytes": 5477
   },
   "active/HANDOFF.md": {
-    "sha256": "f32b85385da3b7f1c945932ea5cfa547e7812ac43e7b4403a5ddf4af0da55cd1",
+    "sha256": "d04d4ad079768ca452a3d01a68cfd9b9be29609d735c08c6d7c3e65b9dc57f6f",
     "lines": 1732,
-    "bytes": 260504
+    "bytes": 258918
   },
   "active/docs/design/quotaview-token-activity.md": {
     "sha256": "8e2318cf0ea08c0ac253be0a1e012901cf94609c59cb6dab1b16839c3f445b4d",
@@ -160,9 +160,9 @@
     "bytes": 3202
   },
   "active/docs/design/quotaview-island-multitask-next.md": {
-    "sha256": "6de0adf678a486902f44871798d2b3fd958fe8c70428a910f601f93b22ab72c8",
+    "sha256": "758a90c4674ece3f7623ba5b82c58da32dcd7371027afe251a8aa935cd0d5cbd",
     "lines": 1097,
-    "bytes": 121280
+    "bytes": 119991
   },
   "active/docs/design/quotaview-feedback-settings-0.7.5.md": {
     "sha256": "88f48fd9b45ab1664616264364c2af223a059379deecadf364b7813940b9b912",
@@ -390,9 +390,9 @@
     "bytes": 1641
   },
   "active/Prototypes/MultitaskIslandConsole/README.md": {
-    "sha256": "dd773d42f298ef827b5b1f887d44bc34199863bc143a7bc21396d2056b41905a",
+    "sha256": "6f712f70784c7528af94ebe3dc2a888155a3bb05fd272e956fc28a1bea6f6d69",
     "lines": 388,
-    "bytes": 59945
+    "bytes": 58683
   },
   "active/Prototypes/MultitaskIslandConsole/AGENTS.md": {
     "sha256": "a73963ecf564fe98294f13861f317292af00f8d5ae2720d1799b7753920d02a0",
@@ -405,9 +405,9 @@
     "bytes": 2550
   },
   "active/Prototypes/MultitaskIslandConsole/References/scroll-implementation-audit-2026-09-29.md": {
-    "sha256": "776a8548a1aca6238ef9d929b7d1cee4688059dff6841ee9c1325ba9e2620561",
+    "sha256": "489a261e73144c273300754f45f04197079e96262715cb2aab2db7572c33686f",
     "lines": 36,
-    "bytes": 4335
+    "bytes": 4308
   },
   "active/Prototypes/MultitaskIslandConsole/References/codex-public-detail-content-2026-09-30.md": {
     "sha256": "17f74c8d8532cc2bc4326ad0b8053dc43e885d2ef02ac366778461beaa646c7f",
@@ -550,8 +550,8 @@
     "bytes": 2529
   },
   "legacy-entry/HANDOFF.md": {
-    "sha256": "8fdbee133ae22e8c8231a468d7daa3ddc2c03978846d7c92bb6871eebb75532f",
+    "sha256": "5e8b78580512608e0105e748b94b8ef59896e82223ceecc14b2aa48f210e5db2",
     "lines": 1081,
-    "bytes": 116354
+    "bytes": 114768
   }
 }

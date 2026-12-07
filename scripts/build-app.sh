@@ -239,6 +239,9 @@ if [[ "$mounted" == true ]]; then
     mounted=false
 fi
 (cd "$stage" && shasum -a 256 "$artifact" > "$artifact.sha256")
+if [[ "$format" == dmg ]]; then
+    python3 "$repo/scripts/privacy/guard.py" dmg "$stage/$artifact" --sha256-file "$stage/$artifact.sha256"
+fi
 mv -- "$stage/$artifact" "$archive"
 mv -- "$stage/$artifact.sha256" "$checksum"
 print -r -- "$archive"

@@ -58,6 +58,7 @@ mkdir "$stage/input" "$stage/check"
 asset="$stage/input/${archive:t}"
 ditto "$archive" "$asset"
 if [[ "${archive:e}" == dmg ]]; then
+    python3 "$repo/scripts/privacy/guard.py" dmg "$asset" --sha256-file "$archive.sha256"
     hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$stage/check" "$asset"
     mounted=true
 else

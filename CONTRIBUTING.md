@@ -11,6 +11,20 @@ Thanks for helping improve QuotaView. Bug reports, Codex compatibility reports, 
   to find the owning specification, or go directly to it when already known.
 - Never post authentication tokens, login credentials, or an unredacted `~/.codex` file.
 
+## Privacy checks
+
+Run `python3 scripts/privacy/guard.py setup` once in each clone before pushing.
+This installs the pinned Gitleaks tool and enables the versioned pre-push hook.
+If you already have hooks, review your Git configuration and integrate the
+checks without discarding them. Use a GitHub noreply address for commits.
+
+To check a branch locally, run `python3 scripts/privacy/guard.py git --head "$(git rev-parse HEAD)"`.
+GitHub Actions also checks branch pushes, pull requests and manual runs.
+Fix the offending commits before retrying. Removing sensitive data in a later
+commit leaves it in earlier history. Review screenshots and video frames by
+hand before committing. See the [release checks](docs/workflow/RELEASE.md#安装包隐私检查)
+for the separate DMG and checksum checks.
+
 ## Specification-driven development
 
 QuotaView uses Specification-Driven Development (SDD). Product behavior,

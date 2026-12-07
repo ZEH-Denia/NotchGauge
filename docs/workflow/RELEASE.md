@@ -62,6 +62,26 @@
 4. 不得把计划、候选包或尚未完成的 Release 写成已经发布；
 5. 不得把已撤回的 `0.2.0 Build 3` 重新作为开发或下载基线。
 
+### 安装包隐私检查
+
+每份新克隆先执行 `python3 scripts/privacy/guard.py setup`，安装固定版本的 Gitleaks 并启用推送前检查。仅准备打包环境时可用 `python3 scripts/privacy/guard.py install-tool`。GitHub 的 Privacy 工作流检查分支推送、拉取请求和手动触发的 Git 历史。新分支或无法取得前一个提交时，从可达的已审计基线检查后续历史，同时扫描本次提交的完整文件树。截图、视频和发布说明仍需人工复核。
+
+`scripts/build-app.sh --adhoc --dmg` 在最终签名和 SHA-256 生成后扫描 DMG，通过后才移入 `dist/`。`scripts/generate-appcast.sh` 使用原名 DMG 和相邻的 `.dmg.sha256` 文件，在签署更新清单前复查待签副本。缺少校验文件、哈希不符或扫描失败时停止发布。修复后重新构建并重新生成清单。ZIP 沿用原有流程。
+
+正式发布获准后，将 DMG、校验文件和已签名的 `appcast.xml` 上传至同一份草稿。在仓库根目录设置当前标签和实际文件名，按下例回下载草稿。校验依据为本地已通过检查的原始文件，避免只比较同一次下载中的两个文件。
+
+```sh
+set -eu
+: "${tag:?请先指定本次发布标签}" "${asset:?请先指定本次 DMG 文件名}"
+review="$(mktemp -d)"
+gh release download "$tag" --dir "$review" --pattern "$asset" --pattern "$asset.sha256" --pattern appcast.xml
+cmp "dist/$asset.sha256" "$review/$asset.sha256"
+cmp dist/appcast.xml "$review/appcast.xml"
+python3 scripts/privacy/guard.py dmg "$review/$asset" --sha256-file "dist/$asset.sha256"
+```
+
+全部通过后才可公开草稿。若资产有变，重新核对三份文件。公开后再用独立目录复核公开下载及 Latest 更新清单。
+
 ### 应用内自动更新序列准入门禁
 
 2026-12-06，产品所有者授权将 NotchGauge 1.1.0 纳入应用内公开更新，并要求
