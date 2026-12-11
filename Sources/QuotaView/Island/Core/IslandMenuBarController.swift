@@ -87,8 +87,18 @@ enum SystemMenuBar {
         var confirmed: Bool { self == .changed || self == .unchanged }
     }
 
-    enum HiddenPressResult {
+    enum HiddenPressResult: Equatable {
         case opened, unavailable, unconfirmed
+    }
+
+    enum ShortcutOpenResult: Equatable {
+        case appUnavailable, notReady, needsReveal
+        case pressed(HiddenPressResult)
+    }
+
+    enum ShortcutProbe {
+        case hiddenItemNotExposed
+        case resolved(ShortcutOpenResult)
     }
 
     struct SettingsTitles {
@@ -209,20 +219,86 @@ enum SystemMenuBar {
     }
 
     private static func extras(_ app: NSRunningApplication) -> [AXUIElement] {
-        guard let bar: AXUIElement = value(process(app), kAXExtrasMenuBarAttribute) else { return [] }
-        return children(bar).filter {
+        guard let bar = extrasBar(app).element else { return [] }
+        return menuItems(in: bar)
+    }
+
+    private static func extrasBar(_ app: NSRunningApplication) -> (error: AXError, element: AXUIElement?) {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(process(app), kAXExtrasMenuBarAttribute as CFString, &value)
+        guard result == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
+            return (result, nil)
+        }
+        let element = value as! AXUIElement
+        return (result, element)
+    }
+
+    private static func menuItems(in bar: AXUIElement) -> [AXUIElement] {
+        children(bar).filter {
             let role: String? = value($0, kAXRoleAttribute)
             return role == kAXMenuBarItemRole || role == kAXMenuItemRole || role == kAXButtonRole
         }
     }
 
-    static func pressHiddenOriginal(owner: Owner, index: Int) -> HiddenPressResult {
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: owner.bundleID)
-        guard owner.itemCount == 1, index == 0, apps.count == 1, let app = apps.first else { return .unavailable }
-        let items = extras(app)
-        guard items.count == 1, let item = items.first, pid(item) == app.processIdentifier else { return .unavailable }
+    static func openShortcut(
+        startIfNeeded: () async -> Bool,
+        probe: () -> ShortcutProbe?,
+        timeout: Duration = .seconds(7),
+        pause: () async throws -> Void = { try await Task.sleep(for: .milliseconds(175)) }
+    ) async -> ShortcutOpenResult {
+        guard !Task.isCancelled, await startIfNeeded() else { return .appUnavailable }
+        let deadline = ContinuousClock.now + timeout
+        var firstAbsent: ContinuousClock.Instant?
+        while !Task.isCancelled {
+            switch probe() {
+            case .resolved(let result):
+                return result
+            case .hiddenItemNotExposed:
+                let now = ContinuousClock.now
+                let first = firstAbsent ?? now
+                firstAbsent = first
+                if now >= deadline || first.duration(to: now) >= .milliseconds(2500) { return .needsReveal }
+            case nil:
+                firstAbsent = nil
+            }
+            guard ContinuousClock.now < deadline else { break }
+            do { try await pause() } catch { break }
+        }
+        return .notReady
+    }
 
-        return press(item, owner: owner) ?? .unavailable
+    static func startShortcutTarget(bundleID: String) async -> Bool {
+        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty { return true }
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        guard let app = try? await workspace.openApplication(at: url, configuration: configuration) else { return false }
+        return app.bundleIdentifier == bundleID && !app.isTerminated
+    }
+
+    static func readyShortcutTarget(bundleID: String) -> NSRunningApplication? {
+        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        guard apps.count == 1, let app = apps.first, app.isFinishedLaunching, !app.isTerminated else { return nil }
+        return app
+    }
+
+    static func probeHiddenShortcut(owner: Owner, index: Int) -> ShortcutProbe? {
+        guard let app = readyShortcutTarget(bundleID: owner.bundleID) else { return nil }
+        let (error, bar) = extrasBar(app)
+        if error == .noValue || error == .attributeUnsupported { return .hiddenItemNotExposed }
+        guard let bar else { return nil }
+        let items = menuItems(in: bar)
+        guard items.count == owner.itemCount, items.indices.contains(index),
+              items.allSatisfy({ pid($0) == app.processIdentifier }) else { return nil }
+        // Hidden items have no reliable on-screen ordering. Resolve a multi-item app by geometry after revealing it.
+        guard items.count == 1 else { return .resolved(.needsReveal) }
+        let item = items[index]
+        guard let actions = menuActions(on: item) else { return nil }
+        guard let action = preferredMenuAction(in: actions) else { return .resolved(.needsReveal) }
+        guard let result = press(action, on: item, owner: owner) else { return nil }
+        return .resolved(.pressed(result))
     }
 
     static func pressOriginal(owner: Owner, index: Int, display: CGRect) async -> HiddenPressResult {
@@ -274,14 +350,23 @@ enum SystemMenuBar {
         return outcome
     }
 
-    private static func press(_ element: AXUIElement, owner: Owner) -> HiddenPressResult? {
+    private static func menuActions(on element: AXUIElement) -> [String]? {
         AXUIElementSetMessagingTimeout(element, 0.3)
         var actions: CFArray?
-        AXUIElementCopyActionNames(element, &actions)
-        let supported = actions as? [String] ?? []
-        guard let action = [kAXShowMenuAction as String, kAXPressAction as String].first(where: supported.contains) else {
-            return nil
-        }
+        guard AXUIElementCopyActionNames(element, &actions) == .success else { return nil }
+        return actions as? [String] ?? []
+    }
+
+    private static func preferredMenuAction(in actions: [String]) -> String? {
+        [kAXShowMenuAction as String, kAXPressAction as String].first(where: actions.contains)
+    }
+
+    private static func press(_ element: AXUIElement, owner: Owner) -> HiddenPressResult? {
+        guard let actions = menuActions(on: element), let action = preferredMenuAction(in: actions) else { return nil }
+        return press(action, on: element, owner: owner)
+    }
+
+    private static func press(_ action: String, on element: AXUIElement, owner: Owner) -> HiddenPressResult? {
         switch AXUIElementPerformAction(element, action as CFString) {
         case .success: return .opened
         case .cannotComplete: return menuIsOpen(for: owner) == true ? .opened : .unconfirmed
@@ -380,40 +465,48 @@ enum SystemMenuBar {
         return !Task.isCancelled
     }
 
-    static func setAllowed(_ allowed: Bool, for owner: Owner, beforeChange: () -> Void = {}) async -> VisibilityResult {
+    static func setAllowed(
+        _ allowed: Bool, for owner: Owner, closeOpenedWindow: Bool = false, beforeChange: () -> Void = {}
+    ) async -> VisibilityResult {
         let front = NSWorkspace.shared.frontmostApplication
         let before = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first
+        let existingWindows = before.flatMap { value(process($0), kAXWindowsAttribute, as: [AXUIElement].self) }
+        let canCloseWindow = closeOpenedWindow && (before == nil || (existingWindows?.isEmpty == true && before?.isActive == false))
+        var ownedWindow: AXUIElement?
         var openedSheet = false
         var attemptedSheet = false
-        if let before, controlsSheet(in: process(before)) == nil,
-           settingsWindows(process(before)).contains(where: { !sheets(in: $0).isEmpty }) { return .unavailable }
-        if before.map({ controlsSheet(in: process($0)) == nil }) ?? true {
+        let existingSheet = before.flatMap { controlsSheet(in: process($0)) }
+        if existingSheet == nil, existingWindows?.contains(where: { !sheets(in: $0).isEmpty }) == true { return .unavailable }
+        let atMenuBar = existingSheet != nil || existingWindows?.contains {
+            button(in: $0, names: settingsTitles.open) != nil
+        } == true
+        if !atMenuBar {
             let workspace = NSWorkspace.shared
             guard let appURL = workspace.urlForApplication(withBundleIdentifier: settingsID) else { return .unavailable }
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.activates = false
             configuration.addsToRecentItems = false
+            if closeOpenedWindow { configuration.promptsUserIfNeeded = false }
             guard (try? await workspace.open([settingsURL], withApplicationAt: appURL, configuration: configuration)) != nil else {
                 return .unavailable
             }
         }
         defer {
-            if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first,
-               openedSheet, let sheet = controlsSheet(in: process(settings)),
-               let button = button(in: sheet, names: settingsTitles.close) {
-                AXUIElementPerformAction(button, kAXPressAction as CFString)
-            }
             if front?.bundleIdentifier != settingsID,
                NSWorkspace.shared.frontmostApplication?.bundleIdentifier == settingsID { _ = front?.activate() }
         }
 
+        var result = VisibilityResult.unavailable
         for _ in 0..<30 {
             if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first {
                 let ax = process(settings)
+                let windows = settingsWindows(ax)
+                if canCloseWindow, windows.count == 1 { ownedWindow = windows.first }
                 if let sheet = controlsSheet(in: ax) {
-                    return await setSwitch(in: sheet, names: owner.settingsNames, allowed: allowed, beforeChange: beforeChange)
+                    result = await setSwitch(in: sheet, names: owner.settingsNames, allowed: allowed, beforeChange: beforeChange)
+                    break
                 }
-                if !attemptedSheet, let window = settingsWindows(ax).first,
+                if !attemptedSheet, let window = windows.first,
                    let control = button(in: window, names: settingsTitles.open) {
                     attemptedSheet = true
                     let result = AXUIElementPerformAction(control, kAXPressAction as CFString)
@@ -422,7 +515,24 @@ enum SystemMenuBar {
             }
             try? await Task.sleep(for: .milliseconds(150))
         }
-        return .unavailable
+        if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first {
+            if openedSheet, let sheet = controlsSheet(in: process(settings)),
+               let close = button(in: sheet, names: settingsTitles.close) {
+                AXUIElementPerformAction(close, kAXPressAction as CFString)
+            }
+            if let ownedWindow {
+                for _ in 0..<8 {
+                    guard !settings.isActive else { break }
+                    if sheets(in: ownedWindow).isEmpty,
+                       let close: AXUIElement = value(ownedWindow, kAXCloseButtonAttribute) {
+                        AXUIElementPerformAction(close, kAXPressAction as CFString)
+                        break
+                    }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+            }
+        }
+        return result
     }
 
     private static func settingsWindows(_ root: AXUIElement) -> [AXUIElement] { value(root, kAXWindowsAttribute) ?? [] }
@@ -597,14 +707,26 @@ final class IslandMenuBarController: ObservableObject {
             save()
         case .open(let owner, let index):
             guard hasAccess else { return reportMissingMenuAccess() }
-            guard !NSRunningApplication.runningApplications(withBundleIdentifier: owner.bundleID).isEmpty else { return reportFailure() }
-            let direct = SystemMenuBar.pressHiddenOriginal(owner: owner, index: index)
-            if direct != .unavailable {
-                await finishOpening(direct, owner: owner)
-                return
+            let opening = await SystemMenuBar.openShortcut(startIfNeeded: {
+                await SystemMenuBar.startShortcutTarget(bundleID: owner.bundleID)
+            }, probe: {
+                SystemMenuBar.probeHiddenShortcut(owner: owner, index: index)
+            })
+            guard !Task.isCancelled else { return }
+            guard hasAccess else { return reportMissingMenuAccess() }
+            switch opening {
+            case .pressed(let result):
+                return await finishOpening(result, owner: owner)
+            case .appUnavailable:
+                return reportFailure()
+            case .notReady:
+                guard SystemMenuBar.readyShortcutTarget(bundleID: owner.bundleID) != nil else { return reportFailure() }
+                guard confirmRevealAfterReadinessTimeout(owner) else { return }
+            case .needsReveal:
+                break
             }
             let wasTemporarilyShown = temporarilyShown.contains(owner.bundleID)
-            let result = await SystemMenuBar.setAllowed(true, for: owner) {
+            let result = await SystemMenuBar.setAllowed(true, for: owner, closeOpenedWindow: true) {
                 self.temporarilyShown.insert(owner.bundleID)
                 self.save()
             }
@@ -664,7 +786,7 @@ final class IslandMenuBarController: ObservableObject {
     }
 
     private func rehide(_ owner: SystemMenuBar.Owner) async {
-        if hasAccess, await SystemMenuBar.setAllowed(false, for: owner).confirmed {
+        if hasAccess, await SystemMenuBar.setAllowed(false, for: owner, closeOpenedWindow: true).confirmed {
             temporarilyShown.remove(owner.bundleID)
             watching.removeValue(forKey: owner.bundleID)
             save()
@@ -752,6 +874,19 @@ final class IslandMenuBarController: ObservableObject {
         alert.addButton(withTitle: localized.text("好", "OK"))
         NSApp.activate()
         alert.runModal()
+    }
+
+    private func confirmRevealAfterReadinessTimeout(_ owner: SystemMenuBar.Owner) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = localized.text("菜单栏图标尚未就绪", "The Menu Bar Icon Isn’t Ready")
+        alert.informativeText = localized.text(
+            "暂时无法直接打开“\(owner.name)”的菜单。你可以稍后重试，或临时显示图标。临时显示可能会打开系统设置。",
+            "Can’t open the menu for \(owner.name) directly right now. Try again later, or temporarily show its icon. This may open System Settings."
+        )
+        alert.addButton(withTitle: localized.text("稍后重试", "Try Again Later"))
+        alert.addButton(withTitle: localized.text("临时显示", "Show Temporarily"))
+        NSApp.activate()
+        return alert.runModal() == .alertSecondButtonReturn
     }
 }
 

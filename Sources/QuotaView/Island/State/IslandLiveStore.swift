@@ -99,9 +99,12 @@ final class IslandLiveStore {
         // until a different, positively identified turn starts.
         return task.turnKey == nil || turn == Self.unknownTurn || task.turnKey == turn
     }
+    private func isVisibleInIsland(_ task: TaskRecord) -> Bool {
+        task.activityStatus != .cancelled && task.activityStatus != .failed && !isArchived(task)
+    }
     private func saveArchives() { archiveDefaults?.set(archivedTurns, forKey: Self.archivedTurnsKey) }
     func archiveFromIsland(_ id: Int) {
-        let visible = tasks.filter { !isArchived($0) }
+        let visible = tasks.filter(isVisibleInIsland)
         guard let position = visible.firstIndex(where: { $0.id == id }) else { return }
         let task = visible[position]
         archivedTurns[task.key] = task.turnKey ?? Self.unknownTurn
@@ -1601,7 +1604,7 @@ final class IslandLiveStore {
         advanceProgress(at: now)
         var details: [Int: IslandTaskDetailData] = [:]; var metas: [Int: IslandSessionMetadata] = [:]
         let copy = CodexActivityCopy(language: language)
-        let visibleTasks = tasks.filter { !isArchived($0) }
+        let visibleTasks = tasks.filter(isVisibleInIsland)
         let items = visibleTasks.map { task -> CodexMultitaskRenderTask in
             let settlement = task.terminal ? nil : task.requestLifecycle.desktopSettlementDisplay(at: now)
             let synchronizing = settlement == .synchronizing
@@ -1637,7 +1640,6 @@ final class IslandLiveStore {
             let title = privacy ? provider.displayName + (appCopy.text(" 任务", " task")) : (task.title.isEmpty ? (appCopy.text("未命名任务", "Untitled task")) : task.title)
             let compactStatus: String?
             if synchronizing { compactStatus = appCopy.text("同步中", "Syncing") }
-            else if task.status == .cancelled { compactStatus = appCopy.text("已中断", "Interrupted") }
             else if task.status == .queued { compactStatus = appCopy.text("排队中", "Queued") }
             else if presentationStatus == .waiting && task.sourceWaitReason == .userInput {
                 compactStatus = appCopy.text("等待回答", "Awaiting answer")
@@ -1668,7 +1670,8 @@ final class IslandLiveStore {
                          compactStatusTitle: compactStatus, completionExpired: completionExpired)
         }
         let connectionCopy = AppCopy(language: language)
-        return .init(state: .init(tasks: items, selectedID: selectedID, allCompleted: !visibleTasks.isEmpty && visibleTasks.allSatisfy(\.terminal), compact: true, receiptStartedAt: nil),
+        let visibleSelection = items.first(where: { $0.id == selectedID })?.id ?? items.first?.id ?? 0
+        return .init(state: .init(tasks: items, selectedID: visibleSelection, allCompleted: !visibleTasks.isEmpty && visibleTasks.allSatisfy(\.terminal), compact: true, receiptStartedAt: nil),
             english: english, effect: .dropField, visible: enabled, playbackEnabled: true, totalTokens: nil, remainingPercent: remaining,
             sessionMetadata: metas, taskDetails: details, connectionTitle: connection == .connected || desktopConnected
                 ? (visibleTasks.isEmpty ? connectionCopy.text("就绪", "Ready") : connectionCopy.text("已连接", "Connected"))

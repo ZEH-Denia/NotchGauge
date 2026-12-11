@@ -405,7 +405,7 @@ final class Island073SmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testCompactStatusDistinguishesAnswerWaitAndInterruptedTurn() {
+    func testCompactStatusShowsAnswerWaitThenHidesInterruptedTurn() {
         let model = IslandLiveStore()
         let now = Date()
         start(model, "task", "turn", at: now)
@@ -424,9 +424,68 @@ final class Island073SmokeTests: XCTestCase {
         model.receive(json("turn/completed", ["threadId": "task", "turn": ["id": "turn", "status": "interrupted"]]),
             at: now.addingTimeInterval(1))
         update(english: true)
-        XCTAssertEqual(board.compactStatusText, "Interrupted")
+        XCTAssertNil(board.focusedTask)
+        XCTAssertFalse(board.showsCompactText)
+        XCTAssertEqual(board.compactStatusText, "Idle")
         update(english: false)
-        XCTAssertEqual(board.compactStatusText, "已中断")
+        XCTAssertEqual(board.compactStatusText, "空闲")
+    }
+
+    @MainActor
+    func testIslandHidesInterruptedAndFailedTurnsUntilTheConversationResumes() {
+        for (status, recordedStatus) in [("interrupted", IslandTaskStatus.cancelled), ("failed", .failed)] {
+            assertIslandHidesTerminalTurn(status, recordedStatus: recordedStatus)
+        }
+    }
+
+    @MainActor
+    private func assertIslandHidesTerminalTurn(_ status: String, recordedStatus: IslandTaskStatus) {
+        let model = IslandLiveStore()
+        let board = IslandBoardState()
+        let now = Date()
+        func refresh() {
+            var display = model.display(english: true, remaining: nil, enabled: true, privacy: false, at: now)
+            display.automaticPopupEnabled = false
+            board.update(display, reduceMotion: true, now: now)
+        }
+
+        start(model, "chat", "first", at: now)
+        let taskID = model.tasks[0].id
+        refresh()
+        board.pin()
+        board.select(taskID)
+        XCTAssertEqual(board.visibleTasks.map(\.id), [taskID])
+        XCTAssertEqual(board.detailID, taskID)
+
+        model.receive(json("turn/completed", ["threadId": "chat", "turn": ["id": "first", "status": status]]), at: now)
+        refresh()
+        XCTAssertTrue(board.tasks.isEmpty)
+        XCTAssertTrue(board.visibleTasks.isEmpty)
+        XCTAssertTrue(board.statusCounts.isEmpty)
+        XCTAssertNil(board.focusedTask)
+        XCTAssertNil(board.detailID)
+        XCTAssertEqual(model.tasks[0].status, recordedStatus)
+        XCTAssertEqual(board.presentation, .pinned)
+
+        start(model, "chat", "first", at: now)
+        refresh()
+        XCTAssertTrue(board.tasks.isEmpty)
+
+        start(model, "running", "active", at: now)
+        start(model, "done", "finished", at: now)
+        model.receive(json("turn/completed", ["threadId": "done", "turn": ["id": "finished", "status": "completed"]]), at: now)
+        refresh()
+        XCTAssertEqual(board.visibleTasks.count, 2)
+        XCTAssertFalse(board.visibleTasks.contains { $0.id == taskID })
+        XCTAssertNotEqual(board.display?.state.selectedID, taskID)
+        XCTAssertEqual(board.statusCounts.map(\.count).reduce(0, +), 2)
+        XCTAssertEqual(board.runningCount, 1)
+        XCTAssertEqual(board.completedCount, 1)
+
+        start(model, "chat", "next", at: now.addingTimeInterval(1))
+        refresh()
+        XCTAssertEqual(board.visibleTasks.count, 3)
+        XCTAssertTrue(board.visibleTasks.contains { $0.id == taskID })
     }
 
     func testCompactStatusUsesDistinctColorsForActiveStates() {
