@@ -234,7 +234,9 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(fraction()), 0.5)
         try await send("StopFailure")
         try await waitFor { island.model.tasks.first?.terminal == true }
-        XCTAssertLessThan(try XCTUnwrap(fraction()), 1)
+        XCTAssertEqual(island.model.tasks.first?.activityStatus, .failed)
+        XCTAssertLessThan(try XCTUnwrap(island.model.tasks.first?.displayedProgress), 1)
+        XCTAssertNil(fraction())
     }
 
     @MainActor
