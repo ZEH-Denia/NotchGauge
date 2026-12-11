@@ -4,6 +4,10 @@ import Combine
 import SwiftUI
 
 enum MenuBarManagementPolicy {
+    static func canNavigateSettings(hasExistingApp: Bool, windowCount: Int?, isActive: Bool, userConfirmed: Bool) -> Bool {
+        userConfirmed || !hasExistingApp || (windowCount == 0 && !isActive)
+    }
+
     static func switchIndex(names: [String], appNames: [String]) -> Int? {
         let matches = names.indices.filter { appNames.contains(names[$0]) }
         return matches.count == 1 ? matches.first : nil
@@ -82,7 +86,7 @@ enum SystemMenuBar {
     }
 
     enum VisibilityResult {
-        case changed, unchanged, unavailable, unconfirmed
+        case changed, unchanged, unavailable, unconfirmed, settingsInUse
 
         var confirmed: Bool { self == .changed || self == .unchanged }
     }
@@ -99,6 +103,10 @@ enum SystemMenuBar {
     enum ShortcutProbe {
         case hiddenItemNotExposed
         case resolved(ShortcutOpenResult)
+    }
+
+    enum ShortcutTargetStartup {
+        case running, starting
     }
 
     struct SettingsTitles {
@@ -241,41 +249,49 @@ enum SystemMenuBar {
     }
 
     static func openShortcut(
-        startIfNeeded: () async -> Bool,
+        startIfNeeded: () async -> ShortcutTargetStartup?,
         probe: () -> ShortcutProbe?,
         timeout: Duration = .seconds(7),
+        now: () -> ContinuousClock.Instant = { .now },
         pause: () async throws -> Void = { try await Task.sleep(for: .milliseconds(175)) }
     ) async -> ShortcutOpenResult {
-        guard !Task.isCancelled, await startIfNeeded() else { return .appUnavailable }
-        let deadline = ContinuousClock.now + timeout
+        guard !Task.isCancelled, let startup = await startIfNeeded() else { return .appUnavailable }
+        let deadline = now() + timeout
         var firstAbsent: ContinuousClock.Instant?
         while !Task.isCancelled {
-            switch probe() {
+            let observation = probe()
+            let observed = now()
+            switch observation {
             case .resolved(let result):
                 return result
             case .hiddenItemNotExposed:
-                let now = ContinuousClock.now
-                let first = firstAbsent ?? now
+                let first = firstAbsent ?? observed
                 firstAbsent = first
-                if now >= deadline || first.duration(to: now) >= .milliseconds(2500) { return .needsReveal }
+                if observed >= deadline || (startup == .running && first.duration(to: observed) >= .milliseconds(2500)) {
+                    return .needsReveal
+                }
             case nil:
                 firstAbsent = nil
             }
-            guard ContinuousClock.now < deadline else { break }
+            guard observed < deadline else { break }
             do { try await pause() } catch { break }
         }
         return .notReady
     }
 
-    static func startShortcutTarget(bundleID: String) async -> Bool {
-        if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty { return true }
+    static func startShortcutTarget(bundleID: String) async -> ShortcutTargetStartup? {
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+            let recentlyStarted = app.launchDate.map { Date().timeIntervalSince($0) < 7 } ?? false
+            return !app.isFinishedLaunching || recentlyStarted ? .starting : .running
+        }
         let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+        guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.addsToRecentItems = false
-        guard let app = try? await workspace.openApplication(at: url, configuration: configuration) else { return false }
-        return app.bundleIdentifier == bundleID && !app.isTerminated
+        guard let app = try? await workspace.openApplication(at: url, configuration: configuration),
+              app.bundleIdentifier == bundleID, !app.isTerminated else { return nil }
+        return .starting
     }
 
     static func readyShortcutTarget(bundleID: String) -> NSRunningApplication? {
@@ -466,7 +482,8 @@ enum SystemMenuBar {
     }
 
     static func setAllowed(
-        _ allowed: Bool, for owner: Owner, closeOpenedWindow: Bool = false, beforeChange: () -> Void = {}
+        _ allowed: Bool, for owner: Owner, closeOpenedWindow: Bool = false,
+        allowSettingsNavigation: Bool = true, beforeChange: () -> Void = {}
     ) async -> VisibilityResult {
         let front = NSWorkspace.shared.frontmostApplication
         let before = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first
@@ -481,6 +498,9 @@ enum SystemMenuBar {
             button(in: $0, names: settingsTitles.open) != nil
         } == true
         if !atMenuBar {
+            guard MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: before != nil,
+                windowCount: existingWindows?.count, isActive: before?.isActive == true,
+                userConfirmed: allowSettingsNavigation) else { return .settingsInUse }
             let workspace = NSWorkspace.shared
             guard let appURL = workspace.urlForApplication(withBundleIdentifier: settingsID) else { return .unavailable }
             let configuration = NSWorkspace.OpenConfiguration()
@@ -714,6 +734,7 @@ final class IslandMenuBarController: ObservableObject {
             })
             guard !Task.isCancelled else { return }
             guard hasAccess else { return reportMissingMenuAccess() }
+            var allowSettingsNavigation = false
             switch opening {
             case .pressed(let result):
                 return await finishOpening(result, owner: owner)
@@ -721,14 +742,22 @@ final class IslandMenuBarController: ObservableObject {
                 return reportFailure()
             case .notReady:
                 guard SystemMenuBar.readyShortcutTarget(bundleID: owner.bundleID) != nil else { return reportFailure() }
-                guard confirmRevealAfterReadinessTimeout(owner) else { return }
+                guard confirmTemporaryReveal(owner) else { return }
+                allowSettingsNavigation = true
             case .needsReveal:
                 break
             }
             let wasTemporarilyShown = temporarilyShown.contains(owner.bundleID)
-            let result = await SystemMenuBar.setAllowed(true, for: owner, closeOpenedWindow: true) {
+            let rememberReveal = {
                 self.temporarilyShown.insert(owner.bundleID)
                 self.save()
+            }
+            var result = await SystemMenuBar.setAllowed(true, for: owner, closeOpenedWindow: true,
+                allowSettingsNavigation: allowSettingsNavigation, beforeChange: rememberReveal)
+            if result == .settingsInUse {
+                guard confirmTemporaryReveal(owner, settingsInUse: true) else { return }
+                result = await SystemMenuBar.setAllowed(true, for: owner, closeOpenedWindow: true,
+                    beforeChange: rememberReveal)
             }
             if result == .unavailable, !wasTemporarilyShown {
                 temporarilyShown.remove(owner.bundleID)
@@ -786,7 +815,8 @@ final class IslandMenuBarController: ObservableObject {
     }
 
     private func rehide(_ owner: SystemMenuBar.Owner) async {
-        if hasAccess, await SystemMenuBar.setAllowed(false, for: owner, closeOpenedWindow: true).confirmed {
+        if hasAccess, await SystemMenuBar.setAllowed(false, for: owner, closeOpenedWindow: true,
+                                                    allowSettingsNavigation: false).confirmed {
             temporarilyShown.remove(owner.bundleID)
             watching.removeValue(forKey: owner.bundleID)
             save()
@@ -876,13 +906,21 @@ final class IslandMenuBarController: ObservableObject {
         alert.runModal()
     }
 
-    private func confirmRevealAfterReadinessTimeout(_ owner: SystemMenuBar.Owner) -> Bool {
+    private func confirmTemporaryReveal(_ owner: SystemMenuBar.Owner, settingsInUse: Bool = false) -> Bool {
         let alert = NSAlert()
-        alert.messageText = localized.text("菜单栏图标尚未就绪", "The Menu Bar Icon Isn’t Ready")
-        alert.informativeText = localized.text(
-            "暂时无法直接打开“\(owner.name)”的菜单。你可以稍后重试，或临时显示图标。临时显示可能会打开系统设置。",
-            "Can’t open the menu for \(owner.name) directly right now. Try again later, or temporarily show its icon. This may open System Settings."
-        )
+        if settingsInUse {
+            alert.messageText = localized.text("需要切换系统设置页面", "System Settings Is Open")
+            alert.informativeText = localized.text(
+                "临时显示“\(owner.name)”会把已打开的系统设置切换到「菜单栏」。",
+                "Temporarily showing \(owner.name) will switch the open System Settings window to Menu Bar."
+            )
+        } else {
+            alert.messageText = localized.text("菜单栏图标尚未就绪", "The Menu Bar Icon Isn’t Ready")
+            alert.informativeText = localized.text(
+                "暂时无法直接打开“\(owner.name)”的菜单。你可以稍后重试，或临时显示图标。临时显示可能会打开系统设置。",
+                "Can’t open the menu for \(owner.name) directly right now. Try again later, or temporarily show its icon. This may open System Settings."
+            )
+        }
         alert.addButton(withTitle: localized.text("稍后重试", "Try Again Later"))
         alert.addButton(withTitle: localized.text("临时显示", "Show Temporarily"))
         NSApp.activate()

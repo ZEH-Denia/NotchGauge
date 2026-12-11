@@ -14,7 +14,7 @@ final class MenuBarManagementTests: XCTestCase {
         var probes = 0
         let result = await SystemMenuBar.openShortcut(startIfNeeded: {
             events.append("launch")
-            return true
+            return .starting
         }, probe: {
             events.append("probe")
             probes += 1
@@ -29,7 +29,7 @@ final class MenuBarManagementTests: XCTestCase {
 
     @MainActor
     func testShortcutDoesNotRevealIfTheMenuBarItemNeverBecomesReady() async {
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { true }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .running }, probe: {
             return nil
         }, timeout: .zero, pause: {
             XCTFail("A timed-out shortcut should stop checking its target")
@@ -40,7 +40,7 @@ final class MenuBarManagementTests: XCTestCase {
 
     @MainActor
     func testShortcutCanRevealAfterTheAppKeepsItsHiddenItemOutOfAccessibility() async {
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { true }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .running }, probe: {
             return .hiddenItemNotExposed
         }, timeout: .zero)
 
@@ -50,7 +50,7 @@ final class MenuBarManagementTests: XCTestCase {
     @MainActor
     func testShortcutCanOpenDirectlyWhenAnInitiallyAbsentIconRegisters() async {
         var probes = 0
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { true }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .running }, probe: {
             probes += 1
             return probes == 1 ? .hiddenItemNotExposed : .resolved(.pressed(.opened))
         }, pause: {})
@@ -60,8 +60,38 @@ final class MenuBarManagementTests: XCTestCase {
     }
 
     @MainActor
+    func testRecentlyStartedAppKeepsWaitingForItsSlowMenuBarItem() async {
+        var time = ContinuousClock.now
+        var probes = 0
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .starting }, probe: {
+            probes += 1
+            return probes == 4 ? .resolved(.pressed(.opened)) : .hiddenItemNotExposed
+        }, now: { time }, pause: {
+            time += .milliseconds(1500)
+        })
+
+        XCTAssertEqual(result, .pressed(.opened))
+        XCTAssertEqual(probes, 4)
+    }
+
+    func testAutomaticRevealLeavesAnExistingSettingsWindowOnItsCurrentPage() {
+        XCTAssertTrue(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: false,
+            windowCount: nil, isActive: false, userConfirmed: false))
+        XCTAssertTrue(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: true,
+            windowCount: 0, isActive: false, userConfirmed: false))
+        XCTAssertFalse(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: true,
+            windowCount: 0, isActive: true, userConfirmed: false))
+        XCTAssertFalse(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: true,
+            windowCount: 1, isActive: false, userConfirmed: false))
+        XCTAssertFalse(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: true,
+            windowCount: nil, isActive: false, userConfirmed: false))
+        XCTAssertTrue(MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: true,
+            windowCount: 1, isActive: true, userConfirmed: true))
+    }
+
+    @MainActor
     func testShortcutCanRevealAnItemThatIsReadyButCannotBePressedWhileHidden() async {
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { true }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .running }, probe: {
             return .resolved(.needsReveal)
         }, pause: {
             XCTFail("A ready item should not wait for another probe")
@@ -72,7 +102,7 @@ final class MenuBarManagementTests: XCTestCase {
 
     @MainActor
     func testShortcutStopsWhenTheTargetCannotBeLaunched() async {
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { false }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { nil }, probe: {
             XCTFail("The target failed to launch")
             return nil
         })
@@ -83,7 +113,7 @@ final class MenuBarManagementTests: XCTestCase {
     @MainActor
     func testShortcutDoesNotRepeatAnUnconfirmedPress() async {
         var presses = 0
-        let result = await SystemMenuBar.openShortcut(startIfNeeded: { true }, probe: {
+        let result = await SystemMenuBar.openShortcut(startIfNeeded: { .running }, probe: {
             presses += 1
             return .resolved(.pressed(.unconfirmed))
         }, pause: {

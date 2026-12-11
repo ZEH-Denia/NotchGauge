@@ -439,6 +439,23 @@ final class Island073SmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testNewTurnIsVisibleAfterARecoveredTurnEndsWithoutAStartEvent() {
+        let now = Date()
+        for status in ["interrupted", "failed"] {
+            let model = IslandLiveStore()
+            model.receive(json("thread/snapshot", ["thread": ["id": "chat", "source": "vscode",
+                "status": ["type": "active"]]]), at: now)
+            XCTAssertNil(model.tasks.first?.turnKey)
+            model.receive(json("turn/completed", ["threadId": "chat", "turn": ["id": "old", "status": status]]), at: now)
+            XCTAssertTrue(model.display(english: false, remaining: nil, enabled: true, privacy: false).state.tasks.isEmpty)
+            start(model, "chat", "old", at: now)
+            XCTAssertTrue(model.display(english: false, remaining: nil, enabled: true, privacy: false).state.tasks.isEmpty)
+            start(model, "chat", "new", at: now.addingTimeInterval(1))
+            XCTAssertEqual(model.display(english: false, remaining: nil, enabled: true, privacy: false).state.tasks.count, 1)
+        }
+    }
+
+    @MainActor
     private func assertIslandHidesTerminalTurn(_ status: String, recordedStatus: IslandTaskStatus) {
         let model = IslandLiveStore()
         let board = IslandBoardState()

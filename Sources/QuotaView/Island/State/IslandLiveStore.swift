@@ -816,6 +816,7 @@ final class IslandLiveStore {
         case .preCompact: tasks[i].activityStatus = .compacting
         case .postCompact: if tasks[i].activityStatus == .compacting { tasks[i].activityStatus = .thinking }
         case .stop:
+            if tasks[i].turnKey == nil { tasks[i].turnKey = key }
             switch event.turnCompletionStatus {
             case .failed: tasks[i].activityStatus = .failed
             case .interrupted: tasks[i].activityStatus = .cancelled
@@ -823,6 +824,7 @@ final class IslandLiveStore {
             }
             tasks[i].endedAt = event.occurredAt; tasks[i].requestLifecycle.finishTurn(); tasks[i].activeItems.removeAll()
         case .interrupt:
+            if tasks[i].turnKey == nil { tasks[i].turnKey = key }
             tasks[i].activityStatus = .cancelled; tasks[i].endedAt = event.occurredAt
             tasks[i].requestLifecycle.finishTurn(); tasks[i].activeItems.removeAll()
         default: break
@@ -1032,7 +1034,7 @@ final class IslandLiveStore {
             if tasks[i].startedAt == nil { tasks[i].startedAt = date }
             return
         }
-        if tasks[i].turnKey == nil && tasks[i].nativeState {
+        if tasks[i].turnKey == nil && tasks[i].nativeState && !tasks[i].terminal {
             tasks[i].turnKey = key; tasks[i].startedAt = date
             return
         }
@@ -1167,6 +1169,7 @@ final class IslandLiveStore {
             guard !tasks[i].terminal else { return }
             let status = turn?["status"] as? String
             guard ["completed", "interrupted", "failed"].contains(status) else { return }
+            if tasks[i].turnKey == nil { tasks[i].turnKey = turnKey }
             tasks[i].activityStatus = status == "completed" ? .completed : status == "interrupted" ? .cancelled : .failed
             tasks[i].progress = status == "completed" ? 1 : tasks[i].progress
             tasks[i].endedAt = eventDate(turn?["completedAtMs"], fallback: now)
