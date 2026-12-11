@@ -493,7 +493,9 @@ enum SystemMenuBar {
         var openedSheet = false
         var attemptedSheet = false
         let existingSheet = before.flatMap { controlsSheet(in: process($0)) }
-        if existingSheet == nil, existingWindows?.contains(where: { !sheets(in: $0).isEmpty }) == true { return .unavailable }
+        if existingSheet == nil, existingWindows?.contains(where: { !sheets(in: $0).isEmpty }) == true {
+            return allowSettingsNavigation ? .unavailable : .settingsInUse
+        }
         let atMenuBar = existingSheet != nil || existingWindows?.contains {
             button(in: $0, names: settingsTitles.open) != nil
         } == true
@@ -778,7 +780,7 @@ final class IslandMenuBarController: ObservableObject {
     private func finishOpening(_ result: SystemMenuBar.HiddenPressResult, owner: SystemMenuBar.Owner) async {
         if temporarilyShown.contains(owner.bundleID) {
             if result == .unavailable, SystemMenuBar.menuIsOpen(for: owner) == false {
-                await rehide(owner)
+                if await rehide(owner) == .settingsInUse { watchMenu(owner, readyToRehide: true) }
             } else {
                 watchMenu(owner)
             }
@@ -786,14 +788,14 @@ final class IslandMenuBarController: ObservableObject {
         if result != .opened { reportFailure() }
     }
 
-    private func watchMenu(_ owner: SystemMenuBar.Owner) {
+    private func watchMenu(_ owner: SystemMenuBar.Owner, readyToRehide: Bool = false) {
         let session = UUID()
         watching[owner.bundleID] = session
         let clock = ContinuousClock()
         let start = clock.now
-        let alreadyOpen = SystemMenuBar.menuIsOpen(for: owner)
+        let observedMenu = readyToRehide ? true : SystemMenuBar.menuIsOpen(for: owner)
         Task { @MainActor [weak self] in
-            var watch = MenuBarManagementPolicy.MenuWatch(isOpen: alreadyOpen)
+            var watch = MenuBarManagementPolicy.MenuWatch(isOpen: observedMenu)
             defer {
                 if self?.watching[owner.bundleID] == session { self?.watching.removeValue(forKey: owner.bundleID) }
             }
@@ -806,21 +808,25 @@ final class IslandMenuBarController: ObservableObject {
                 case .manual: return
                 case .rehide:
                     working = true
-                    defer { working = false }
-                    await rehide(owner)
-                    return
+                    let result = await rehide(owner)
+                    working = false
+                    guard result == .settingsInUse else { return }
+                    try? await Task.sleep(for: .seconds(1))
                 }
             }
         }
     }
 
-    private func rehide(_ owner: SystemMenuBar.Owner) async {
-        if hasAccess, await SystemMenuBar.setAllowed(false, for: owner, closeOpenedWindow: true,
-                                                    allowSettingsNavigation: false).confirmed {
+    private func rehide(_ owner: SystemMenuBar.Owner) async -> SystemMenuBar.VisibilityResult {
+        guard hasAccess else { return .unavailable }
+        let result = await SystemMenuBar.setAllowed(false, for: owner, closeOpenedWindow: true,
+                                                    allowSettingsNavigation: false)
+        if result.confirmed {
             temporarilyShown.remove(owner.bundleID)
             watching.removeValue(forKey: owner.bundleID)
             save()
         }
+        return result
     }
 
     private func rememberHidden(_ owner: SystemMenuBar.Owner) {
