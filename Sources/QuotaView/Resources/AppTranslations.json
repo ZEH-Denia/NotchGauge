@@ -4988,5 +4988,35 @@
     "ja": "バージョン{{0}}",
     "ko": "버전 {{0}}",
     "es": "Versión {{0}}"
+  },
+  "Can’t open the menu for {{0}} directly right now. Try again later, or temporarily show its icon. This may open System Settings.": {
+    "ja": "現在、「{{0}}」のメニューを直接開けません。あとで再試行するか、アイコンを一時的に表示してください。システム設定が開くことがあります。",
+    "ko": "지금은 {{0}} 메뉴를 직접 열 수 없습니다. 나중에 다시 시도하거나 아이콘을 잠시 표시하세요. 시스템 설정이 열릴 수 있습니다.",
+    "es": "Por ahora, no se puede abrir directamente el menú de {{0}}. Vuelve a intentarlo más tarde o muestra el icono temporalmente. Es posible que se abra Ajustes del Sistema."
+  },
+  "Show Temporarily": {
+    "ja": "一時的に表示",
+    "ko": "잠시 표시",
+    "es": "Mostrar temporalmente"
+  },
+  "System Settings Is Open": {
+    "ja": "システム設定が開いています",
+    "ko": "시스템 설정이 열려 있습니다",
+    "es": "Ajustes del Sistema está abierto"
+  },
+  "Temporarily showing {{0}} will switch the open System Settings window to Menu Bar.": {
+    "ja": "「{{0}}」のアイコンを一時的に表示すると、開いているシステム設定が「メニューバー」に切り替わります。",
+    "ko": "{{0}} 아이콘을 잠시 표시하면 열린 시스템 설정 창이 ‘메뉴 막대’로 전환됩니다.",
+    "es": "Al mostrar temporalmente el icono de {{0}}, la ventana abierta de Ajustes del Sistema cambiará a «Barra de menús»."
+  },
+  "The Menu Bar Icon Isn’t Ready": {
+    "ja": "メニューバーアイコンの準備ができていません",
+    "ko": "메뉴 막대 아이콘이 아직 준비되지 않았습니다",
+    "es": "El icono de la barra de menús aún no está listo"
+  },
+  "Try Again Later": {
+    "ja": "あとで再試行",
+    "ko": "나중에 다시 시도",
+    "es": "Reintentar más tarde"
   }
 }
