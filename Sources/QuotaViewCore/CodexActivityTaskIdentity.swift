@@ -381,7 +381,14 @@ public actor CodexActivitySessionClassifier {
         let execution = CodexLocalExecutionMetadata.Execution(sessionHash: event.sessionHash, turnHash: turn)
         let uptime = ProcessInfo.processInfo.systemUptime
         if forceRead || uptime - (executionCheckedAtByExecution[execution] ?? -.infinity) >= 1 {
-            let result = await executionMetadataService.read(preferred: [execution], now: now)
+            let result: CodexLocalExecutionMetadata.ReadResult
+            if event.source == .hook {
+                // A hook still checks all mapped threads for ambiguous turns.
+                // Forced late-evidence replay also walks discovery unconditionally.
+                result = await executionMetadataService.refresh(preferred: [execution], now: now, fullSweep: forceRead)
+            } else {
+                result = await executionMetadataService.readSession(execution, now: now)
+            }
             executionIdentities.removeAll { result.resolvedSessions.contains($0.sessionHash) }
             executionIdentities.append(contentsOf: result.identities)
             if executionIdentities.count > 128 { executionIdentities.removeFirst(executionIdentities.count - 128) }

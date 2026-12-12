@@ -7,6 +7,7 @@ public struct CodexResetAccountResponse: Decodable, Sendable {
         public let email: String?
     }
     public let account: Account?
+    let userId: String?
     var scope: String? {
         guard let account, account.type == "chatgpt",
               let email = account.email?.trimmingCharacters(in: .whitespacesAndNewlines), !email.isEmpty else { return nil }

@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 import NotchGaugeCore
 
-/// The floating capsule alone reads the minute used for its quota countdown.
+/// Top bar, usage page and floating capsule share a single minute boundary.
 @MainActor
 @Observable
 final class IslandFloatingUsageClock {
@@ -22,6 +22,9 @@ final class IslandFloatingUsageClock {
 @MainActor
 final class IslandBoardState: ObservableObject {
     @Published private(set) var display: CodexMultitaskDisplay?
+    @Published var openingShortcut: String?
+    @Published var scene: IslandScene = .personal
+    var onSceneChange: ((IslandScene) -> Void)?
     @Published private(set) var detailID: Int?
     @Published var availableConversation: (source: IslandConversationTarget, target: IslandConversationTarget)?
     var selectedConversation: IslandConversationTarget? {
@@ -52,6 +55,7 @@ final class IslandBoardState: ObservableObject {
     func approvalDraftBinding(for id: UUID) -> Binding<IslandApprovalDraft> {
         .init(get: { self.approvalDrafts[id] ?? .init() }, set: { value in
             guard value != (self.approvalDrafts[id] ?? .init()) else { return }
+            self.claimManualPresentation()
             self.approvalDrafts[id] = value
             if let task = self.tasks.first(where: { self.detailData(for: $0).confirmation?.id == id }) {
                 self.onClaimConfirmation?(task.id, id)
@@ -155,7 +159,8 @@ final class IslandBoardState: ObservableObject {
     var resetWidth: CGFloat { min(max(378, geometry.cameraWidth + 200), maximumExpandedWidth) }
     let floatingUsageClock = IslandFloatingUsageClock()
     var showsFloatingUsage: Bool {
-        display?.islandFloatingUsageEnabled == true && display?.privacyMode != true
+        (display?.islandFloatingUsageEnabled == true || usageInsights.notice != nil)
+            && display?.privacyMode != true
     }
     var availableIslandHeight: CGFloat { max(0, geometry.maximumExpandedHeight - (showsFloatingUsage ? 44 : 0)) }
     var maximumPageHeight: CGFloat { max(IslandChromeMetrics.footerHeight + 10, availableIslandHeight - headerHeight) }
@@ -242,7 +247,7 @@ final class IslandBoardState: ObservableObject {
             return (visualState, first.renderState.statusTitle, matching.count)
         }
     }
-    var visibleTasks: [CodexMultitaskRenderTask] { attentionOnly ? tasks.filter(Self.needsAttention) : tasks }
+    var visibleTasks: [CodexMultitaskRenderTask] { organizedTasks }
     var detail: CodexMultitaskRenderTask? { guard let detailID else { return nil }; return visibleTasks.first { $0.id == detailID } }
     var approval: (task: CodexMultitaskRenderTask, request: IslandConfirmation)? {
         guard !showsUsage, let detail, let request = detailData(for: detail).confirmation else { return nil }
@@ -283,11 +288,13 @@ final class IslandBoardState: ObservableObject {
             trailing = 88
         } else if compactMediaTrack != nil {
             let fontSize = Metrics.compactMediaFontSize
-            leading = Metrics.compactArtworkWidth + Metrics.compactMediaLeadingGap + Metrics.compactMediaPillWidth
-                + (showsCompactText ? Metrics.compactMediaQuotaGap + compactQuotaWidth(fontSize: fontSize, weight: .semibold) : 0)
-            trailing = Metrics.compactWaveformWidth
-                + (hasCompactTask ? Metrics.compactOrbWidth + Metrics.compactMediaTrailingGap : 0)
-                + (showsCompactText ? compactStatusWidth(fontSize: fontSize) + Metrics.compactMediaTrailingGap : 0)
+            leading = Metrics.compactArtworkWidth
+                + (hasCompactTask ? Metrics.compactOrbWidth : Metrics.compactWaveformWidth) + Metrics.compactMediaLeadingGap
+                + (showsCompactText ? compactStatusWidth(fontSize: fontSize) + Metrics.compactMediaLeadingGap : 0)
+            let amount = showsCompactText ? compactQuotaWidth(fontSize: fontSize, weight: .semibold)
+                : Metrics.compactMediaPillWidth
+            trailing = hasCompactTask ? Metrics.compactWaveformWidth + amount + Metrics.compactMediaTrailingGap
+                : max(Metrics.compactWaveformWidth, amount)
         } else {
             let fontSize = IslandChromeMetrics.fontSize
             leading = Metrics.compactOrbWidth
@@ -297,15 +304,27 @@ final class IslandBoardState: ObservableObject {
         return .init(gap: gap, leading: min(leading, sideLimit), trailing: min(trailing, sideLimit))
     }
     var compactWidth: CGFloat { compactLayout.width }
+    // Both media hosts and the outer contour ask for these metrics. Retain only
+    // the current pair, never a growing history of task strings.
+    private var lastQuotaWidth: (size: CGFloat, weight: NSFont.Weight, width: CGFloat)?
+    private var lastStatusWidth: (size: CGFloat, status: String, fallback: String, width: CGFloat)?
     private func compactQuotaWidth(fontSize: CGFloat, weight: NSFont.Weight) -> CGFloat {
-        let width = activitySingleLineWidth(text: "100%", font: .monospacedDigitSystemFont(ofSize: fontSize, weight: weight))
-        return max(3 * fontSize, ceil(width) + 1)
+        if let lastQuotaWidth, lastQuotaWidth.size == fontSize, lastQuotaWidth.weight == weight { return lastQuotaWidth.width }
+        let measured = activitySingleLineWidth(text: "100%", font: .monospacedDigitSystemFont(ofSize: fontSize, weight: weight))
+        let width = max(3 * fontSize, ceil(measured) + 1)
+        lastQuotaWidth = (fontSize, weight, width)
+        return width
     }
     private func compactStatusWidth(fontSize: CGFloat) -> CGFloat {
+        let status = compactStatusText, fallback = compactDefaultStatusText
+        if let lastStatusWidth, lastStatusWidth.size == fontSize, lastStatusWidth.status == status,
+           lastStatusWidth.fallback == fallback { return lastStatusWidth.width }
         let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
-        let measured = activitySingleLineWidth(text: compactStatusText, font: font)
-        let fallback = activitySingleLineWidth(text: compactDefaultStatusText, font: font)
-        return min(104, max(3 * fontSize, ceil(max(measured, fallback)) + 1))
+        let measured = activitySingleLineWidth(text: status, font: font)
+        let base = status == fallback ? measured : activitySingleLineWidth(text: fallback, font: font)
+        let width = min(104, max(3 * fontSize, ceil(max(measured, base)) + 1))
+        lastStatusWidth = (fontSize, status, fallback, width)
+        return width
     }
     var expandedWidth: CGFloat {
         geometry.expandedWidth(preferred: preferredExpandedWidth)
@@ -359,8 +378,20 @@ final class IslandBoardState: ObservableObject {
             width: width, availableHeight: taskContentAvailableHeight - IslandVibeLayout.minimumTaskListViewportHeight)
     }
     private var taskListAvailableHeight: CGFloat { taskContentAvailableHeight - hiddenMenuBarLayout.height }
+    func taskRowHeights(_ slots: [IslandTaskRow]) -> [Int: CGFloat] {
+        // Resolve the rail once. Recomputing rowWidth inside every measurement
+        // would regroup the entire board for every offscreen placeholder.
+        let width = rowWidth
+        return Dictionary(uniqueKeysWithValues: slots.map { row in
+            (row.id, row.height(cardHeight: measuredCardHeight(display?.sessionMetadata[row.id], width: width)))
+        })
+    }
     var listHeight: CGFloat {
-        let rows = visibleTasks.isEmpty ? IslandVibeLayout.rowPitch : visibleTasks.prefix(4).reduce(0) { $0 + rowHeight($1) + IslandVibeLayout.rowSpacing }
+        let slots = taskRows
+        let width = rowWidth
+        let rows = slots.isEmpty ? IslandVibeLayout.rowPitch : slots.prefix(4).reduce(CGFloat.zero) { offset, row in
+            offset + row.height(cardHeight: measuredCardHeight(display?.sessionMetadata[row.id], width: width)) + IslandVibeLayout.rowSpacing
+        }
         let detail = inlineDetail == nil ? 0 : detailHeight + IslandVibeLayout.rowSpacing
         return min(rows + detail + IslandVibeLayout.listVerticalInset * 2 - IslandVibeLayout.rowSpacing,
             max(IslandVibeLayout.minimumTaskListViewportHeight, taskListAvailableHeight))
@@ -376,9 +407,12 @@ final class IslandBoardState: ObservableObject {
     }
     var showsScrollRail: Bool {
         guard approval == nil else { return false }
-        if visibleTasks.count > 4 { return true }
+        let slots = taskRows
+        if slots.count > 4 { return true }
         let width = expandedWidth - IslandVibeLayout.listInset * 2
-        let rows = visibleTasks.reduce(CGFloat(0)) { $0 + measuredCardHeight(display?.sessionMetadata[$1.id], width: width) + IslandVibeLayout.rowSpacing }
+        let rows = slots.reduce(CGFloat.zero) { offset, row in
+            offset + row.height(cardHeight: measuredCardHeight(display?.sessionMetadata[row.id], width: width)) + IslandVibeLayout.rowSpacing
+        }
         let detail = inlineDetail == nil ? 0 : unrailedDetailHeight + IslandVibeLayout.rowSpacing
         // Decide whether we need a rail at the full card width, before reserving its gutter.
         let unrailedListHeight = taskContentAvailableHeight - hiddenMenuBarLayout(width: width).height
@@ -517,19 +551,125 @@ final class IslandBoardState: ObservableObject {
     func preview() { claimManualPresentation(); guard compact else { return }; presentation = .preview; onChange?() }
     func previewFromHover() { if opensOnHover { preview() } }
     private var automaticClose: DispatchWorkItem?
-    private var automaticallyPresented = false
+    private var automaticEvent: IslandPopupEvent?
+    private var popupEvents = Set(IslandPopupEvent.allCases)
+    private var snoozed = false
+    private var deferredAttention = Set<Int>()
+    private var waitingTasks: [Int: Date] = [:]
+    private var waitingRequests: [UUID: Date] = [:]
+
+    // A task may rotate through a queue. Start each clock when the live request
+    // first appears, even if another request was being shown on that card.
+    func attentionSince(for task: CodexMultitaskRenderTask) -> Date? {
+        guard Self.needsAttention(task), display?.privacyMode != true else { return nil }
+        if let id = display?.taskDetails[task.id]?.confirmation?.id, let date = waitingRequests[id] { return date }
+        return waitingTasks[task.id]
+    }
+
+    private func trackAttention(previous: CodexMultitaskDisplay?, requestIDs: Set<UUID>, now: Date) -> Set<Int> {
+        waitingRequests = waitingRequests.filter { requestIDs.contains($0.key) }
+        for id in requestIDs where waitingRequests[id] == nil { waitingRequests[id] = now }
+        var waiting: [Int: Date] = [:]
+        var incoming = Set<Int>()
+        for task in tasks where Self.needsAttention(task) {
+            if let start = waitingTasks[task.id],
+               let old = previous?.state.tasks.first(where: { $0.id == task.id }),
+               old.renderState.taskIdentity == task.renderState.taskIdentity {
+                waiting[task.id] = start
+            } else {
+                waiting[task.id] = now
+                incoming.insert(task.id)
+            }
+        }
+        waitingTasks = waiting
+        deferredAttention.formIntersection(waiting.keys)
+        return incoming
+    }
+
+    private func enablesPopup(_ event: IslandPopupEvent) -> Bool {
+        display?.automaticPopupEnabled == true && display?.privacyMode != true && popupEvents.contains(event)
+    }
+
+    func setAttentionOptions(_ events: Set<IslandPopupEvent>, snoozed: Bool) {
+        let resuming = self.snoozed && !snoozed
+        self.snoozed = snoozed
+        popupEvents = events
+        if !enablesPopup(.request) { deferredAttention.removeAll() }
+        if let automaticEvent, snoozed || !enablesPopup(automaticEvent) {
+            if automaticEvent == .request && enablesPopup(.request) {
+                deferredAttention.formUnion(waitingTasks.keys)
+            }
+            closeAutomaticPresentation()
+            onChange?()
+        }
+        if snoozed || !events.contains(.completion) {
+            cancelCompletionFocus()
+            if compactCompletion != nil { compactCompletion = nil; onChange?() }
+        }
+        if resuming, let task = takeDeferredRequest() {
+            let selection = showPendingRequest(task)
+            if let selection, let onSelect { onSelect(selection) } else { onChange?() }
+        }
+    }
+
+    private func takeDeferredRequest() -> CodexMultitaskRenderTask? {
+        // An expiry during screen lock must wait for a fresh, visible snapshot.
+        guard !snoozed, !deferredAttention.isEmpty, display?.visible == true else { return nil }
+        defer { deferredAttention.removeAll() }
+        guard enablesPopup(.request), compact else { return nil }
+        return tasks.first { deferredAttention.contains($0.id) && Self.needsAttention($0) }
+    }
+
+    func performShortcut(_ action: IslandShortcutAction) {
+        guard display?.visible == true, display?.privacyMode != true, verifyWindowOnScreen?() != false else { return }
+        switch action {
+        case .toggle:
+            toggleCompact()
+        case .usage:
+            if !showsUsage { openUsage() }
+        case .nextRequest:
+            let pending = tasks.filter(Self.needsAttention)
+            guard !pending.isEmpty, !showsReset else { return }
+            let current = showsUsage ? nil : pending.firstIndex { $0.id == detailID }
+            let next = pending[((current ?? -1) + 1) % pending.count]
+            if showsUsage { showsUsage = false }
+            if next.id != detailID {
+                select(next.id)
+            } else {
+                claimManualPresentation()
+                if current != nil, approval?.request.queueCount ?? 0 > 1 { onNextRequest?(next.id) }
+                onChange?()
+            }
+        }
+    }
+
     private(set) var automaticPreviewDeadline: Date?
     private func claimManualPresentation() {
-        cancelAutomaticPreview(); automaticallyPresented = false
+        cancelAutomaticPreview(); automaticEvent = nil
     }
     private func cancelAutomaticPreview() {
         automaticClose?.cancel(); automaticClose = nil; automaticPreviewDeadline = nil
     }
-    private func showAutomaticPreview(at now: Date) {
-        guard display?.automaticPopupEnabled != false, !showsUsage,
-            presentation == .resting || automaticallyPresented else { return }
+    private func closeAutomaticPresentation() {
+        guard automaticEvent != nil else { return }
+        claimManualPresentation()
+        if presentation == .preview && !showsUsage { presentation = .resting; detailID = nil }
+    }
+
+    private func showPendingRequest(_ task: CodexMultitaskRenderTask?) -> Int? {
         cancelAutomaticPreview()
-        automaticallyPresented = true
+        automaticEvent = .request
+        presentation = .preview
+        guard let task, display?.taskDetails[task.id]?.confirmation?.protocolRequest != nil else { return nil }
+        detailID = task.id
+        return task.id
+    }
+
+    private func showAutomaticPreview(_ event: IslandPopupEvent, at now: Date) {
+        guard enablesPopup(event), !snoozed, !showsUsage,
+            presentation == .resting || automaticEvent != nil else { return }
+        cancelAutomaticPreview()
+        automaticEvent = event
         presentation = .preview
         let duration = TimeInterval(AppPreferences.CodexActivityAutomaticPopupTiming.normalizedDuration(
             display?.automaticPopupDuration ?? AppPreferences.CodexActivityAutomaticPopupTiming.defaultDuration))
@@ -541,7 +681,7 @@ final class IslandBoardState: ObservableObject {
     func finishAutomaticPreview(at now: Date) {
         guard let deadline = automaticPreviewDeadline, now >= deadline else { return }
         cancelAutomaticPreview()
-        guard attentionCount == 0, presentation == .preview else { return }
+        guard presentation == .preview else { return }
         collapse()
     }
     func endPreview() {
@@ -559,6 +699,10 @@ final class IslandBoardState: ObservableObject {
         // Explicit dismissal changes presentation only. Active requests and
         // their drafts remain available when the user opens the island again.
         claimManualPresentation()
+        if !showsUsage && !compact {
+            if let detailID { deferredAttention.remove(detailID) }
+            else { deferredAttention.removeAll() }
+        }
         clearResetPresentation(); showsUsage = false; presentation = .resting; detailID = nil; onChange?()
     }
     func dismissFromOutside() {
@@ -579,7 +723,7 @@ final class IslandBoardState: ObservableObject {
         display?.remainingPercent.map { "\(min(100, max(0, $0)))%" } ?? "—"
     }
     var quota: String {
-        let countdown = AppCopy(language: language).quotaCountdown(until: display?.quotaResetsAt, now: Date())
+        let countdown = AppCopy(language: language).quotaCountdown(until: display?.quotaResetsAt, now: floatingUsageClock.now)
         return quotaPercent + " · " + countdown
     }
 
@@ -587,11 +731,11 @@ final class IslandBoardState: ObservableObject {
         var value = incoming
         value.state.tasks.removeAll { $0.completionExpired && !Self.needsAttention($0) }
         if value.state.tasks.isEmpty { value.state.allCompleted = false }
-        if value.islandFloatingUsageEnabled && !value.privacyMode {
+        synchronizeUsage(&value, now: now, snoozed: scene == .focus || IslandAttentionController.shared.isSnoozed(at: now))
+        if !value.privacyMode {
             floatingUsageClock.advance(to: now)
         }
         let previous = display
-        let hadAttention = attentionCount > 0
         let wasCompact = display?.state.compact == true
         let previousApprovalID = approval?.task.id
         let previousRequestIDs = (previous?.activeRequestIDs ?? []).union(
@@ -601,17 +745,11 @@ final class IslandBoardState: ObservableObject {
         if display != value { display = value }
         // Changing this preference only dismisses content opened by an automatic event.
         // A manually opened request, usage page or pinned island keeps its presentation.
-        if !value.automaticPopupEnabled && automaticallyPresented {
-            claimManualPresentation()
-            if presentation == .preview && !showsUsage { presentation = .resting; detailID = nil }
-        }
+        if let automaticEvent, !enablesPopup(automaticEvent) { closeAutomaticPresentation() }
         let requestIDs = value.activeRequestIDs.union(value.taskDetails.values.compactMap { $0.confirmation?.id })
         let newRequestIDs = requestIDs.subtracting(previousRequestIDs)
-        let newAttention = tasks.contains { task in
-            guard Self.needsAttention(task) else { return false }
-            guard let old = previous?.state.tasks.first(where: { $0.id == task.id }) else { return true }
-            return !Self.needsAttention(old) || old.renderState.taskIdentity != task.renderState.taskIdentity
-        }
+        let newAttention = trackAttention(previous: previous, requestIDs: requestIDs, now: now)
+        if !enablesPopup(.request) { deferredAttention.removeAll() }
         let drafts = approvalDrafts.filter { requestIDs.contains($0.key) }
         if drafts != approvalDrafts { approvalDrafts = drafts }
         if let previousApprovalID, value.taskDetails[previousApprovalID]?.confirmation == nil {
@@ -626,54 +764,54 @@ final class IslandBoardState: ObservableObject {
         if !wasCompact && value.state.compact && presentation != .pinned {
             presentation = .resting; detailID = nil
         }
-        // Request identities, rather than polling/activity changes, open the
-        // matching detail. Keep a request the user is already reviewing intact;
-        // its queue control provides an explicit way to switch pending requests.
-        if value.visible, value.automaticPopupEnabled, !showsUsage, presentation != .pinned,
-           !(previousApprovalID != nil && approval != nil),
-           let task = tasks.first(where: { task in
-               guard let request = value.taskDetails[task.id]?.confirmation,
-                     request.protocolRequest != nil else { return false }
-               return newRequestIDs.contains(request.id)
-                   || (!newRequestIDs.isEmpty && request.queueCount > (previous?.taskDetails[task.id]?.confirmation?.queueCount ?? 0))
-           }) {
-            cancelAutomaticPreview(); automaticallyPresented = true; presentation = .preview
-            detailID = task.id
-            automaticSelection = task.id
-        }
-        if !value.visible {
-            claimManualPresentation(); presentation = .resting; detailID = nil
-        } else if attentionCount > 0 {
-            cancelAutomaticPreview()
-            // A pending state keeps an automatic presentation open, but cannot
-            // undo an explicit collapse on each ordinary activity refresh.
-            if compact && value.automaticPopupEnabled && (newAttention || !newRequestIDs.isEmpty) {
-                automaticallyPresented = true; presentation = .preview
-            }
-        } else {
-            // Compare semantic task/turn transitions, not selection, progress or text.
-            // First sync (and wake) is a baseline so historical completions do not replay.
-            let event = previous?.visible == true && tasks.contains { task in
-                let old = previous?.state.tasks.first { $0.id == task.id }
-                if Self.isRunning(task) {
-                    return old == nil || old?.renderState.taskIdentity != task.renderState.taskIdentity
-                        || (old.map { !Self.isRunning($0) && !Self.needsAttention($0) } ?? false)
-                }
-                return task.renderState.visualState == .completed
-                    && old != nil && old?.renderState.visualState != .completed
-            }
-            if event && value.automaticPopupEnabled { showAutomaticPreview(at: now) }
-            else if hadAttention && presentation != .pinned && !showsUsage { collapse() }
-        }
-        if attentionOnly && attentionCount == 0 { attentionOnly = false }
-        if let detailID, !visibleTasks.contains(where: { $0.id == detailID }) { self.detailID = nil }
-        let newCompletion = previous?.visible == true && value.visible ? tasks.first { task in
+        // Initial sync and wake are baselines for short previews. A completion
+        // burst extends one deadline without selecting a card or queuing popups.
+        let observeEvents = previous?.visible == true && value.visible
+            && previous?.privacyMode != true && !value.privacyMode
+        let newCompletion = observeEvents ? tasks.first { task in
             guard task.renderState.visualState == .completed,
                   let old = previous?.state.tasks.first(where: { $0.id == task.id }) else { return false }
             return old.renderState.visualState != .completed
                 || old.renderState.taskIdentity != task.renderState.taskIdentity
         } : nil
-        if let newCompletion { noteCompletion(newCompletion) }
+        if !value.visible {
+            claimManualPresentation(); presentation = .resting; detailID = nil
+        } else if let deferred = takeDeferredRequest() {
+            automaticSelection = showPendingRequest(deferred)
+        } else if attentionCount > 0 && enablesPopup(.request) {
+            if previous?.privacyMode != true,
+               !newAttention.isEmpty || !newRequestIDs.isEmpty {
+                // A queued arrival keeps the current request and any draft in place.
+                let changed = tasks.filter { task in
+                    guard let request = value.taskDetails[task.id]?.confirmation else { return false }
+                    return newRequestIDs.contains(request.id)
+                        || request.queueCount > (previous?.taskDetails[task.id]?.confirmation?.queueCount ?? 0)
+                }
+                let typed = changed.first { value.taskDetails[$0.id]?.confirmation?.protocolRequest != nil }
+                if snoozed {
+                    deferredAttention.formUnion(newAttention)
+                    deferredAttention.formUnion(changed.map(\.id))
+                } else if !showsUsage, presentation != .pinned, !(previousApprovalID != nil && approval != nil),
+                          typed != nil || compact || automaticEvent != nil {
+                    automaticSelection = showPendingRequest(typed)
+                }
+            }
+        } else {
+            if automaticEvent == .request { closeAutomaticPresentation() }
+            if newCompletion != nil && enablesPopup(.completion) {
+                showAutomaticPreview(.completion, at: now)
+            } else if observeEvents && enablesPopup(.newTask) && tasks.contains(where: { task in
+                guard Self.isRunning(task), !Self.needsAttention(task) else { return false }
+                guard let old = previous?.state.tasks.first(where: { $0.id == task.id }) else { return true }
+                return old.renderState.taskIdentity != task.renderState.taskIdentity
+                    || (!Self.isRunning(old) && !Self.needsAttention(old))
+            }) {
+                showAutomaticPreview(.newTask, at: now)
+            }
+        }
+        if attentionOnly && attentionCount == 0 { attentionOnly = false }
+        if let detailID, !visibleTasks.contains(where: { $0.id == detailID }) { self.detailID = nil }
+        if let newCompletion, !snoozed, popupEvents.contains(.completion) { noteCompletion(newCompletion) }
         else { reconcileCompactSignals() }
         // Selection synchronously publishes the model in production. Avoid a
         // second layout pass before that selected model reaches the board.
@@ -701,7 +839,7 @@ final class IslandBoardState: ObservableObject {
     func toggleCompact() {
         if compact { preview() } else { collapse() }
     }
-    func dismissDetail() { taskScrollLink.prepareLayoutChange(); detailID = nil; onChange?() }
+    func dismissDetail() { claimManualPresentation(); taskScrollLink.prepareLayoutChange(); detailID = nil; onChange?() }
     func archiveTask(_ id: Int) {
         onArchive?(id)
     }

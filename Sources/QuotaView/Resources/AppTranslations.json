@@ -5018,5 +5018,805 @@
     "ja": "あとで再試行",
     "ko": "나중에 다시 시도",
     "es": "Reintentar más tarde"
+  },
+  "Personal": {
+    "ja": "パーソナル",
+    "ko": "개인",
+    "es": "Personal"
+  },
+  "Development": {
+    "ja": "開発",
+    "ko": "개발",
+    "es": "Desarrollo"
+  },
+  "Focus": {
+    "ja": "集中",
+    "ko": "집중",
+    "es": "Concentración"
+  },
+  "Music": {
+    "ja": "音楽",
+    "ko": "음악",
+    "es": "Música"
+  },
+  "Presentation": {
+    "ja": "プレゼンテーション",
+    "ko": "프레젠테이션",
+    "es": "Presentación"
+  },
+  "Energy saver": {
+    "ja": "省エネルギー",
+    "ko": "에너지 절약",
+    "es": "Ahorro de energía"
+  },
+  "Keeps your original layout and card choices.": {
+    "ja": "元のレイアウトとカード設定を維持します。",
+    "ko": "기존 레이아웃과 카드 설정을 유지합니다.",
+    "es": "Conserva tu diseño y tus ajustes originales de tarjetas."
+  },
+  "Prioritizes tasks, models and usage.": {
+    "ja": "タスク、モデル、使用量を優先します。",
+    "ko": "작업, 모델 및 사용량을 우선 표시합니다.",
+    "es": "Da prioridad a las tareas, los modelos y el uso."
+  },
+  "Only pending requests open the island.": {
+    "ja": "確認待ちのときだけ自動で開きます。",
+    "ko": "승인 대기 시에만 자동으로 열립니다.",
+    "es": "Solo se abre para solicitudes pendientes."
+  },
+  "Puts media first with fewer task labels.": {
+    "ja": "メディアを優先し、タスクの表示を簡略化します。",
+    "ko": "미디어를 먼저 표시하고 작업 정보를 줄입니다.",
+    "es": "Prioriza el contenido multimedia y simplifica las tareas."
+  },
+  "Hides task content, usage and account information.": {
+    "ja": "タスクの内容、使用量、アカウント情報を隠します。",
+    "ko": "작업 내용, 사용량 및 계정 정보를 숨깁니다.",
+    "es": "Oculta el contenido de las tareas, el uso y los datos de cuenta."
+  },
+  "Reduces motion and checks reporting quotas less often.": {
+    "ja": "動きを減らし、使用枠の更新間隔を延ばします。",
+    "ko": "동작을 줄이고 할당량 갱신 간격을 늘립니다.",
+    "es": "Reduce el movimiento y consulta la cuota con menos frecuencia."
+  },
+  "Standard": {
+    "ja": "標準",
+    "ko": "표준",
+    "es": "Estándar"
+  },
+  "Full": {
+    "ja": "すべて",
+    "ko": "전체",
+    "es": "Completa"
+  },
+  "{{0}}, {{1}} remaining, {{2}}": {
+    "ja": "{{0}}、残り{{1}}、{{2}}",
+    "ko": "{{0}}, {{1}} 남음, {{2}}",
+    "es": "{{0}}, queda {{1}}, {{2}}"
+  },
+  "Open settings. Right-click for scenes and quiet periods.": {
+    "ja": "設定を開く。右クリックでシーンと通知の一時停止を選択。",
+    "ko": "설정을 엽니다. 우클릭하여 모드와 방해 금지를 선택하세요.",
+    "es": "Abre Ajustes. Haz clic derecho para elegir el modo o pausar avisos."
+  },
+  "Scene": {
+    "ja": "シーン",
+    "ko": "모드",
+    "es": "Modo"
+  },
+  "Do not disturb": {
+    "ja": "おやすみモード",
+    "ko": "방해 금지",
+    "es": "No molestar"
+  },
+  "End quiet period": {
+    "ja": "通知を再開",
+    "ko": "방해 금지 종료",
+    "es": "Reanudar avisos"
+  },
+  "Opening": {
+    "ja": "開いています",
+    "ko": "여는 중",
+    "es": "Abriendo"
+  },
+  "Task card preview": {
+    "ja": "タスクカードのプレビュー",
+    "ko": "작업 카드 미리보기",
+    "es": "Vista previa de tarjeta"
+  },
+  "Information density": {
+    "ja": "情報量",
+    "ko": "정보 밀도",
+    "es": "Densidad de información"
+  },
+  "Card preset": {
+    "ja": "カードのプリセット",
+    "ko": "카드 프리셋",
+    "es": "Ajuste de tarjeta"
+  },
+  "Custom": {
+    "ja": "カスタム",
+    "ko": "사용자화",
+    "es": "Personalizada"
+  },
+  "Minimal": {
+    "ja": "ミニマル",
+    "ko": "미니멀",
+    "es": "Minimalista"
+  },
+  "Black surfaces with steady status indicators and no continuous effects.": {
+    "ja": "黒い背景と静止した状態表示。継続するエフェクトはありません。",
+    "ko": "검은 배경에 상태를 표시하며 지속 효과는 끕니다.",
+    "es": "Fondo negro e indicadores fijos, sin animaciones continuas."
+  },
+  "Restore defaults for this page?": {
+    "ja": "このページを初期設定に戻しますか？",
+    "ko": "이 페이지의 기본 설정을 복원할까요?",
+    "es": "¿Restaurar los ajustes de esta página?"
+  },
+  "Restore defaults": {
+    "ja": "初期設定に戻す",
+    "ko": "기본값 복원",
+    "es": "Restaurar ajustes"
+  },
+  "Only display and behavior preferences change. Accounts, history, permissions and privacy are preserved.": {
+    "ja": "表示と操作設定のみ変更します。アカウント、履歴、権限、プライバシー設定を維持します。",
+    "ko": "표시 및 동작 설정만 변경합니다. 계정, 기록, 권한, 개인정보 보호 설정을 유지합니다.",
+    "es": "Solo se restablecen la vista y el comportamiento. Se conservan las cuentas, el historial, los permisos y la privacidad."
+  },
+  "No matching settings": {
+    "ja": "一致する設定がありません",
+    "ko": "일치하는 설정 없음",
+    "es": "No se encontraron ajustes"
+  },
+  "Restore page defaults…": {
+    "ja": "このページを初期設定に戻す…",
+    "ko": "이 페이지 기본값 복원…",
+    "es": "Restaurar ajustes de esta página…"
+  },
+  "Search settings": {
+    "ja": "設定を検索",
+    "ko": "설정 검색",
+    "es": "Buscar ajustes"
+  },
+  "Clear search": {
+    "ja": "検索を消去",
+    "ko": "검색 지우기",
+    "es": "Borrar búsqueda"
+  },
+  "Toggle island": {
+    "ja": "アイランドの表示切り替え",
+    "ko": "아일랜드 열기 및 닫기",
+    "es": "Mostrar u ocultar la isla"
+  },
+  "Show usage": {
+    "ja": "使用量を表示",
+    "ko": "사용량 표시",
+    "es": "Mostrar uso"
+  },
+  "Next pending task": {
+    "ja": "次の確認待ちタスク",
+    "ko": "다음 대기 작업",
+    "es": "Siguiente tarea pendiente"
+  },
+  "15 minutes": {
+    "ja": "15分",
+    "ko": "15분",
+    "es": "15 minutos"
+  },
+  "1 hour": {
+    "ja": "1時間",
+    "ko": "1시간",
+    "es": "1 hora"
+  },
+  "Until tomorrow": {
+    "ja": "明日まで",
+    "ko": "내일까지",
+    "es": "Hasta mañana"
+  },
+  "New task preview": {
+    "ja": "新規タスクをプレビュー",
+    "ko": "새 작업 미리보기",
+    "es": "Vista previa de tareas nuevas"
+  },
+  "Briefly show completions": {
+    "ja": "完了を短時間表示",
+    "ko": "완료 시 잠시 표시",
+    "es": "Mostrar tareas completadas brevemente"
+  },
+  "Keep pending requests open": {
+    "ja": "確認待ちの間は開いたままにする",
+    "ko": "승인 대기 중에 열어 두기",
+    "es": "Mantener abiertas las solicitudes pendientes"
+  },
+  "Waiting {{0}}": {
+    "ja": "待機中 {{0}}",
+    "ko": "대기 중 {{0}}",
+    "es": "En espera {{0}}"
+  },
+  "Task alerts": {
+    "ja": "タスク通知",
+    "ko": "작업 알림",
+    "es": "Avisos de tareas"
+  },
+  "Global shortcuts": {
+    "ja": "グローバルショートカット",
+    "ko": "전역 단축키",
+    "es": "Atajos globales"
+  },
+  "Global shortcuts are paused in privacy mode.": {
+    "ja": "プライバシーモード中はグローバルショートカットを停止します。",
+    "ko": "개인정보 보호 모드에서 전역 단축키를 일시 중지합니다.",
+    "es": "Los atajos globales se pausan en el modo privado."
+  },
+  "Only for pending requests": {
+    "ja": "確認待ちのみ",
+    "ko": "대기 중인 요청에만",
+    "es": "Solo solicitudes pendientes"
+  },
+  "Enabled by the Focus scene.": {
+    "ja": "集中シーンで有効です。",
+    "ko": "집중 모드로 활성화되었습니다.",
+    "es": "Activo en modo Concentración."
+  },
+  "For new tasks and completions.": {
+    "ja": "新規タスクと完了時に適用します。",
+    "ko": "새 작업 및 완료 시 적용합니다.",
+    "es": "Para tareas nuevas y completadas."
+  },
+  "Do Not Disturb": {
+    "ja": "おやすみモード",
+    "ko": "방해 금지",
+    "es": "No molestar"
+  },
+  "End Do Not Disturb": {
+    "ja": "おやすみモードを終了",
+    "ko": "방해 금지 종료",
+    "es": "Desactivar No molestar"
+  },
+  "Choose duration": {
+    "ja": "時間を選択",
+    "ko": "시간 선택",
+    "es": "Elegir duración"
+  },
+  "Change": {
+    "ja": "変更",
+    "ko": "변경",
+    "es": "Cambiar"
+  },
+  "Pause popups and usage alerts. Pending tasks remain available.": {
+    "ja": "ポップアップと使用量の通知を一時停止します。確認待ちタスクは引き続き操作できます。",
+    "ko": "팝업과 사용량 알림을 일시 중지합니다. 대기 작업은 계속 확인할 수 있습니다.",
+    "es": "Pausa los avisos de uso y las ventanas emergentes. Las tareas pendientes siguen disponibles."
+  },
+  "Alerts resume on {{0}}.": {
+    "ja": "{{0}}に通知を再開します。",
+    "ko": "{{0}}에 알림을 재개합니다.",
+    "es": "Los avisos se reanudarán el {{0}}."
+  },
+  "Shortcut in use or unavailable.": {
+    "ja": "ショートカットが使用中または利用できません。",
+    "ko": "단축키가 사용 중이거나 사용할 수 없습니다.",
+    "es": "El atajo está en uso o no está disponible."
+  },
+  "Low quota": {
+    "ja": "残りがわずかです",
+    "ko": "할당량 부족",
+    "es": "Cuota baja"
+  },
+  "Quota recovered": {
+    "ja": "使用枠が回復しました",
+    "ko": "할당량 회복",
+    "es": "Cuota recuperada"
+  },
+  "Fixed source unavailable. Showing Codex for now.": {
+    "ja": "固定した取得元を利用できないため、一時的にCodexを表示しています。",
+    "ko": "고정 소스를 사용할 수 없어 임시로 Codex를 표시합니다.",
+    "es": "La fuente fijada no está disponible. Se muestra Codex temporalmente."
+  },
+  "No current quota": {
+    "ja": "有効な使用枠データがありません",
+    "ko": "현재 할당량 없음",
+    "es": "Sin datos de cuota actuales"
+  },
+  "Fixed source": {
+    "ja": "取得元を固定",
+    "ko": "고정 소스",
+    "es": "Fuente fija"
+  },
+  "Follow active task": {
+    "ja": "アクティブなタスクに合わせる",
+    "ko": "활성 작업 따르기",
+    "es": "Seguir la tarea activa"
+  },
+  "Lowest remaining": {
+    "ja": "残りが最少",
+    "ko": "최소 잔여량",
+    "es": "Menor saldo"
+  },
+  "Rotate": {
+    "ja": "順番に表示",
+    "ko": "순환",
+    "es": "Alternar"
+  },
+  "Last {{0}}": {
+    "ja": "前回 {{0}}",
+    "ko": "마지막 {{0}}",
+    "es": "Última vez {{0}}"
+  },
+  "Usage rate {{0}}/h": {
+    "ja": "消費速度 {{0}}/時",
+    "ko": "시간당 사용량 {{0}}",
+    "es": "Ritmo de uso {{0}}/h"
+  },
+  "Alerts paused until the account and window can be verified.": {
+    "ja": "アカウントと期間を確認できるまで通知を一時停止します。",
+    "ko": "계정과 기간이 확인될 때까지 알림을 중지합니다.",
+    "es": "Avisos en pausa hasta verificar la cuenta y el período."
+  },
+  "Low quota alert": {
+    "ja": "残りわずかの通知",
+    "ko": "할당량 부족 알림",
+    "es": "Aviso de cuota baja"
+  },
+  "Recovery alert": {
+    "ja": "回復通知",
+    "ko": "회복 알림",
+    "es": "Aviso de recuperación"
+  },
+  "Reading out of date. Refresh to resume forecasts.": {
+    "ja": "データが古くなっています。更新すると予測を再開します。",
+    "ko": "오래된 데이터입니다. 새로 고치면 예측을 재개합니다.",
+    "es": "Datos desactualizados. Actualiza para reanudar las previsiones."
+  },
+  "Window ended. Waiting for a new reading.": {
+    "ja": "期間が終了しました。新しいデータを待っています。",
+    "ko": "기간 종료. 새 데이터를 기다립니다.",
+    "es": "El período terminó. Esperando datos nuevos."
+  },
+  "Account unverified. No forecast.": {
+    "ja": "アカウントを確認できないため予測できません。",
+    "ko": "계정 미확인으로 예측할 수 없습니다.",
+    "es": "Cuenta sin verificar. Sin previsión."
+  },
+  "Reset time unknown. No forecast.": {
+    "ja": "リセット時刻が不明のため予測できません。",
+    "ko": "초기화 시각을 알 수 없어 예측할 수 없습니다.",
+    "es": "Se desconoce la hora de restablecimiento. Sin previsión."
+  },
+  "No forecast yet. At least 5 minutes of readings are needed.": {
+    "ja": "予測には5分以上のデータが必要です。",
+    "ko": "예측하려면 최소 5분간의 기록이 필요합니다.",
+    "es": "Se necesitan al menos 5 minutos de datos para la previsión."
+  },
+  "No decrease observed. No depletion estimate yet.": {
+    "ja": "消費が確認されていないため、枯渇時刻は未定です。",
+    "ko": "감소가 없어 소진 시점을 예측할 수 없습니다.",
+    "es": "No se ha observado consumo. Aún no se puede estimar cuándo se agotará."
+  },
+  "Quota exhausted": {
+    "ja": "使用枠を使い切りました",
+    "ko": "할당량 소진",
+    "es": "Cuota agotada"
+  },
+  "About {{0}} left · Runs out {{1}}": {
+    "ja": "残り約{{0}} · {{1}}に枯渇予定",
+    "ko": "약 {{0}} 남음 · {{1}} 소진 예상",
+    "es": "Quedan unos {{0}} · Se agotará el {{1}}"
+  },
+  "Expected to last until reset · {{0}} left": {
+    "ja": "リセットまで持つ見込み · 残り{{0}}",
+    "ko": "초기화 전까지 사용 가능 예상 · {{0}} 남음",
+    "es": "Durará hasta el reinicio · Quedan {{0}}"
+  },
+  "Island quota": {
+    "ja": "アイランドの使用枠",
+    "ko": "아일랜드 할당량",
+    "es": "Cuota de la isla"
+  },
+  "Quota source": {
+    "ja": "使用枠の取得元",
+    "ko": "할당량 소스",
+    "es": "Fuente de la cuota"
+  },
+  "Falls back to Codex if unavailable.": {
+    "ja": "利用できないときはCodexを表示します。",
+    "ko": "사용할 수 없으면 Codex를 표시합니다.",
+    "es": "Si no está disponible, se muestra Codex."
+  },
+  "Quota forecast": {
+    "ja": "使用枠の予測",
+    "ko": "할당량 예측",
+    "es": "Previsión de cuota"
+  },
+  "Uses readings from this session for the same account and window.": {
+    "ja": "このセッションで同じアカウントと期間のデータを使用します。",
+    "ko": "현재 세션의 동일 계정 및 기간 데이터를 사용합니다.",
+    "es": "Usa los datos de esta sesión para la misma cuenta y período."
+  },
+  "Low quota and recovery alerts": {
+    "ja": "使用枠の残量と回復の通知",
+    "ko": "할당량 부족 및 회복 알림",
+    "es": "Avisos de cuota baja y recuperación"
+  },
+  "Show one island alert when crossing the threshold. Muted during Do Not Disturb.": {
+    "ja": "しきい値を超えたときに1回通知します。おやすみモード中は通知しません。",
+    "ko": "기준을 넘을 때 한 번 알립니다. 방해 금지 중에는 알리지 않습니다.",
+    "es": "Se muestra un aviso al cruzar el umbral. Se silencia durante No molestar."
+  },
+  "Remaining quota threshold": {
+    "ja": "残り使用枠のしきい値",
+    "ko": "잔여 할당량 기준",
+    "es": "Umbral de cuota restante"
+  },
+  "Switching agents on the usage page updates your fixed source.": {
+    "ja": "使用量ページでエージェントを変更すると固定する取得元も変わります。",
+    "ko": "사용량 페이지에서 에이전트를 전환하면 고정 소스가 변경됩니다.",
+    "es": "Cambiar de agente en Uso actualiza la fuente fija."
+  },
+  "Prefers the selected active task.": {
+    "ja": "選択中のアクティブなタスクを優先します。",
+    "ko": "선택한 활성 작업을 우선합니다.",
+    "es": "Da prioridad a la tarea activa seleccionada."
+  },
+  "Compares current quota windows across agents.": {
+    "ja": "エージェント間で現在の使用枠を比較します。",
+    "ko": "에이전트별 현재 할당량을 비교합니다.",
+    "es": "Compara los períodos de cuota actuales de los agentes."
+  },
+  "Switches every 10 seconds. Pauses while viewing usage.": {
+    "ja": "10秒ごとに切り替えます。使用量の表示中は停止します。",
+    "ko": "10초마다 전환합니다. 사용량 확인 중에는 멈춥니다.",
+    "es": "Cambia cada 10 segundos. Se pausa mientras consultas el uso."
+  },
+  "Open Agent integrations": {
+    "ja": "エージェントの接続設定を開く",
+    "ko": "에이전트 연결 열기",
+    "es": "Abrir integraciones de agentes"
+  },
+  "Resume automatic": {
+    "ja": "自動に戻す",
+    "ko": "자동 전환 재개",
+    "es": "Reanudar modo automático"
+  },
+  "Turn on “Read official usage windows” in Settings › Agent integrations › Claude Code.": {
+    "ja": "設定 › エージェント連携 › Claude Code で「公式の使用量期間を読み取る」をオンにします。",
+    "ko": "설정 › 에이전트 연결 › Claude Code에서 ‘공식 사용량 기간 읽기’를 켜세요.",
+    "es": "Activa «Leer períodos de uso oficiales» en Ajustes › Integraciones de agentes › Claude Code."
+  },
+  "Not enough readings today to show daily usage.": {
+    "ja": "今日の使用量を表示するにはデータが足りません。",
+    "ko": "오늘 사용량을 표시하기 위한 데이터가 부족합니다.",
+    "es": "Aún faltan lecturas para mostrar el uso de hoy."
+  },
+  "Today {{0}}% used · Budget {{1}} · This window since {{2}}": {
+    "ja": "今日の使用量 {{0}}% · 目安 {{1}} · この期間の{{2}}から",
+    "ko": "오늘 {{0}}% 사용 · 권장 {{1}} · 현재 기간 {{2}}부터",
+    "es": "Hoy {{0}}% usado · Presupuesto {{1}} · Desde las {{2}} en este período"
+  },
+  "Data may be out of date": {
+    "ja": "データが古い可能性があります",
+    "ko": "오래된 데이터일 수 있음",
+    "es": "Los datos pueden no estar al día"
+  },
+  "Updated just now": {
+    "ja": "たった今更新",
+    "ko": "방금 업데이트됨",
+    "es": "Actualizado ahora"
+  },
+  "Updated {{0}} min ago": {
+    "ja": "{{0}}分前に更新",
+    "ko": "{{0}}분 전에 업데이트됨",
+    "es": "Actualizado hace {{0}} min"
+  },
+  "All collapsed": {
+    "ja": "すべて折りたたみ済み",
+    "ko": "모두 접힘",
+    "es": "Todo contraído"
+  },
+  "Ungrouped": {
+    "ja": "未分類",
+    "ko": "그룹 없음",
+    "es": "Sin agrupar"
+  },
+  "Couldn’t open the conversation": {
+    "ja": "会話を開けませんでした",
+    "ko": "대화를 열 수 없습니다",
+    "es": "No se pudo abrir la conversación"
+  },
+  "Check that the original app or terminal session is still available.": {
+    "ja": "元のアプリまたはターミナルセッションを確認してください。",
+    "ko": "원래 앱 또는 터미널 세션을 사용할 수 있는지 확인하세요.",
+    "es": "Comprueba si la aplicación o sesión de terminal original sigue disponible."
+  },
+  "Undo removal within 5 seconds": {
+    "ja": "5秒以内に削除を取り消す",
+    "ko": "5초 이내에 제거 취소",
+    "es": "Deshacer en 5 segundos"
+  },
+  "Undo removal": {
+    "ja": "削除を取り消す",
+    "ko": "제거 취소",
+    "es": "Deshacer eliminación"
+  },
+  "Group by project": {
+    "ja": "プロジェクト別にまとめる",
+    "ko": "프로젝트별 그룹화",
+    "es": "Agrupar por proyecto"
+  },
+  "Filter by project": {
+    "ja": "プロジェクトで絞り込む",
+    "ko": "프로젝트 필터",
+    "es": "Filtrar por proyecto"
+  },
+  "All projects": {
+    "ja": "すべてのプロジェクト",
+    "ko": "모든 프로젝트",
+    "es": "Todos los proyectos"
+  },
+  "Manage tasks and local history": {
+    "ja": "タスクとローカル履歴を管理",
+    "ko": "작업 및 로컬 기록 관리",
+    "es": "Gestionar tareas e historial local"
+  },
+  "Recent completions": {
+    "ja": "最近完了したタスク",
+    "ko": "최근 완료",
+    "es": "Tareas recién completadas"
+  },
+  "Keep on this Mac": {
+    "ja": "このMacに保存",
+    "ko": "이 Mac에 저장",
+    "es": "Guardar en este Mac"
+  },
+  "Keeps only completion time, duration, tokens and session identifiers. Limit 100 entries.": {
+    "ja": "完了時刻、所要時間、トークン数、セッションIDのみを最大100件保存します。",
+    "ko": "완료 시각, 소요 시간, 토큰 수와 세션 식별자만 최대 100건 저장합니다.",
+    "es": "Solo guarda la hora de finalización, la duración, los tokens y los identificadores de sesión. Máximo 100 entradas."
+  },
+  "Turning this off clears local history.": {
+    "ja": "オフにするとローカル履歴が消去されます。",
+    "ko": "끄면 로컬 기록이 삭제됩니다.",
+    "es": "Al desactivarlo se borra el historial local."
+  },
+  "Local history is off": {
+    "ja": "ローカル履歴はオフです",
+    "ko": "로컬 기록 꺼짐",
+    "es": "Historial local desactivado"
+  },
+  "No recent completions": {
+    "ja": "最近完了したタスクはありません",
+    "ko": "최근 완료한 작업 없음",
+    "es": "Sin tareas completadas recientemente"
+  },
+  "Clear local history": {
+    "ja": "ローカル履歴を消去",
+    "ko": "로컬 기록 지우기",
+    "es": "Borrar historial local"
+  },
+  "Confirm clearing": {
+    "ja": "消去を確定",
+    "ko": "삭제 확인",
+    "es": "Confirmar borrado"
+  },
+  "{{0}} hours": {
+    "ja": "{{0}}時間",
+    "ko": "{{0}}시간",
+    "es": "{{0}} horas"
+  },
+  "{{0}} days": {
+    "ja": "{{0}}日間",
+    "ko": "{{0}}일",
+    "es": "{{0}} días"
+  },
+  "Pending requests stay visible": {
+    "ja": "確認待ちは常に表示されます",
+    "ko": "대기 요청은 계속 표시됩니다",
+    "es": "Las solicitudes pendientes siguen visibles"
+  },
+  "Expand project": {
+    "ja": "プロジェクトを展開",
+    "ko": "프로젝트 펼치기",
+    "es": "Expandir proyecto"
+  },
+  "Collapse project": {
+    "ja": "プロジェクトを折りたたむ",
+    "ko": "프로젝트 접기",
+    "es": "Contraer proyecto"
+  },
+  "Show only this project": {
+    "ja": "このプロジェクトのみ表示",
+    "ko": "이 프로젝트만 표시",
+    "es": "Mostrar solo este proyecto"
+  },
+  "Unpin project": {
+    "ja": "プロジェクトの固定を解除",
+    "ko": "프로젝트 고정 해제",
+    "es": "Desfijar proyecto"
+  },
+  "Pin project": {
+    "ja": "プロジェクトを固定",
+    "ko": "프로젝트 고정",
+    "es": "Fijar proyecto"
+  },
+  "Set project alias…": {
+    "ja": "プロジェクトの別名を設定…",
+    "ko": "프로젝트 별칭 설정…",
+    "es": "Asignar alias al proyecto…"
+  },
+  "Project options": {
+    "ja": "プロジェクトのオプション",
+    "ko": "프로젝트 옵션",
+    "es": "Opciones del proyecto"
+  },
+  "Set project alias": {
+    "ja": "プロジェクトの別名を設定",
+    "ko": "프로젝트 별칭 설정",
+    "es": "Asignar alias al proyecto"
+  },
+  "Saved only on this Mac. Leave blank to restore the folder name.": {
+    "ja": "このMacにのみ保存します。空欄でフォルダ名に戻ります。",
+    "ko": "이 Mac에만 저장합니다. 비워 두면 폴더 이름을 복원합니다.",
+    "es": "Solo se guarda en este Mac. Déjalo en blanco para restaurar el nombre de la carpeta."
+  },
+  "Pinned": {
+    "ja": "固定済み",
+    "ko": "고정됨",
+    "es": "Fijada"
+  },
+  "Copy title": {
+    "ja": "タイトルをコピー",
+    "ko": "제목 복사",
+    "es": "Copiar título"
+  },
+  "Open original conversation": {
+    "ja": "元の会話を開く",
+    "ko": "원래 대화 열기",
+    "es": "Abrir conversación original"
+  },
+  "Unpin task": {
+    "ja": "タスクの固定を解除",
+    "ko": "작업 고정 해제",
+    "es": "Desfijar tarea"
+  },
+  "Pin task": {
+    "ja": "タスクを固定",
+    "ko": "작업 고정",
+    "es": "Fijar tarea"
+  },
+  "Remove card only": {
+    "ja": "カードのみ削除",
+    "ko": "카드만 제거",
+    "es": "Quitar solo la tarjeta"
+  },
+  "Budget until reset {{0}}": {
+    "ja": "リセットまでの目安 {{0}}",
+    "ko": "초기화 전 권장량 {{0}}",
+    "es": "Presupuesto hasta el reinicio {{0}}"
+  },
+  "Daily budget {{0}}": {
+    "ja": "今日の目安 {{0}}",
+    "ko": "오늘 권장량 {{0}}",
+    "es": "Presupuesto diario {{0}}"
+  },
+  "Used today {{0}}": {
+    "ja": "今日の使用量 {{0}}",
+    "ko": "오늘 사용량 {{0}}",
+    "es": "Uso de hoy {{0}}"
+  },
+  "Remaining {{0}}": {
+    "ja": "残り {{0}}",
+    "ko": "남은 할당량 {{0}}",
+    "es": "Restante {{0}}"
+  },
+  "On track": {
+    "ja": "順調",
+    "ko": "정상 사용 중",
+    "es": "Dentro del presupuesto"
+  },
+  "Above budget": {
+    "ja": "目安を超過",
+    "ko": "권장량 초과",
+    "es": "Presupuesto superado"
+  },
+  "May run out before reset": {
+    "ja": "リセット前に使い切る可能性あり",
+    "ko": "초기화 전에 소진될 수 있음",
+    "es": "Podría agotarse antes del reinicio"
+  },
+  "{{0}} pp": {
+    "ja": "{{0}} ポイント",
+    "ko": "{{0}}%p",
+    "es": "{{0}} pp"
+  },
+  "Over budget by {{0}}": {
+    "ja": "目安を {{0}} 超過",
+    "ko": "권장량보다 {{0}} 초과",
+    "es": "{{0}} por encima del presupuesto"
+  },
+  "Budget used up": {
+    "ja": "目安に到達",
+    "ko": "권장량 도달",
+    "es": "Presupuesto agotado"
+  },
+  "{{0}} left in budget until reset": {
+    "ja": "リセットまでの目安は残り {{0}}",
+    "ko": "초기화 전 권장량 {{0}} 남음",
+    "es": "Quedan {{0}} de presupuesto hasta el reinicio"
+  },
+  "{{0}} left in today’s budget": {
+    "ja": "今日の目安は残り {{0}}",
+    "ko": "오늘 권장량 {{0}} 남음",
+    "es": "Quedan {{0}} del presupuesto de hoy"
+  },
+  "Out of date. Waiting for refresh": {
+    "ja": "データが古いため更新を待っています",
+    "ko": "데이터가 오래되어 갱신 대기 중",
+    "es": "Datos obsoletos. Esperando actualización"
+  },
+  "Window ended. Waiting for refresh": {
+    "ja": "期間が終了したため更新を待っています",
+    "ko": "기간이 끝나 갱신 대기 중",
+    "es": "Periodo finalizado. Esperando actualización"
+  },
+  "Account unverified. No forecast": {
+    "ja": "アカウントを確認できないため予測できません",
+    "ko": "계정을 확인할 수 없어 예측 불가",
+    "es": "Cuenta sin verificar. Sin previsión"
+  },
+  "Reset time unknown. No forecast": {
+    "ja": "リセット時刻が不明なため予測できません",
+    "ko": "초기화 시간을 알 수 없어 예측 불가",
+    "es": "Se desconoce la hora de reinicio. Sin previsión"
+  },
+  "Collecting readings": {
+    "ja": "データ収集中",
+    "ko": "데이터 수집 중",
+    "es": "Recopilando datos"
+  },
+  "Waiting for quota to recover": {
+    "ja": "利用枠の回復待ち",
+    "ko": "할당량 복구 대기 중",
+    "es": "Esperando que se restablezca la cuota"
+  },
+  "About {{0}}/h": {
+    "ja": "1 時間あたり約 {{0}}",
+    "ko": "시간당 약 {{0}}",
+    "es": "Aprox. {{0}}/h"
+  },
+  "Expected to last until reset": {
+    "ja": "リセットまで持つ見込み",
+    "ko": "초기화까지 사용 가능할 것으로 예상",
+    "es": "Se prevé que dure hasta el reinicio"
+  },
+  "Usage compares today’s first and latest readings for this account and window. The budget spreads the initial balance until reset and includes usage so far.": {
+    "ja": "使用量は同じアカウントと期間の本日最初と最新の残量の差です。目安は最初の残量をリセットまで均等に配分し、使用済みの分も含みます。",
+    "ko": "오늘 사용량은 같은 계정과 기간의 첫 잔여량과 최근 잔여량의 차이입니다. 권장량은 최초 잔여량을 초기화 시점까지 균등 배분하며 이미 사용한 양도 포함합니다.",
+    "es": "El uso compara la primera y la última lectura de hoy de esta cuenta y periodo. El presupuesto reparte el saldo inicial hasta el reinicio e incluye lo ya consumido."
+  },
+  "Estimates blend recent and longer-term rates after at least 5 minutes and two decreases. The bar shows how much of the budget has been used.": {
+    "ja": "5 分以上の記録と 2 回の減少を確認後、直近と長期の消費ペースから予測します。バーは目安に対する使用割合です。",
+    "ko": "5분 이상 수집하고 두 번 감소한 뒤 단기 및 장기 소비 속도를 함께 반영합니다. 막대는 권장량 대비 사용 비율입니다.",
+    "es": "La estimación combina el ritmo reciente y el de más largo plazo tras al menos 5 minutos y dos descensos. La barra indica la fracción consumida del presupuesto."
+  },
+  "Recent readings are unchanged.": {
+    "ja": "最近の残量に変化はありません。",
+    "ko": "최근 잔여량이 변하지 않았습니다.",
+    "es": "Las últimas lecturas no han cambiado."
+  },
+  "Only one decrease observed so far.": {
+    "ja": "残量の減少はまだ 1 回だけです。",
+    "ko": "지금까지 한 번만 감소했습니다.",
+    "es": "Solo se ha observado un descenso."
+  },
+  "Observed for {{0}}.": {
+    "ja": "観測時間 {{0}}。",
+    "ko": "관측 기간 {{0}}.",
+    "es": "Periodo observado de {{0}}."
+  },
+  "Daily usage compares readings for the same account and window. Codex can recover today’s first reading from local history.": {
+    "ja": "同じアカウントと期間の残量を比較して今日の使用量を求めます。Codex はローカル履歴から本日最初の残量を復元できます。",
+    "ko": "같은 계정과 기간의 잔여량을 비교해 오늘 사용량을 계산합니다. Codex는 로컬 기록에서 오늘의 첫 잔여량을 복원할 수 있습니다.",
+    "es": "El uso diario compara lecturas de la misma cuenta y periodo. Codex puede recuperar la primera lectura de hoy del historial local."
   }
 }

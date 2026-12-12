@@ -3,6 +3,30 @@ import XCTest
 @testable import NotchGaugeCore
 
 final class CodexAppServerClientTests: XCTestCase {
+    func testQuotaAccountBindingUsesReadOnlyLocalAccountAndOneQuotaFetch() async throws {
+        let fixture = try makeFakeAppServer(slowInitialAccount: true)
+        defer { try? FileManager.default.removeItem(at: fixture.executable.deletingLastPathComponent()) }
+        let client = CodexAppServerClient(executablePath: fixture.executable.path, requestTimeoutSeconds: 2)
+        let provider = CodexProviderAdapter(client: client, needsAccountBinding: { true })
+        let result = try await provider.fetch(.init(generation: 1, enablementRevision: 1, configurationRevision: 1,
+            reason: .manual, deadline: Date().addingTimeInterval(5), capabilities: [.rateWindows],
+            expectedAccountScope: nil, correlationID: "fixture"))
+        await provider.stop()
+        let key = try XCTUnwrap(result.quotaAccountKey)
+        XCTAssertFalse(key.contains("@"))
+        XCTAssertNil(result.snapshot.accountScope)
+        let log = try String(contentsOf: fixture.log, encoding: .utf8)
+        let messages = try log.split(separator: "\n").compactMap { line -> [String: Any]? in
+            guard line.hasPrefix("received:") else { return nil }
+            return try JSONSerialization.jsonObject(with: Data(line.dropFirst(9).utf8)) as? [String: Any]
+        }
+        let reads = messages.filter { $0["method"] as? String == "account/read" }
+        XCTAssertEqual(reads.count, 2)
+        XCTAssertTrue(reads.allSatisfy { ($0["params"] as? [String: Bool])?["refreshToken"] == false })
+        XCTAssertEqual(messages.filter { $0["method"] as? String == "account/rateLimits/read" }.count, 1)
+        XCTAssertFalse(log.contains("consume"))
+    }
+
     func testServerRequestIDCannotConsumePendingClientRequest() async throws {
         let fixture = try makeFakeAppServer(collidingServerRequest: true)
         defer { try? FileManager.default.removeItem(at: fixture.executable.deletingLastPathComponent()) }
@@ -351,7 +375,8 @@ final class CodexAppServerClientTests: XCTestCase {
         usageFails: Bool = false,
         usageHangs: Bool = false,
         emitPlanNotification: Bool = false,
-        rejectExpandedThreadList: Bool = false
+        rejectExpandedThreadList: Bool = false,
+        slowInitialAccount: Bool = false
     ) throws -> (executable: URL, log: URL) {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -424,6 +449,7 @@ final class CodexAppServerClientTests: XCTestCase {
               \(usageResponse)
               ;;
             *account*read*)
+              \(slowInitialAccount ? "if [ -z \"$loginSeen\" ]; then sleep 0.55; loginSeen=yes; fi" : ":")
               printf '{"id":%s,"result":{"account":{"type":"chatgpt","email":"fixture@example.test"}}}\\n' "$id"
               ;;
           esac

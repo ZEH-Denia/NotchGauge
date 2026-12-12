@@ -111,9 +111,10 @@ final class CodexActivityOwnershipTests: XCTestCase {
             XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
         }
         let sink = AuditRecordSink()
-        let received = expectation(description: "Candidate replay")
+        let received = expectation(description: "Candidate activity replay")
         let client = CodexLocalRolloutActivityClient(configuration: .init(isEnabled: true, codexHomeURL: root, maximumCandidateCount: 1))
         await client.start(handler: { record, _ in
+            guard case .activity = record.update else { return }
             await sink.append(record)
             received.fulfill()
         }, connectionStateHandler: { _ in })

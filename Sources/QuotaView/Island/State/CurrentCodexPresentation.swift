@@ -21,6 +21,7 @@ struct CodexQuotaWindowPresentation: Equatable, Sendable, Identifiable {
     let remainingPercent: Int
     let windowDurationMinutes: Int?
     let resetsAt: Date?
+    var sourceTitle: String? = nil
 
     var isWeekly: Bool { windowDurationMinutes == 7 * 24 * 60 }
 }
@@ -60,6 +61,8 @@ struct CurrentCodexPresentation: Equatable, Sendable {
     let tokenActivity: [DailyTokenActivity]
     let lastUpdatedAt: Date
     var resetCreditExpirations: [Date] = []
+    var quotaAccountKey: String? = nil
+    var dailyQuotaReadings: [CodexDailyQuotaReading] = []
 
     var hasWeeklyOnlyQuota: Bool {
         OpenAIPlanDisplayName.hasWeeklyOnlyQuota(planType)
@@ -218,7 +221,9 @@ struct CurrentCodexPresentationProjector {
             },
             tokenActivity: tokenActivity,
             lastUpdatedAt: snapshot.capturedAt,
-            resetCreditExpirations: snapshot.resetCreditExpirations
+            resetCreditExpirations: snapshot.resetCreditExpirations,
+            quotaAccountKey: result.quotaAccountKey,
+            dailyQuotaReadings: result.dailyQuotaReadings
         )
     }
 

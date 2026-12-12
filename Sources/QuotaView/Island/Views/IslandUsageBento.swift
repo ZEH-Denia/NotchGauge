@@ -120,6 +120,7 @@ private struct IslandRecentChartScroll<Content: View>: View {
 
 struct IslandUsageBento: View {
     @Environment(\.appLanguage) private var appLanguage
+    @ObservedObject private var usagePreferences = IslandUsagePreferences.shared
     let snapshot: CurrentCodexPresentation?
     let usageState: IslandUsagePresentation.State
     let english: Bool
@@ -137,6 +138,8 @@ struct IslandUsageBento: View {
     var agentQuotas: [IslandAgentProvider: AgentQuotaState] = [:]
     var media: IslandMediaPlayback?
     var onRetry: (() -> Void)?
+    var insights: IslandUsageInsights? = nil
+    var now: Date = Date()
     private var externalQuota: AgentQuotaState? { agentQuotas[provider.wrappedValue] }
     private var providers: [IslandAgentProvider] {
         [.codex] + (claudeUsage == nil ? [] : [.claudeCode]) + (antigravityUsage == nil ? [] : [.antigravity])
@@ -192,13 +195,10 @@ struct IslandUsageBento: View {
         surface { VStack(alignment: .leading, spacing: 10) { heading(title); content() } }
     }
     private func quotaCountdown(_ date: Date?) -> String {
-        guard let date else { return "—" }
-        let hours = max(0, Int(ceil(date.timeIntervalSinceNow / 3600)))
-        let days = hours / 24, remainder = hours % 24
-        if days > 0 {
-            return text("\(days)天\(remainder)小时后重置", "Resets in \(days)d \(remainder)h")
-        }
-        return text("\(hours)小时后重置", "Resets in \(hours)h")
+        copy.quotaResetStatus(until: date, now: now)
+    }
+    private func remaining(_ percent: Int?, until reset: Date?) -> Int? {
+        reset.map { $0 <= now } == true ? nil : percent
     }
     var body: some View {
         IslandPageLayout(maximumHeight: maximumHeight, onHeightChange: onHeightChange) {
@@ -206,23 +206,29 @@ struct IslandUsageBento: View {
         } footer: {
                 IslandChromeFooter {
                     if let date = externalQuota != nil ? externalQuota?.report?.updatedAt : showsAntigravity ? antigravityUsage?.account?.updatedAt ?? antigravityUsage?.updatedAt : current?.lastUpdatedAt {
-                        Text(text("更新于 ", "Updated ") + date.formatted(date: .omitted, time: .shortened))
+                        let stale = insights?.source(for: provider.wrappedValue)?.isCurrent == false
+                        Text(copy.quotaFreshness(date, now: now, stale: stale))
+                            .help(text("更新于 ", "Updated ") + date.formatted(date: .abbreviated, time: .shortened))
                     } else { Text(text("等待数据", "Waiting for data")) }
                 } trailing: { utilities }
         }
             .onChange(of: activeOptions.cost) { _, visible in if !visible { selectedDay = nil; hoveredCost = nil } }
             .onChange(of: activeOptions.activity) { _, visible in if !visible { selectedActivity = nil; hoveredActivity = nil } }
             .onChange(of: contentWidth) { _, _ in hoveredCost = nil; hoveredActivity = nil }
+            .onChange(of: provider.wrappedValue) { _, _ in
+                selectedDay = nil; hoveredCost = nil; selectedActivity = nil; hoveredActivity = nil
+            }
             .onDisappear { hoveredCost = nil; hoveredActivity = nil }
     }
     private var pageContent: some View {
         VStack(spacing: 10) {
-                if let media, !privacy {
-                    IslandMediaControls(copy: copy, media: media)
-                }
-                if providers.count > 3 && !privacy {
-                    ScrollView(.horizontal) { providerSwitch }.scrollIndicators(.hidden)
-                } else if providers.count > 1 && !privacy { providerSwitch }
+            if let media, !privacy {
+                IslandMediaControls(copy: copy, media: media)
+            }
+            if providers.count > 3 && !privacy {
+                ScrollView(.horizontal) { providerSwitch }.scrollIndicators(.hidden)
+            } else if providers.count > 1 && !privacy { providerSwitch }
+            VStack(spacing: 10) {
                 if !privacy, let externalQuota {
                     card(quotaName(for: provider.wrappedValue)) {
                         if case .stale = externalQuota {
@@ -249,8 +255,10 @@ struct IslandUsageBento: View {
                                 : text("额度暂不可用，请检查 Agent 接入中的账号设置。", "Quota unavailable. Check the account in Agent integrations."))
                         }
                     }
+                    forecast
                 } else if !privacy, showsAntigravity, let usage = antigravityUsage {
                     summaryCard.fixedSize(horizontal: false, vertical: true)
+                    forecast
                     if options.activity && !usage.days.isEmpty { activityCard }
                     if usage.days.isEmpty && usage.account == nil {
                         card(text("用量数据", "Usage data")) {
@@ -270,12 +278,24 @@ struct IslandUsageBento: View {
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
                     }
                     overview
+                    forecast
                     // Elevate at the sibling-card boundary: a chart-local zIndex cannot
                     // place its tooltip above a different card's surface.
                     if activeOptions.cost { costCard.zIndex(hoveredCost == nil ? 0 : 1) }
                     if activeOptions.activity { activityCard.zIndex(hoveredActivity == nil ? 0 : 1) }
                 }
+            }
+            .modifier(IslandProviderReveal(provider: provider.wrappedValue, enabled: playbackEnabled && !privacy && !reduceMotion))
         }.padding(.horizontal, IslandVibeLayout.listInset).padding(.top, 10)
+    }
+    @ViewBuilder private var forecast: some View {
+        if activeOptions.quota, !privacy, let insights, usagePreferences.needsSamples,
+           let source = insights.source(for: provider.wrappedValue), source.supportsForecast, !source.windows.isEmpty {
+            card(usagePreferences.forecastEnabled ? text("额度预测", "Quota forecast")
+                 : text("低额与恢复提醒", "Low quota and recovery alerts")) {
+                IslandUsageForecast(insights: insights, source: source, now: now, copy: copy, preferences: usagePreferences)
+            }
+        }
     }
     @ViewBuilder private var overview: some View {
         let hasSpark = activeOptions.spark && current?.sparkQuota != nil
@@ -321,7 +341,7 @@ struct IslandUsageBento: View {
     }
 
     private func antigravityQuota(_ window: AntigravityAccount.Window) -> some View {
-        quotaContent(title: antigravityQuotaTitle(window.title), percent: window.remaining,
+        quotaContent(title: antigravityQuotaTitle(window.title), percent: remaining(window.remaining, until: window.resetsAt),
                      status: quotaCountdown(window.resetsAt))
     }
 
@@ -349,6 +369,18 @@ struct IslandUsageBento: View {
                 claudeQuotaCard(claude.fiveHour, title: text("5 小时额度", "5-hour quota"), state: claude.quotaState)
                 columnDivider
                 claudeQuotaCard(claude.sevenDay, title: text("每周额度", "Weekly quota"), state: claude.quotaState)
+            }
+            if claude.quotaState == .off {
+                Button {
+                    NotificationCenter.default.post(name: .openAgentIntegrationSettings, object: nil)
+                } label: {
+                    Label(text("前往 Agent 接入", "Open Agent integrations"), systemImage: "arrow.up.right")
+                        .font(IslandChromeMetrics.navigationFont)
+                        .padding(.horizontal, IslandChromeMetrics.labelInset)
+                        .frame(height: IslandChromeMetrics.buttonSize)
+                }
+                .buttonStyle(IslandUtilityButtonStyle())
+                .help(claudeSetupHelp).accessibilityHint(claudeSetupHelp)
             }
         } else if let windows = current?.quotaWindows, let first = windows.first {
             quotaRow {
@@ -388,9 +420,18 @@ struct IslandUsageBento: View {
 
     private var providerSwitch: some View {
         HStack(spacing: 6) {
+            if let insights, insights.manualSelection != nil {
+                Button { insights.resumeAutomatic() } label: {
+                    Label(text("恢复自动", "Resume automatic"), systemImage: "arrow.triangle.2.circlepath")
+                        .font(IslandChromeMetrics.navigationFont).fixedSize()
+                        .padding(.horizontal, IslandChromeMetrics.labelInset)
+                        .frame(height: IslandChromeMetrics.buttonSize)
+                }
+                .buttonStyle(IslandUtilityButtonStyle())
+            }
             ForEach(providers, id: \.self) { value in
                 let selected = (providers.contains(provider.wrappedValue) ? provider.wrappedValue : .codex) == value
-                Button { provider.wrappedValue = value; selectedDay = nil; hoveredCost = nil; selectedActivity = nil; hoveredActivity = nil } label: {
+                Button { provider.wrappedValue = value } label: {
                     HStack(spacing: 6) {
                         IslandUsageProviderIcon(provider: value)
                         Text(quotaName(for: value)).font(IslandChromeMetrics.navigationFont).lineLimit(1)
@@ -406,14 +447,31 @@ struct IslandUsageBento: View {
                                 .islandGlass(Capsule(), tint: selected ? .white.opacity(0.20) : .black.opacity(0.28))
                                 .allowsHitTesting(false)
                         }
+                        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: selected)
                         .contentShape(Capsule())
                 }.buttonStyle(.plain)
+                    .help(sourceHint(value))
                     .accessibilityLabel(quotaName(for: value))
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Spacer(minLength: 0)
         }.accessibilityElement(children: .contain)
             .accessibilityLabel(text("用量来源", "Usage source"))
+    }
+
+    private func sourceHint(_ provider: IslandAgentProvider) -> String {
+        var lines = [quotaName(for: provider)]
+        if let source = insights?.source(for: provider) {
+            for window in source.windows {
+                let percent = source.isCurrent ? remaining(window.remainingPercent, until: window.resetsAt) : nil
+                let value = percent.map { "\($0)%" } ?? "—"
+                lines.append("\(window.quotaTitle(copy: copy)) · \(value) · \(quotaCountdown(window.resetsAt))")
+            }
+            if let updatedAt = source.updatedAt {
+                lines.append(text("更新于 ", "Updated ") + updatedAt.formatted(date: .abbreviated, time: .shortened))
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     private func quotaName(for provider: IslandAgentProvider) -> String {
@@ -429,7 +487,8 @@ struct IslandUsageBento: View {
         if let balance { Text(balance).font(.headline) }
         ForEach(windows.indices, id: \.self) { index in
             let window = windows[index]
-            quotaContent(title: window.title, percent: window.remaining, status: quotaCountdown(window.resetsAt))
+            quotaContent(title: window.title, percent: remaining(window.remaining, until: window.resetsAt),
+                         status: quotaCountdown(window.resetsAt))
         }
     }
     private func antigravityQuotaTitle(_ title: String) -> String {
@@ -451,8 +510,11 @@ struct IslandUsageBento: View {
                 ? text("每周额度", "Weekly quota")
                 : text("额度剩余", "Quota remaining")
         }
-        return quotaContent(title: title, percent: window?.remainingPercent,
+        return quotaContent(title: title, percent: remaining(window?.remainingPercent, until: window?.resetsAt),
                             status: quotaCountdown(window?.resetsAt))
+    }
+    private var claudeSetupHelp: String {
+        text("在设置 › Agent 接入 › Claude Code 中开启“读取官方用量窗口”。", "Turn on “Read official usage windows” in Settings › Agent integrations › Claude Code.")
     }
     /// Unknown Claude windows keep the card and say why the value is missing.
     private func claudeQuotaCard(_ window: CodexQuotaWindowPresentation?, title: String,
@@ -463,12 +525,12 @@ struct IslandUsageBento: View {
         case (.some(let window), _): status = quotaCountdown(window.resetsAt); help = nil
         case (nil, .off):
             status = text("未开启", "Off")
-            help = text("在设置 › 连接 › Claude Code 中开启“读取官方用量窗口”。", "Turn on “Read official usage windows” in Settings › Connections › Claude Code.")
+            help = claudeSetupHelp
         case (nil, _):
             status = text("等待刷新", "Waiting")
             help = text("Claude Code 刷新状态栏后显示。", "Appears after Claude Code refreshes its status line.")
         }
-        return quotaContent(title: title, percent: window?.remainingPercent, status: status)
+        return quotaContent(title: title, percent: remaining(window?.remainingPercent, until: window?.resetsAt), status: status)
             .help(help ?? "")
             .accessibilityElement(children: .combine)
             .accessibilityHint(help ?? "")
@@ -883,6 +945,24 @@ struct IslandUsageBento: View {
         case .daily: text("每天", "Daily")
         case .weekly: text("每周", "Weekly")
         case .cumulative: text("累计", "Cumulative")
+        }
+    }
+}
+
+// A provider switch reveals only the new values. Keep the source controls,
+// media, layout measurement and chart identity stable across live updates.
+private struct IslandProviderReveal: ViewModifier {
+    let provider: IslandAgentProvider
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        let animate = enabled
+        content.keyframeAnimator(initialValue: 1.0, trigger: provider) { view, phase in
+            view.opacity(animate ? phase : 1)
+                .offset(y: animate ? CGFloat(1 - phase) * 6 : 0)
+        } keyframes: { _ in
+            MoveKeyframe(animate ? 0.5 : 1)
+            CubicKeyframe(1, duration: animate ? 0.16 : 0)
         }
     }
 }

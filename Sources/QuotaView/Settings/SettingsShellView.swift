@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import NotchGaugeCore
 import SwiftUI
 
@@ -96,6 +97,9 @@ struct SettingsView: View {
     @State private var proxySaveFailure: ProxyConnectionFailure?
     @State private var codexConnectionDetailsExpanded = false
     @State private var showsQuitConfirmation = false
+    @State private var searchText = ""
+    @State private var confirmingRestore = false
+    @FocusState private var searchFocused: Bool
     @State private var scrolledDestination: SettingsDestination?
     @State private var availableScreens = NSScreen.screens
 
@@ -117,6 +121,11 @@ struct SettingsView: View {
                 }
             }
         }
+        .onReceive(SettingsLink.shared.$requestedAgent.compactMap { $0 }.receive(on: RunLoop.main)) { agent in
+            searchText = ""
+            navigation.visit(.agent(agent))
+            SettingsLink.shared.requestedAgent = nil
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             availableScreens = NSScreen.screens
         }
@@ -137,6 +146,12 @@ struct SettingsView: View {
             )
         )
         .ignoresSafeArea(.container, edges: .top)
+        .alert(copy.text("恢复当前页的默认设置？", "Restore defaults for this page?"), isPresented: $confirmingRestore) {
+            Button(copy.text("取消", "Cancel"), role: .cancel) {}
+            Button(copy.text("恢复默认", "Restore defaults")) { restorePage(navigation.current.page) }
+        } message: {
+            Text(copy.text("仅恢复显示与交互偏好。保留账户、历史、系统权限和隐私保护。", "Only display and behavior preferences change. Accounts, history, permissions and privacy are preserved."))
+        }
         .alert(copy.text("退出 NotchGauge？", "Quit NotchGauge?"), isPresented: $showsQuitConfirmation) {
             Button(copy.text("取消", "Cancel"), role: .cancel) {}
             Button(copy.text("退出", "Quit"), role: .destructive) {
@@ -162,11 +177,18 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: SettingsWindowMetrics.headerHeight)
                 .accessibilityHidden(true)
+            settingsSearchField
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
             ScrollView {
                 VStack(spacing: 20) {
+                    if filteredPages.isEmpty {
+                        Text(copy.text("没有匹配的设置", "No matching settings"))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(Self.navigationGroups.enumerated()), id: \.offset) { index, group in
                         VStack(spacing: 4) {
-                            ForEach(group) { page in settingsNavigationItem(page) }
+                            ForEach(group.filter { filteredPages.contains($0) }) { page in settingsNavigationItem(page) }
                         }
                     }
                 }.padding(.horizontal, 10).padding(.bottom, 16)
@@ -187,7 +209,7 @@ struct SettingsView: View {
 
     private func settingsNavigationItem(_ page: IslandSettingsPage) -> some View {
         let selected = navigation.current.page == page
-        return Button { navigation.visit(.page(page)); focusedPage = page } label: {
+        return Button { openSearchResult(page) } label: {
             HStack(spacing: 10) {
                 SettingsSidebarIcon(symbol: page.symbol, color: Color(nsColor: page.color), size: 20)
                 Text(page.title(copy))
@@ -199,10 +221,10 @@ struct SettingsView: View {
             .padding(.horizontal, 8)
             .frame(height: 32)
             .background {
-                if selected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.accentColor)
-                }
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor)
+                    .opacity(selected ? 1 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: selected)
             }
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -216,7 +238,7 @@ struct SettingsView: View {
     }
 
     private func navigateSettings(from page: IslandSettingsPage, offset: Int) -> KeyPress.Result {
-        let pages = IslandSettingsPage.allCases
+        let pages = filteredPages
         guard let index = pages.firstIndex(of: page) else { return .ignored }
         let next = pages[max(0, min(pages.count - 1, index + offset))]
         navigation.visit(.page(next)); focusedPage = next
@@ -224,18 +246,21 @@ struct SettingsView: View {
     }
 
     private func settingsDetail(for page: IslandSettingsPage) -> some View {
-        Group {
-            if page == .island, #available(macOS 26.0, *) {
-                scrollingSettings(for: page)
-                    .scrollEdgeEffectHidden(true, for: .top)
-            } else {
-                scrollingSettings(for: page)
+        ZStack(alignment: .topLeading) {
+            Group {
+                if page == .island, #available(macOS 26.0, *) {
+                    scrollingSettings(for: page)
+                        .scrollEdgeEffectHidden(true, for: .top)
+                } else {
+                    scrollingSettings(for: page)
+                }
             }
+            .transaction { $0.animation = nil }
+            .id(navigation.current)
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 4)), removal: .identity))
         }
         .background(SettingsPalette.canvas)
-        .id(navigation.current)
-        .transition(.opacity)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: navigation.current)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: navigation.current)
     }
 
     private func scrollingSettings(for page: IslandSettingsPage) -> some View {
@@ -279,7 +304,9 @@ struct SettingsView: View {
     private func settingsContent(for page: IslandSettingsPage) -> some View {
         VStack(alignment: .leading, spacing: SettingsLayoutMetrics.sectionSpacing) {
             switch page {
-            case .general: generalSettings(availableScreens: availableScreens)
+            case .general:
+                sceneSettings
+                generalSettings(availableScreens: availableScreens)
             case .island: islandSettings
             case .menuBar: SettingsMenuBarPage(controller: menuBarController, copy: copy)
             case .cards: cardSettings
@@ -293,6 +320,14 @@ struct SettingsView: View {
                 ).environment(\.settingsDetailIconSize, SettingsLayoutMetrics.agentIconSize)
             case .proxy: proxySettings($proxyDraft: $proxyDraft, $proxySaveFailure: $proxySaveFailure)
             case .about: aboutSettings
+            }
+            if [.general, .island, .usage, .cards].contains(page) {
+                HStack {
+                    Spacer()
+                    Button(copy.text("恢复本页默认设置…", "Restore page defaults…")) {
+                        confirmingRestore = true
+                    }.controlSize(.small)
+                }
             }
         }
         .frame(maxWidth: SettingsWindowMetrics.contentMaxWidth, alignment: .topLeading)
@@ -473,5 +508,108 @@ private struct SettingsWindowConfigurator<Header: View>: NSViewRepresentable {
             window.setContentSize(SettingsWindowMetrics.defaultContentSize)
         }
         coordinator.update(header, in: window)
+    }
+}
+
+@MainActor
+final class SettingsLink: ObservableObject {
+    static let shared = SettingsLink()
+    @Published var requestedAgent: IslandAgentProvider?
+}
+
+extension IslandSettingsPage {
+    func matches(_ query: String, copy: AppCopy) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return true }
+        let keywords: String = switch self {
+        case .general: "场景 专注 演示 节能 通知 提醒 自动弹出 隐私 勿扰 快捷键 显示器 屏幕 语言 外观 scene focus presentation energy notifications alerts quiet privacy shortcuts display language appearance"
+        case .island: "玻璃 极简 动画 动效 特效 宽度 音乐 顺序 亮度 音量 胶囊 悬停 速度 保留 glass minimal animation motion effect music media volume brightness order hover speed width"
+        case .cards: "卡片 模型 速率 耗时 精简 预览 tokens output rate duration model preview compact"
+        case .usage: "额度 消耗 剩余 用量 预测 预警 恢复 来源 轮播 成本 统计 重置 quota usage forecast alert source reset cost token"
+        case .menuBar: "快捷方式 图标 隐藏 溢出 辅助功能 menu shortcut icon hidden overflow accessibility"
+        case .connections: "代理接入 连接 授权 账号 会话 hook agent integration account " + IslandAgentProvider.allCases.map(\.displayName).joined(separator: " ")
+        case .proxy: "网络 代理 proxy network"
+        case .about: "版本 更新 version build update"
+        }
+        return term.split(whereSeparator: \.isWhitespace).allSatisfy {
+            (title(copy) + " " + keywords).localizedStandardContains(String($0))
+        }
+    }
+}
+
+extension SettingsView {
+    private var filteredPages: [IslandSettingsPage] {
+        IslandSettingsPage.allCases.filter { $0.matches(searchText, copy: copy) }
+    }
+
+    private func openSearchResult(_ page: IslandSettingsPage) {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if page == .connections, !query.isEmpty,
+           let agent = IslandAgentProvider.allCases.first(where: { $0.displayName.localizedStandardContains(query) }) {
+            navigation.visit(.agent(agent))
+        } else {
+            navigation.visit(.page(page))
+        }
+        searchText = ""
+        searchFocused = false
+        focusedPage = page
+    }
+
+    private var settingsSearchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(copy.text("搜索设置", "Search settings"), text: $searchText)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onSubmit { if let page = filteredPages.first { openSearchResult(page) } }
+                .onExitCommand { searchText = ""; searchFocused = false }
+            if !searchText.isEmpty {
+                Button { searchText = ""; searchFocused = true } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }.buttonStyle(.plain).accessibilityLabel(copy.text("清空搜索", "Clear search"))
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 8).frame(height: 28)
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).stroke(searchFocused ? Color.accentColor : .clear, lineWidth: 1.5) }
+        .background {
+            Button(copy.text("搜索设置", "Search settings")) { searchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0).accessibilityHidden(true)
+        }
+    }
+
+    private var sceneSettings: some View {
+        NativeSettingsCard {
+            NativeSettingsRow(title: copy.text("场景", "Scene"),
+                              subtitle: preferences.islandScene.detail(copy),
+                              symbol: "rectangle.3.group") {
+                SettingsValueMenu(title: copy.text("场景", "Scene"),
+                                  selection: Binding(get: { preferences.islandScene }, set: { preferences.selectScene($0) }),
+                                  options: IslandScene.allCases.map { ($0, $0.title(copy)) })
+            }
+        }
+    }
+
+    private func restorePage(_ page: IslandSettingsPage) {
+        switch page {
+        case .general:
+            preferences.islandGlassAppearance = .dark
+            preferences.followsSystemLanguage = true
+            preferences.islandFollowsFocus = false
+            preferences.islandFollowsPointer = false
+            preferences.islandFixedScreenID = ""
+            preferences.codexActivityAutomaticPopupEnabled = true
+            preferences.codexActivityAutomaticPopupDuration = AppPreferences.CodexActivityAutomaticPopupTiming.defaultDuration
+            IslandAttentionController.shared.reset()
+        case .island: preferences.restoreIslandLayout()
+        case .cards: preferences.applyCardPreset(.complete)
+        case .usage:
+            preferences.showEstimatedCost = true
+            preferences.showTokenActivity = true
+            IslandUsagePreferences.shared.restoreDefaults()
+        case .connections, .proxy, .menuBar, .about: break
+        }
     }
 }

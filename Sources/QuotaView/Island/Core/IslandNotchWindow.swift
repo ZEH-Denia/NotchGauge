@@ -57,12 +57,17 @@ struct IslandNotchShape: Shape {
         get { bottomRadius }
         set { bottomRadius = newValue }
     }
-    func path(in rect: CGRect) -> Path {
+    func radii(in rect: CGRect) -> (lip: CGFloat, bottom: CGFloat) {
         let w = rect.width, h = rect.height
         // Vibe Island's visible reference uses small concave top corners and
         // larger convex bottom corners. Scale both continuously on expansion.
         let lip = min(bottomRadius * 2 / 3, min(IslandVibeLayout.maximumNotchLip, min(w / 6, h / 3)))
         let bottom = min(bottomRadius, min((w - lip * 2) / 2, h / 2))
+        return (lip, bottom)
+    }
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width, h = rect.height
+        let (lip, bottom) = radii(in: rect)
         let arc: CGFloat = 0.5522847498
         var p = Path()
         p.move(to: CGPoint(x: 0, y: 0))
@@ -82,6 +87,12 @@ struct IslandNotchShape: Shape {
 enum IslandSurfaceMotion {
     static var timingFunction: CAMediaTimingFunction {
         CAMediaTimingFunction(name: .linear)
+    }
+
+    // Let the outgoing text clear first. Geometry and masks keep the same linear clock.
+    static func contentTiming(appearing: Bool) -> CAMediaTimingFunction {
+        appearing ? CAMediaTimingFunction(controlPoints: 0.44, 0, 0.38, 1)
+                  : CAMediaTimingFunction(controlPoints: 0.20, 0.72, 0.34, 1)
     }
 }
 
@@ -154,12 +165,15 @@ private struct IslandFloatingUsageCapsule: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            if state.showsFloatingUsage {
-                let snapshot = state.display?.usageSnapshot
-                IslandUsageCapsuleContent(windows: snapshot?.quotaWindows ?? [],
-                    current: state.display?.usageState.isCurrent == true,
+            if let notice = state.usageInsights.notice, state.display?.privacyMode == false {
+                IslandUsageNoticeView(notice: notice, copy: AppCopy(language: state.language))
+                    .position(x: geometry.value.rect.midX, y: geometry.value.rect.maxY + 24)
+            } else if state.showsFloatingUsage {
+                let source = state.displayedQuota
+                IslandUsageCapsuleContent(windows: source.windows,
+                    current: source.isCurrent,
                     english: state.english, now: state.floatingUsageClock.now,
-                    weeklyOnly: snapshot?.hasWeeklyOnlyQuota == true)
+                    weeklyOnly: source.weeklyOnly)
                     .environment(\.appLanguage, state.language)
                 .position(x: geometry.value.rect.midX, y: geometry.value.rect.maxY + 24)
             }
@@ -168,7 +182,7 @@ private struct IslandFloatingUsageCapsule: View {
         .modifier(IslandGlassColorScheme())
         .modifier(IslandGlassAppearanceContext(appearance: state.display?.islandGlassAppearance ?? .dark,
             material: state.display?.islandMaterial ?? .liquidGlass))
-        .environment(\.islandLiquidGlassEnabled, state.display?.islandMaterial != .classic)
+        .environment(\.islandLiquidGlassEnabled, state.display?.islandMaterial == .liquidGlass)
         .allowsHitTesting(false)
     }
 
@@ -200,25 +214,21 @@ struct IslandUsageCapsuleContent: View {
     }
 
     private func period(_ window: CodexQuotaWindowPresentation?) -> some View {
-        let percent = current ? window?.remainingPercent : nil
+        let percent = current && window?.resetsAt.map({ $0 > now }) != false ? window?.remainingPercent : nil
         let copy = AppCopy(language: appLanguage ?? (english ? .english : .simplifiedChinese))
-        let countdown = copy.quotaCountdown(until: current ? window?.resetsAt : nil, now: now)
-        let title = switch window?.windowDurationMinutes {
-        case 300: copy.text("5小时", "5h")
-        case 10080: copy.text("周额度", "Weekly")
-        case .some(let minutes): copy.text("\(minutes)分钟额度", "\(minutes)-minute quota")
-        case nil: weeklyOnly ? copy.text("周额度", "Weekly") : copy.text("额度剩余", "Quota remaining")
-        }
+        let countdown = copy.quotaResetStatus(until: current ? window?.resetsAt : nil, now: now)
+        let title = window?.quotaTitle(copy: copy)
+            ?? (weeklyOnly ? copy.text("周额度", "Weekly") : copy.text("额度剩余", "Quota remaining"))
         let value = percent.map { "\(min(100, max(0, $0)))%" } ?? "—"
         return HStack(spacing: 6) {
             IslandQuotaRing(remainingPercent: percent)
             Text(title)
             Text(value).monospacedDigit()
-            Text(window?.resetsAt != nil && current ? copy.text("\(countdown)重置", "Resets in \(countdown)") : copy.text("重置时间 —", "Reset —"))
+            Text(countdown)
                 .foregroundStyle(ink.opacity(0.78)).monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(copy.text("\(title)，剩余 \(value)，\(countdown)后重置", "\(title), \(value) remaining, resets in \(countdown)"))
+        .accessibilityLabel(copy.text("\(title)，剩余 \(value)，\(countdown)", "\(title), \(value) remaining, \(countdown)"))
     }
 }
 
@@ -226,6 +236,16 @@ struct IslandGlassContour: Equatable {
     let rect: CGRect
     let radius: CGFloat
     let compactOpacity: Double
+
+    // The upper plateau is fully black. Keep the native glass's top
+    // corners and highlight behind that plateau, with room for refraction.
+    // Both visible bottom arcs share the exact inset and radius of the shell.
+    func glassBand(degree: Double, maximumHeight: CGFloat) -> (frame: CGRect, radius: CGFloat) {
+        let (lip, bottom) = IslandNotchShape(bottomRadius: radius).radii(in: rect)
+        let clearHeight = ceil(max(rect.height, maximumHeight) * AppPreferences.IslandGlassDegree.normalized(degree))
+        let height = min(rect.height, max(2 * bottom, clearHeight + bottom + 16))
+        return (CGRect(x: rect.minX + lip, y: rect.maxY - height, width: rect.width - 2 * lip, height: height), bottom)
+    }
 }
 
 struct IslandGlassContourMotion: Equatable {
@@ -260,14 +280,56 @@ private final class IslandGlassBackdropGeometry: ObservableObject {
 
 // Commit the native viewport and hit-test path with the same sample that lays out the glass.
 private struct IslandGlassContourBridge: NSViewRepresentable {
+    // Keep the shade on the compositor instead of rasterizing each clipped
+    // gradient into a differently sized texture during a page transition.
+    final class Shade: NSView {
+        override var isFlipped: Bool { true }
+        private let gradient = CAGradientLayer()
+        private let outline = CAShapeLayer()
+        private var degree: Double?
+        private var lastContour: IslandGlassContour?
+
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            wantsLayer = true
+            gradient.startPoint = CGPoint(x: 0.5, y: 0)
+            gradient.endPoint = CGPoint(x: 0.5, y: 1)
+            gradient.mask = outline
+            layer?.addSublayer(gradient)
+        }
+        required init?(coder: NSCoder) { fatalError() }
+
+        func update(_ contour: IslandGlassContour, degree: Double) {
+            guard contour != lastContour || self.degree != degree else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if lastContour?.compactOpacity != contour.compactOpacity || self.degree != degree {
+                let stops = AppPreferences.IslandGlassDegree.shadeStops(degree)
+                gradient.locations = stops.map { NSNumber(value: $0.location) }
+                gradient.colors = stops.map {
+                    // Black gradient followed by the compact black overlay.
+                    CGColor(gray: 0, alpha: $0.opacity + (1 - $0.opacity) * contour.compactOpacity)
+                }
+            }
+            gradient.frame = contour.rect
+            outline.frame = gradient.bounds
+            outline.path = IslandNotchShape(bottomRadius: contour.radius).path(in: gradient.bounds).cgPath
+            CATransaction.commit()
+            self.degree = degree
+            lastContour = contour
+        }
+    }
+
+    let degree: Double
     let contour: IslandGlassContour
     let motion: IslandGlassContourMotion
     let finished: Bool
     let present: (IslandGlassContour, IslandGlassContourMotion, Bool) -> Void
 
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func makeNSView(context: Context) -> Shade { Shade(frame: .zero) }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
+    func updateNSView(_ nsView: Shade, context: Context) {
+        nsView.update(contour, degree: degree)
         present(contour, motion, finished)
     }
 }
@@ -282,23 +344,16 @@ private struct IslandExpandedGlassBackdrop: View {
         TimelineView(.animation(paused: motion.duration == 0)) { _ in
             let time = CACurrentMediaTime()
             let contour = motion.sample(at: time)
-            let shape = IslandNotchShape(bottomRadius: contour.radius)
-            let stops = AppPreferences.IslandGlassDegree.gradientStops(geometry.degree)
+            let band = contour.glassBand(degree: geometry.degree, maximumHeight: max(motion.from.rect.height, motion.to.rect.height))
             ZStack(alignment: .topLeading) {
                 Color.clear
                 Color.clear
-                    .frame(width: contour.rect.width, height: contour.rect.height)
-                    .modifier(IslandNativeBackdropMaterial(shape: shape))
-                    .overlay {
-                        // Only the shade is clipped. Native glass owns its contour.
-                        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-                            .clipShape(shape)
-                    }
-                    .overlay { shape.fill(.black).opacity(contour.compactOpacity) }
-                    .position(x: contour.rect.midX, y: contour.rect.midY)
+                    .frame(width: band.frame.width, height: band.frame.height)
+                    .modifier(IslandNativeBackdropMaterial(shape: RoundedRectangle(cornerRadius: band.radius, style: .circular)))
+                    .position(x: band.frame.midX, y: band.frame.midY)
             }
-            .background {
-                IslandGlassContourBridge(contour: contour, motion: motion,
+            .overlay {
+                IslandGlassContourBridge(degree: geometry.degree, contour: contour, motion: motion,
                     finished: motion.duration > 0 && time >= motion.start + motion.duration, present: present)
             }
             .transaction {
@@ -359,6 +414,7 @@ final class IslandNotchSurface: NSView {
     private(set) var targetRect = CGRect.zero
     private var lastCompact: Bool?
     private var lastShowsUsage = false
+    private var lastUsageProvider: IslandAgentProvider?
     private var usageTransitionEnd: CFTimeInterval = 0
     private var lastExpandedSectionOrder: [IslandExpandedSection]?
     private var expandedFadeSerial: UInt64 = 0
@@ -496,7 +552,12 @@ final class IslandNotchSurface: NSView {
     }
 
     func update(state: IslandBoardState, animated: Bool) {
+        let animated = animated && !state.reduceMotion
         let speed = state.expansionSpeed.duration
+        let provider = state.showsUsage && !state.compact && !state.showsReset && state.display?.privacyMode == false
+            ? state.effectiveUsageProvider : nil
+        let switchesProvider = provider != nil && lastUsageProvider != nil && provider != lastUsageProvider
+        lastUsageProvider = provider
         let usageSizing = lastCompact == false && !state.compact
             && (lastShowsUsage || state.showsUsage || state.usageTransitionActive)
             && !state.resetTransitionInFlight
@@ -504,12 +565,16 @@ final class IslandNotchSurface: NSView {
         let now = CACurrentMediaTime()
         var contourDuration: Double? = animated ? speed : nil
         if !animated || !usageSizing {
-            usageTransitionEnd = 0
+            let opensOnUsage = animated && lastCompact == true && provider != nil
+            usageTransitionEnd = opensOnUsage ? now + speed : 0
             if state.usageTransitionActive { state.usageTransitionActive = false }
         } else if changesUsagePage {
             usageTransitionEnd = now + speed
             if !state.usageTransitionActive { state.usageTransitionActive = true }
         } else {
+            // The binding changes before SwiftUI reports the new height. Reserve one
+            // deadline without remounting the task page or restarting on every update.
+            if switchesProvider && !state.usageTransitionActive { usageTransitionEnd = now + speed }
             let remaining = usageTransitionEnd - now
             contourDuration = remaining > 0 ? remaining : nil
         }
@@ -526,7 +591,7 @@ final class IslandNotchSurface: NSView {
         let compactLayout = state.compactLayout
         let newRect = state.compact ? compactLayout.rect(centerX: bounds.midX, y: 0, height: state.height)
             : CGRect(x: (bounds.width - state.surfaceWidth) / 2, y: 0, width: state.surfaceWidth, height: state.height)
-        let usesGlass = state.display?.islandMaterial != .classic && !shouldReduceTransparency()
+        let usesGlass = state.display?.islandMaterial == .liquidGlass && !shouldReduceTransparency()
         let materialChanged = glassContainer.isHidden == usesGlass
         let changed = targetRect != newRect || lastCompact != state.compact || changesUsagePage || content.frame != bounds
             || materialChanged
@@ -689,7 +754,7 @@ final class IslandNotchSurface: NSView {
                 }
                 if faded {
                     animate(layer: layer, key: "opacity", from: priorOpacity, to: opacity,
-                        duration: duration)
+                        duration: duration, timing: IslandSurfaceMotion.contentTiming(appearing: opacity > 0))
                 }
             } else {
                 layer.removeAllAnimations()
@@ -701,10 +766,11 @@ final class IslandNotchSurface: NSView {
         var transform = CGAffineTransform(translationX: rect.minX, y: rect.minY)
         return IslandNotchShape(bottomRadius: radius).path(in: CGRect(origin: .zero, size: rect.size)).cgPath.copy(using: &transform)!
     }
-    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double, beginTime: CFTimeInterval? = nil) {
+    private func animate(layer: CALayer, key: String, from: Any, to: Any, duration: Double,
+                         beginTime: CFTimeInterval? = nil, timing: CAMediaTimingFunction = IslandSurfaceMotion.timingFunction) {
         let animation = CABasicAnimation(keyPath: key)
         animation.fromValue = from; animation.toValue = to; animation.duration = duration
-        animation.timingFunction = IslandSurfaceMotion.timingFunction
+        animation.timingFunction = timing
         if let beginTime { animation.beginTime = layer.convertTime(beginTime, from: nil) }
         layer.add(animation, forKey: key)
     }
@@ -718,7 +784,7 @@ final class IslandNotchSurface: NSView {
         CATransaction.commit()
         if let duration {
             animate(layer: layer, key: "opacity", from: previous, to: layer.opacity,
-                    duration: duration)
+                    duration: duration, timing: IslandSurfaceMotion.contentTiming(appearing: visible))
             animate(layer: layer, key: "transform", from: NSValue(caTransform3D: oldTransform),
                     to: NSValue(caTransform3D: layer.transform), duration: duration)
         }
@@ -790,11 +856,15 @@ final class IslandBoardController {
     let surface: IslandNotchSurface
     private let presentsWindows: Bool
     private var monitors: [Any] = []
+    private var menuTracking: AnyCancellable?
+    private var trackingMenus: Set<ObjectIdentifier> = []
+    private var lastMenuDismissal: TimeInterval?
     private var screenObserver: NSObjectProtocol?
     private var spaceObserver: NSObjectProtocol?
     private var occlusionObserver: NSObjectProtocol?
     private var deferredSpaceVisibilityCheck: DispatchWorkItem?
     private var hiddenMenuBarObservation: AnyCancellable?
+    private var shortcutObservation: AnyCancellable?
     private var systemFeedbackObservation: AnyCancellable?
     private var hoverOpen: DispatchWorkItem?
     private var hoverClose: DispatchWorkItem?
@@ -816,6 +886,9 @@ final class IslandBoardController {
             let number = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             let display = CGDisplayBounds(number?.uint32Value ?? CGMainDisplayID())
             controller.perform(.open(item.owner, item.index), on: display)
+        }
+        shortcutObservation = controller.$openingShortcut.removeDuplicates().sink { [weak state] id in
+            state?.openingShortcut = id
         }
         hiddenMenuBarObservation = controller.$hidden.removeDuplicates().sink { [weak state] owners in
             state?.updateHiddenMenuBarItems(owners)
@@ -874,12 +947,36 @@ final class IslandBoardController {
                 guard let self, state.compact else { return }
                 refresh()
             }
+        let center = NotificationCenter.default
+        menuTracking = center.publisher(for: NSMenu.didBeginTrackingNotification)
+            .merge(with: center.publisher(for: NSMenu.didEndTrackingNotification))
+            .sink { [weak self] note in
+                guard let self, let menu = note.object as? NSMenu else { return }
+                let id = ObjectIdentifier(menu)
+                if note.name == NSMenu.didBeginTrackingNotification { trackingMenus.insert(id) }
+                else {
+                    trackingMenus.remove(id)
+                    lastMenuDismissal = ProcessInfo.processInfo.systemUptime
+                }
+            }
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] event in
             guard let self, panel.isVisible else { return event }
-            trackPointer()
-            if event.type == .keyDown, event.keyCode == 53, panel.isKeyWindow, !(panel.firstResponder is NSTextView) {
-                state.escape(); return nil
+            if event.type == .keyDown {
+                // The first Escape belongs to an open menu or dialog. A key press
+                // alone must not trigger the pointer exit timer.
+                guard trackingMenus.isEmpty, RunLoop.current.currentMode != .eventTracking,
+                      NSApp.modalWindow == nil else { return event }
+                if IslandGlobalShortcuts.shared.handleLocalKey(event) { return nil }
+                if event.keyCode == 53, panel.isKeyWindow, !(panel.firstResponder is NSTextView) {
+                    if Self.shouldRouteEscape(pressedAt: event.timestamp, repeatPress: event.isARepeat,
+                                              menuDismissedAt: lastMenuDismissal) {
+                        state.escape()
+                    }
+                    return nil
+                }
+                return event
             }
+            trackPointer()
             if event.type == .leftMouseDown || event.type == .rightMouseDown { dismissOutside() }
             return event
         }) { monitors.append(local) }
@@ -909,6 +1006,16 @@ final class IslandBoardController {
         deferredSpaceVisibilityCheck?.cancel()
         hoverOpen?.cancel(); hoverClose?.cancel()
     }
+    // AppKit may end menu tracking before dispatching the key that closed it.
+    // Use the event's original uptime and cover a single dispatch handoff. Holding
+    // Escape must never dismiss a second layer or unpin the island.
+    static func shouldRouteEscape(pressedAt: TimeInterval, repeatPress: Bool,
+                                  menuDismissedAt: TimeInterval?) -> Bool {
+        guard !repeatPress else { return false }
+        guard let menuDismissedAt else { return true }
+        return pressedAt > menuDismissedAt + 0.05
+    }
+
     private func syncGeometry() {
         let target = screen.flatMap { requested in NSScreen.screens.first { $0 == requested } } ?? NSScreen.main
         state.systemControls.setDisplay((target?.deviceDescription[.init("NSScreenNumber")] as? NSNumber)?.uint32Value)

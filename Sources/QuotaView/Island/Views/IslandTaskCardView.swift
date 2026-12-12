@@ -190,6 +190,9 @@ extension VerticalAlignment {
 struct IslandTaskCard: View {
     @Environment(\.appLanguage) private var appLanguage
     var progressEffect: AppPreferences.CodexActivityProgressEffect = .dropField
+    @Environment(\.islandMinimal) private var minimal
+    @Environment(\.islandHoveredTaskID) private var hoveredID
+    @Environment(\.islandPendingSince) private var pendingSince
     var playsCompletionTransition = true
     @State private var completionPhase = IslandCardCompletionPhase.resting
     @State private var fillTimer: Task<Void, Never>?
@@ -210,12 +213,20 @@ struct IslandTaskCard: View {
     private var appearance: IslandTaskCardAppearance {
         .init(visualState: task.renderState.visualState, hovered: hovered, selected: selected)
     }
+    private var hoverAnimation: Animation? {
+        guard effectVisible, !reduceMotion, !minimal else { return nil }
+        return .easeOut(duration: hovered ? 0.11 : 0.17)
+    }
+    private var effectOpacity: Double {
+        if hoveredID != nil && hoveredID != task.id && !task.hasPendingRequest { return 0.35 }
+        return hovered || task.hasPendingRequest ? 1 : 0.82
+    }
     private var primaryContentHeight: CGFloat {
         max(minimumCardHeight, metadata?.primaryContentHeight(width: cardWidth) ?? IslandVibeLayout.rowHeight)
     }
     private var completionInput: IslandCardCompletionInput {
         .init(id: task.id, identity: task.renderState.taskIdentity, state: task.renderState.visualState,
-              visible: playsCompletionTransition && effectVisible)
+              visible: playsCompletionTransition && effectVisible && !minimal)
     }
 
     var body: some View {
@@ -260,19 +271,20 @@ struct IslandTaskCard: View {
                     // The selected card uses the progress effect instead of an orb.
                     // Remove its icon column too, as required by the task card layout.
                     if !selected && task.renderState.visualState != .completed {
-                        IslandActivityOrb(visualState: task.renderState.visualState, playback: playback)
+                        IslandActivityOrb(visualState: task.renderState.visualState, playback: playback && !minimal)
+                            .animation(hoverAnimation) { $0.opacity(effectOpacity) }
                             .frame(width: IslandVibeLayout.orbDiameter, height: IslandVibeLayout.orbDiameter)
                             .frame(width: IslandVibeLayout.iconSlot).accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: IslandVibeLayout.lineGap) {
                         HStack(spacing: 6) {
                             if task.renderState.visualState == .completed {
-                                IslandActivityOrb(visualState: .completed, playback: playback, completionPhase: completionPhase)
+                                IslandActivityOrb(visualState: .completed, playback: playback && !minimal, completionPhase: completionPhase)
                                     .frame(width: 18, height: 18).accessibilityHidden(true)
                             }
                             IslandScrollingText(text: task.title,
-                                font: .systemFont(ofSize: IslandVibeLayout.titleFont, weight: .semibold),
-                                color: .white, visible: effectVisible, reduceMotion: reduceMotion)
+                                font: .systemFont(ofSize: IslandVibeLayout.titleFont, weight: .bold),
+                                color: .white, visible: effectVisible && hovered, reduceMotion: reduceMotion)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).accessibilityHint(task.title)
                             if let metadata, !metadata.modelTitle.isEmpty, !metadata.usesExtraLine {
                                 Text(metadata.modelTitle).lineLimit(1).fixedSize(horizontal: true, vertical: false)
@@ -292,15 +304,20 @@ struct IslandTaskCard: View {
                             }
                         }.frame(height: IslandVibeLayout.textRowHeight)
                             .padding(.trailing, showsArchiveButton ? 28 : 0)
-                            .font(.system(size: IslandVibeLayout.metadataFont, weight: .semibold))
+                            .font(.system(size: IslandVibeLayout.metadataFont, weight: .medium))
                             .foregroundStyle(IslandBoardStyle.muted)
                             .alignmentGuide(.islandTaskHeader) { $0[VerticalAlignment.center] }
                         HStack(spacing: 8) {
-                            IslandOperationLine(renderState: task.renderState, visible: effectVisible, reduceMotion: reduceMotion)
+                            IslandOperationLine(renderState: task.renderState, visible: effectVisible && hovered, reduceMotion: reduceMotion)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                 .clipped()
-                            // Reserve only visible statistics; details use the rest.
-                            if task.outputRate != nil || task.cardOptions.tokens {
+                            if let pendingSince {
+                                IslandAttentionElapsed(since: pendingSince, language: appLanguage ?? (english ? .english : .simplifiedChinese))
+                                    .font(.system(size: IslandVibeLayout.operationFont, weight: .medium))
+                                    .foregroundStyle(IslandBoardStyle.confirmationHighlight)
+                                    .lineLimit(1).monospacedDigit().fixedSize()
+                            } else if task.outputRate != nil || task.cardOptions.tokens {
+                                // Pending requests take precedence over optional statistics.
                                 HStack(spacing: 3) {
                                     if let rate = task.outputRate {
                                         HStack(spacing: 3) {
@@ -319,7 +336,7 @@ struct IslandTaskCard: View {
                                     }
                                 }
                                 .font(.system(size: IslandVibeLayout.metadataFont, weight: .medium)).monospacedDigit()
-                                .foregroundStyle(IslandBoardStyle.muted)
+                                .foregroundStyle(hovered ? Color.white.opacity(0.94) : IslandBoardStyle.muted)
                                 .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                                 .padding(.trailing, showsArchiveButton ? IslandVibeLayout.taskActionOpticalInset : 0)
                             }
@@ -339,14 +356,15 @@ struct IslandTaskCard: View {
             }
         }.frame(width: cardWidth)
             .background {
-                if selected && completionPhase != .wave {
+                if !minimal && selected && completionPhase != .wave {
                     IslandQuantumProgress(effect: progressEffect, renderState: task.renderState, visible: effectVisible,
                         reduceMotion: reduceMotion, defersCompletionSkin: completionPhase == .filling,
                         completionRiseStart: completionPhase.riseStart, primaryContentHeight: primaryContentHeight)
+                        .animation(hoverAnimation) { $0.opacity(effectOpacity) }
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .islandGlass(IslandVibeLayout.rowShape, tint: appearance.glassTint, solidTint: appearance.solidTint)
+            .islandGlass(IslandVibeLayout.rowShape, tint: appearance.glassTint, solidTint: minimal ? Color(white: hovered ? 0.105 : (selected ? 0.075 : 0.035)) : appearance.solidTint)
             .contentShape(IslandVibeLayout.rowShape)
             .accessibilityHint("\(task.title) · \(task.renderState.statusTitle)")
             .accessibilityElement(children: .ignore)
@@ -355,6 +373,7 @@ struct IslandTaskCard: View {
 }
 
 struct IslandTaskArchiveButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appLanguage) private var appLanguage
     let english: Bool
     var showsArchiveIcon = true
@@ -364,7 +383,7 @@ struct IslandTaskArchiveButton: View {
     private var copy: AppCopy { .init(language: appLanguage ?? (english ? .english : .simplifiedChinese)) }
     var body: some View {
         Button(action: action) {
-            Group {
+            ZStack {
                 if showsArchiveIcon || IslandProviderIcon.settingsMark(for: provider) == nil {
                     Image("IslandTaskClear")
                         .renderingMode(.template)
@@ -375,18 +394,24 @@ struct IslandTaskArchiveButton: View {
                 } else {
                     IslandTaskProviderIcon(provider: provider).accessibilityHidden(true)
                 }
-            }.frame(width: IslandVibeLayout.taskActionSize, height: IslandVibeLayout.taskActionSize).contentShape(RoundedRectangle(cornerRadius: 6))
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: showsArchiveIcon)
+            .frame(width: IslandVibeLayout.taskActionSize, height: IslandVibeLayout.taskActionSize)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
         }.buttonStyle(IslandArchiveButtonStyle(hovered: hovered))
             .onHover { hovered = $0 }
-            .accessibilityLabel(copy.islandArchiveTask)
+            .help(copy.islandArchiveTask)
+        .accessibilityLabel(copy.islandArchiveTask)
             .accessibilityHint(copy.islandArchiveTaskHint)
     }
 }
 private struct IslandArchiveButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let hovered: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.65 : 1)
             .brightness(configuration.isPressed ? -0.08 : hovered ? 0.06 : 0)
+            .islandPressFeedback(configuration.isPressed, reduceMotion: reduceMotion)
     }
 }

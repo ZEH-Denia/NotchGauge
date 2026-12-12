@@ -226,6 +226,50 @@ final class CodexActivityTaskContractTests: XCTestCase {
         }
     }
 
+    func testRolloutTimestampsKeepFractionalSecondsAndRealOffsets() throws {
+        for (raw, fraction) in [("2024-01-01T00:00:00.123Z", 0.123), ("2024-01-01T08:00:00+08:00", 0.0)] {
+            var fields = start()
+            fields["timestamp"] = raw
+            let entry = try XCTUnwrap(CodexRolloutEntry(jsonLine(fields)))
+            XCTAssertEqual(try XCTUnwrap(entry.timestamp).timeIntervalSince1970, 1_704_067_200 + fraction, accuracy: 0.00001)
+        }
+        XCTAssertNil(try XCTUnwrap(CodexRolloutEntry(jsonLine(start()))).timestamp)
+    }
+
+    func testChunkedBootstrapJoinsSplitRecordAndKeepsPartialTail() async throws {
+        let root = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("sessions/user.jsonl")
+        var initial = try rollout([])
+        // Split the start record across the first block, skip a large invalid
+        // line, then leave the final token event unfinished until a live append.
+        initial.append(Data(repeating: 32, count: 256 * 1024 - initial.count - 6))
+        initial.append(try jsonLine(start()))
+        initial.append(Data(repeating: 32, count: 1_048_577))
+        initial.append(try jsonLine(token(999)))
+        initial.append(try jsonLine(token(100)).dropLast())
+        try initial.write(to: file)
+        let sink = ContractRecordSink()
+        let replayed = expectation(description: "one replayed start")
+        let live = expectation(description: "one completed live record")
+        let client = CodexLocalRolloutActivityClient(configuration: .init(isEnabled: true, codexHomeURL: root))
+        await client.start(handler: { record, replay in
+            await sink.append(record)
+            if replay { replayed.fulfill() } else { live.fulfill() }
+        }, connectionStateHandler: { _ in })
+        await fulfillment(of: [replayed], timeout: 3)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data([10]))
+        try handle.close()
+        await fulfillment(of: [live], timeout: 3)
+        await client.stop()
+        let records = await sink.records
+        XCTAssertEqual(records.count, 2)
+        guard case .tokenUsage(let usage) = records.last?.update else { return XCTFail("missing live token usage") }
+        XCTAssertEqual(usage.cumulativeTotalTokens, 100)
+    }
+
     func testOversizedIncrementalLineCannotDecodeAValidJSONSuffix() async throws {
         let root = try fixtureDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

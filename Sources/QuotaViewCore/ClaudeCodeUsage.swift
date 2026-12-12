@@ -170,6 +170,7 @@ public struct ClaudeCodeAccountProfile: Equatable, Sendable {
     /// Claude Code's own persisted usage response, when it has written one.
     public let cachedRateLimits: ClaudeCodeRateLimits?
     public let extraUsagePercent: Double?
+    public private(set) var quotaAccountKey: String?
 
     public static let maximumFileBytes = 8_388_608
 
@@ -197,9 +198,12 @@ public struct ClaudeCodeAccountProfile: Equatable, Sendable {
             if let extra = utilization["extra_usage"] as? [String: Any], extra["is_enabled"] as? Bool == true,
                let used = (extra["utilization"] as? NSNumber)?.doubleValue, used.isFinite, used >= 0 { extraPercent = used }
         }
+        let cachedAccount = (root["cachedUsageUtilization"] as? [String: Any])?["accountUuid"] as? String
+        let verifiedAccount = cachedAccount == account?["accountUuid"] as? String ? cachedAccount : nil
         return .init(planName: planName(organizationType: account?["organizationType"] as? String, rateLimitTier: tier),
                      extraUsageEnabled: account?["hasExtraUsageEnabled"] as? Bool,
-                     cachedRateLimits: limits, extraUsagePercent: extraPercent)
+                     cachedRateLimits: limits, extraUsagePercent: extraPercent,
+                     quotaAccountKey: verifiedAccount.flatMap(LocalQuotaIdentity.key))
     }
 
     /// Mirrors Claude Code's own subscription names.

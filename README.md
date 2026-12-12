@@ -10,7 +10,8 @@ NotchGauge is independently maintained by ZEH-Denia and developed from [Duoasaâ€
 
 ## What you can do
 
-- Check active agent tasks, remaining quota and reset times. Data depends on each configured agent and its local connection.
+- Group tasks by project, pin sessions and choose a quiet period. Recent completion history is optional and stored locally.
+- Compare observed usage with a suggested daily budget and see whether your quota is likely to last until reset. Estimates depend on verified readings and the selected agent.
 - Use media controls and see volume, display brightness and keyboard backlight changes in the notch. The packaged app includes MediaRemoteAdapter for track information and playback controls.
 - Hide, restore and reorder menu bar items from the notch or Settings. Menu bar management requires macOS 27 or later.
 

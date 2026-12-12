@@ -53,28 +53,14 @@ extension SettingsView {
             }
             settingsSection(copy.text("交互与隐私", "Behavior and privacy")) {
                 NativeSettingsCard {
-                    preferenceToggle(copy.text("自动弹出", "Automatic popups"),
-                        subtitle: copy.text("新任务、完成或待确认时弹出。", "Open for new tasks, completions and requests."),
-                        symbol: "macwindow.badge.plus",
-                        isOn: $preferences.codexActivityAutomaticPopupEnabled)
-                    NativeSettingsDivider()
-                    NativeSettingsRow(title: copy.text("停留时间", "Stay open for"),
-                        subtitle: copy.text("待确认或固定时保持展开。", "Stay open for pending requests or when pinned."),
-                        symbol: "timer") {
-                        SettingsValueMenu(title: copy.text("停留时间", "Popup duration"),
-                            selection: $preferences.codexActivityAutomaticPopupDuration,
-                            options: AppPreferences.CodexActivityAutomaticPopupTiming.durationRange.map {
-                                ($0, copy.text("\($0) 秒", "\($0) s"))
-                            })
-                            .disabled(!preferences.codexActivityAutomaticPopupEnabled)
-                    }
-                    NativeSettingsDivider()
                     preferenceToggle(copy.text("隐私模式", "Privacy mode"),
                         subtitle: copy.text("隐藏任务内容和账户数据。", "Hide task contents and account data."),
                         symbol: "eye.slash.fill",
                         isOn: $preferences.codexIslandPrivacy)
+                        .disabled(preferences.islandScene == .presentation)
                 }
             }
+            IslandAttentionSettings(preferences: preferences)
         }
     }
 
@@ -126,5 +112,119 @@ extension SettingsView {
         .accessibilityLabel(appearance.title(copy))
         .accessibilityValue(selected ? copy.text("已选择", "Selected") : copy.text("未选择", "Not selected"))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct IslandAttentionSettings: View {
+    @ObservedObject var preferences: AppPreferences
+    @ObservedObject private var attention = IslandAttentionController.shared
+    private var copy: AppCopy { preferences.copy }
+
+    var body: some View {
+        settingsSection(copy.text("任务提醒", "Task alerts")) {
+            NativeSettingsCard {
+                toggle(copy.text("自动弹出", "Automatic popups"), symbol: "macwindow.badge.plus",
+                       isOn: $preferences.codexActivityAutomaticPopupEnabled)
+                if preferences.codexActivityAutomaticPopupEnabled {
+                    NativeSettingsDivider()
+                    popupOptions
+                }
+                NativeSettingsDivider()
+                quietPeriod
+            }
+        }
+        settingsSection(copy.text("全局快捷键", "Global shortcuts")) {
+            NativeSettingsCard {
+                ForEach(IslandShortcutAction.allCases, id: \.self) { action in
+                    if action != .toggle { NativeSettingsDivider() }
+                    shortcutRow(action)
+                }
+            }
+            if preferences.codexIslandPrivacy {
+                NativeSettingsNote(text: copy.text("隐私模式下暂停全局快捷键。", "Global shortcuts are paused in privacy mode."))
+            }
+        }
+    }
+
+    private func toggle(_ title: String, symbol: String, isOn: Binding<Bool>, subtitle: String? = nil) -> some View {
+        NativeSettingsRow(title: title, subtitle: subtitle, symbol: symbol) {
+            Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+    }
+
+    @ViewBuilder private var popupOptions: some View {
+        toggle(copy.text("仅待确认时弹出", "Only for pending requests"), symbol: "bell.badge",
+               isOn: attention.focusOnly ? .constant(true) : $attention.requestsOnly,
+               subtitle: attention.focusOnly ? copy.text("专注场景已启用此选项。", "Enabled by the Focus scene.") : nil)
+            .disabled(attention.focusOnly)
+        if !attention.requestsOnly && !attention.focusOnly {
+            ForEach(IslandPopupEvent.allCases, id: \.self) { event in
+                NativeSettingsDivider()
+                let icon = event == .newTask ? "plus.circle" : (event == .completion ? "checkmark.circle" : "questionmark.circle")
+                toggle(event.title(copy: copy), symbol: icon, isOn: membership(event, in: $attention.popups))
+            }
+            if !attention.popups.isDisjoint(with: [.newTask, .completion]) {
+                NativeSettingsDivider()
+                NativeSettingsRow(title: copy.text("停留时间", "Stay open for"),
+                    subtitle: copy.text("适用于新任务和完成提醒。", "For new tasks and completions."), symbol: "timer") {
+                    SettingsValueMenu(title: copy.text("停留时间", "Popup duration"),
+                        selection: $preferences.codexActivityAutomaticPopupDuration,
+                        options: AppPreferences.CodexActivityAutomaticPopupTiming.durationRange.map {
+                            ($0, copy.text("\($0) 秒", "\($0) s"))
+                        })
+                }
+            }
+        }
+    }
+
+    private var quietPeriod: some View {
+        NativeSettingsRow(title: copy.text("临时勿扰", "Do Not Disturb"), subtitle: quietStatus, symbol: "moon") {
+            Menu {
+                ForEach(IslandQuietPeriod.allCases, id: \.self) { period in
+                    Button(period.title(copy: copy)) { attention.snooze(period) }
+                }
+                if attention.quietUntil != nil {
+                    Divider()
+                    Button(copy.text("取消勿扰", "End Do Not Disturb")) { attention.cancelSnooze() }
+                }
+            } label: {
+                Text(attention.quietUntil == nil ? copy.text("选择时长", "Choose duration") : copy.text("更改", "Change"))
+            }
+            .controlSize(.small)
+        }
+    }
+
+    private var quietStatus: String {
+        guard let until = attention.quietUntil else {
+            return copy.text("暂停自动弹出和用量提醒，待确认任务仍可查看。",
+                             "Pause popups and usage alerts. Pending tasks remain available.")
+        }
+        let date = until.formatted(.dateTime.month().day().hour().minute()
+            .locale(Locale(identifier: copy.language.localeIdentifier)))
+        return copy.text("将在 \(date) 恢复提醒。", "Alerts resume on \(date).")
+    }
+
+    private func shortcutRow(_ action: IslandShortcutAction) -> some View {
+        let title = action.title(copy: copy)
+        let failed = attention.failedShortcuts.contains(action)
+        return NativeSettingsRow(title: title, subtitle: failed
+            ? copy.text("快捷键被占用或无法注册。", "Shortcut in use or unavailable.") : nil, symbol: "keyboard") {
+            HStack(spacing: 10) {
+                if failed {
+                    Button(copy.text("重试", "Retry")) { attention.updateShortcuts() }.controlSize(.small)
+                }
+                Text(action.shortcut).monospacedDigit().foregroundStyle(.secondary)
+                Toggle(title, isOn: membership(action, in: $attention.shortcuts))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                    .accessibilityHint(action.shortcut)
+            }
+        }
+    }
+
+    private func membership<T: Hashable>(_ value: T, in selection: Binding<Set<T>>) -> Binding<Bool> {
+        .init(get: { selection.wrappedValue.contains(value) }, set: { enabled in
+            if enabled { selection.wrappedValue.insert(value) }
+            else { selection.wrappedValue.remove(value) }
+        })
     }
 }

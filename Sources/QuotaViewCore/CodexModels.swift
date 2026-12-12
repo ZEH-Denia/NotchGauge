@@ -1,6 +1,19 @@
+import CryptoKit
 import Foundation
 
+/// Bind observations in this process without persisting a reusable account identifier.
+enum LocalQuotaIdentity {
+    private static let salt = SymmetricKey(size: .bits256)
+
+    static func key(for value: String) -> String? {
+        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        return Data(HMAC<SHA256>.authenticationCode(for: Data(value.utf8), using: salt)).base64EncodedString()
+    }
+}
+
 public struct AccountRateLimitsResponse: Decodable, Sendable {
+    let accountId: String?
     public let rateLimits: RateLimitSnapshot
     public let rateLimitsByLimitId: [String: RateLimitSnapshot]?
     public let rateLimitResetCredits: RateLimitResetCreditsSummary?

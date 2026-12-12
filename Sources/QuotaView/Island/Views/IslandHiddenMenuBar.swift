@@ -51,6 +51,7 @@ struct IslandHiddenMenuBarStrip: View {
     let items: [IslandHiddenMenuBarItem]
     let layout: IslandHiddenMenuBarLayout
     let copy: AppCopy
+    var openingID: String? = nil
     let open: (IslandHiddenMenuBarItem) -> Void
 
     var body: some View {
@@ -78,7 +79,14 @@ struct IslandHiddenMenuBarStrip: View {
                     ForEach(items[row]) { item in
                         let title = item.owner.itemCount == 1 ? item.owner.name
                             : copy.text("\(item.owner.name) · 图标 \(item.index + 1)", "\(item.owner.name) · Icon \(item.index + 1)")
+                        let loading = item.id == openingID
                         IslandHiddenMenuBarButton(item: item, title: title) { open(item) }
+                            .opacity(loading ? 0.18 : 1)
+                            .overlay {
+                                if loading { ProgressView().controlSize(.small).allowsHitTesting(false) }
+                            }
+                            .disabled(openingID != nil)
+                            .accessibilityValue(loading ? copy.text("正在打开", "Opening") : "")
                             .accessibilityHint(copy.text("打开原菜单", "Open original menu"))
                     }
                 }

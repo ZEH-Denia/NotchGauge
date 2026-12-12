@@ -23,7 +23,11 @@ final class Island073SmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testAgentSettingsUseBundledBrandIcons() {
+    func testAgentSettingsUseBundledBrandIcons() throws {
+        let image = try XCTUnwrap(IslandProviderIcon.settingsMark(for: .codex))
+        let icon = try XCTUnwrap(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        XCTAssertEqual(icon.width, icon.height)
+        XCTAssertTrue((80...128).contains(icon.width))
         for provider in IslandAgentProvider.allCases {
             XCTAssertNotNil(IslandProviderIcon.settingsMark(for: provider), provider.displayName)
         }
@@ -1118,12 +1122,16 @@ final class Island073SmokeTests: XCTestCase {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 60), styleMask: .borderless, backing: .buffered, defer: false)
         let host = IslandQuantumProgressHost(frame: .zero); window.contentView = host
         host.configure(renderState: render, visible: true, reduceMotion: false)
+        XCTAssertNil(host.completionPulse, "Historical completions stay still")
+        let start = CACurrentMediaTime()
+        host.configure(renderState: render, visible: true, reduceMotion: false, completionRiseStart: start)
         let pulse = try XCTUnwrap(host.completionPulse)
-        XCTAssertNil(host.completionOutlinePulse, "Completion outline brightness stays steady while its colors flow and outer glow breathes")
+        XCTAssertEqual(pulse.repeatCount, 1)
+        XCTAssertNil(host.completionOutlinePulse)
         XCTAssertEqual(pulse.duration, 3)
         let opacity = try XCTUnwrap(pulse.animations?.first as? CAKeyframeAnimation)
         XCTAssertEqual((opacity.values as? [NSNumber])?.map(\.doubleValue), [0, 0, 1, 0, 0])
-        host.configure(renderState: render, visible: true, reduceMotion: true)
+        host.configure(renderState: render, visible: true, reduceMotion: true, completionRiseStart: start)
         XCTAssertNil(host.completionPulse)
         host.configure(renderState: render, visible: true, reduceMotion: false)
         host.stop(); XCTAssertNil(host.completionPulse)
@@ -1145,19 +1153,15 @@ final class Island073SmokeTests: XCTestCase {
         }
     }
     @MainActor
-    func testCardOrbHoldsOneBreathAndSharesItsOwnGlowStart() throws {
+    func testCardOrbSettlesToCheckmarkAndSharesItsOwnGlowStart() throws {
         let start = CACurrentMediaTime()
         let phase = IslandCardCompletionPhase.revealed(riseStart: start)
         let later = IslandCardCompletionPhase.revealed(riseStart: start + 2)
         XCTAssertEqual(phase.orbFold(at: start + 0.6, reduceMotion: false), 0.5, accuracy: 0.001)
-        for cycle in 0..<3 {
-            let peak = start + Double(cycle) * 6 + 1.2
-            for frame in 0...180 {
-                XCTAssertEqual(phase.orbFold(at: peak + Double(frame) / 60, reduceMotion: false), 1, accuracy: 0.0001)
-            }
+        for elapsed in [1.2, 2.4, 4.8, 5.7, 12, 120] {
+            XCTAssertEqual(phase.orbFold(at: start + elapsed, reduceMotion: false), 1, accuracy: 0.0001)
         }
-        XCTAssertEqual(phase.orbFold(at: start + 4.8, reduceMotion: false), 0.5, accuracy: 0.001)
-        XCTAssertEqual(phase.orbFold(at: start + 5.7, reduceMotion: false), 0)
+        XCTAssertEqual(IslandCardCompletionPhase.resting.orbFold(at: start, reduceMotion: false), 1)
         XCTAssertEqual(later.orbFold(at: start + 1.2, reduceMotion: false), 0)
         XCTAssertEqual(IslandCardCompletionPhase.wave.orbFold(at: start, reduceMotion: false), 0)
         XCTAssertEqual(phase.orbFold(at: start, reduceMotion: true), 1)
@@ -1176,6 +1180,12 @@ final class Island073SmokeTests: XCTestCase {
         let orb = IslandActivityOrbHost(state: .completed)
         orb.configure(state: .completed, playback: true, completionPhase: phase)
         XCTAssertTrue(orb.usesRippleGlow)
+        window.contentView = orb
+        XCTAssertTrue(orb.playbackActive)
+        orb.configure(state: .completed, playback: true, completionPhase: .revealed(riseStart: start - 3))
+        XCTAssertFalse(orb.playbackActive)
+        orb.configure(state: .completed, playback: true, completionPhase: .resting)
+        XCTAssertFalse(orb.playbackActive)
     }
 
     @MainActor

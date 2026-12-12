@@ -7,6 +7,7 @@ private struct IslandBoardTaskRow: View {
     let progressEffect: AppPreferences.CodexActivityProgressEffect
     let task: CodexMultitaskRenderTask
     let selected: Bool
+    let detailOpen: Bool
     let metadata: IslandSessionMetadata?
     let english: Bool
     let playback: Bool
@@ -16,22 +17,112 @@ private struct IslandBoardTaskRow: View {
     var cardWidth: CGFloat = 656
     let onArchive: () -> Void
     let action: () -> Void
-    @State private var hovered = false
+    @Environment(\.islandHoveredTaskID) private var hoveredID
+    private var hovered: Bool { hoveredID == task.id }
     var body: some View {
         Button(action: action) {
             IslandTaskCard(progressEffect: progressEffect, task: task, selected: selected, metadata: metadata, english: english,
                 playback: playback, effectVisible: effectVisible, reduceMotion: reduceMotion,
                 subagentsVisible: subagentsVisible, hovered: hovered, showsArchiveButton: true, cardWidth: cardWidth)
         }.buttonStyle(.plain)
+            .accessibilityValue(detailOpen ? AppCopy(language: appLanguage ?? (english ? .english : .simplifiedChinese))
+                .text("详情已展开", "Details open") : "")
             .overlay(alignment: Alignment(horizontal: .trailing, vertical: .islandTaskHeader)) {
                 // Sibling hit target: archive must never also select/open the card.
                 IslandTaskArchiveButton(english: english, showsArchiveIcon: hovered, provider: task.provider, action: onArchive)
                     .padding(.trailing, IslandVibeLayout.contentInset)
                     .alignmentGuide(.islandTaskHeader) { $0[VerticalAlignment.center] }
             }
-            .accessibilityValue(selected ? AppCopy(language: appLanguage ?? (english ? .english : .simplifiedChinese)).text("详情已展开", "Details open") : "")
             .contentShape(IslandVibeLayout.rowShape)
-            .onHover { hovered = $0 }
+    }
+}
+
+// The two pages share a linear progress value with the contour. Fade the
+// outgoing text early, including when the user reverses a partially open page.
+struct IslandPageReveal: ViewModifier, Animatable {
+    var visibility: Double
+    let travel: CGFloat
+
+    var animatableData: Double {
+        get { visibility }
+        set { visibility = newValue }
+    }
+
+    static func opacity(at visibility: Double) -> Double {
+        let t = max(0, min(1, (visibility - 0.22) / 0.78))
+        return t * t * (3 - 2 * t)
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(Self.opacity(at: visibility))
+            .offset(y: travel * CGFloat(1 - visibility))
+    }
+
+    static func insertion(travel: CGFloat) -> AnyTransition {
+        .asymmetric(insertion: .modifier(active: Self(visibility: 0, travel: travel),
+                                         identity: Self(visibility: 1, travel: travel)),
+                    removal: .identity)
+    }
+}
+
+private extension View {
+    func boardPage(visible: Bool, travel: CGFloat) -> some View {
+        self.transaction { $0.animation = nil }
+            .modifier(IslandPageReveal(visibility: visible ? 1 : 0, travel: travel))
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
+            .transition(IslandPageReveal.insertion(travel: travel))
+    }
+}
+
+// Task events update the same board, but don't change the charts. Compare
+// captured values, never the current value of a live Binding. The media
+// controls, utility buttons and usage preferences still observe their owners.
+private struct IslandLiveUsagePage: View, Equatable {
+    private struct Inputs: Equatable {
+        let snapshot: CurrentCodexPresentation?
+        let status: IslandUsagePresentation.State
+        let options: IslandUsageOptions
+        let english, privacy, playback, hidesTicket, refreshing: Bool
+        let width, maximumHeight: CGFloat
+        let claude: IslandClaudeUsage?
+        let antigravity: AntigravityUsage?
+        let quotas: [IslandAgentProvider: AgentQuotaState]
+        let now: Date
+        let provider: IslandAgentProvider
+    }
+
+    private let state: IslandBoardState
+    private let media: IslandMediaPlayback?
+    private let inputs: Inputs
+
+    init(state: IslandBoardState, media: IslandMediaPlayback) {
+        self.state = state
+        let display = state.display
+        self.media = display?.visible == true && !state.compact && !state.showsReset ? media : nil
+        inputs = Inputs(snapshot: display?.usageSnapshot, status: display?.usageState ?? .loading,
+            options: display?.usageOptions ?? .init(), english: state.english, privacy: display?.privacyMode == true,
+            playback: !state.compact && state.showsUsage && state.playback && !state.showsReset && !state.resetTransitionInFlight,
+            hidesTicket: state.resetTransitionInFlight, refreshing: state.isRefreshingUsage,
+            width: state.expandedWidth - IslandVibeLayout.listInset * 2, maximumHeight: state.maximumPageHeight,
+            claude: display?.claudeUsage, antigravity: display?.antigravityUsage, quotas: display?.agentQuotas ?? [:],
+            now: state.floatingUsageClock.now, provider: state.usageProvider)
+    }
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.state === rhs.state && lhs.media === rhs.media && lhs.inputs == rhs.inputs
+    }
+
+    var body: some View {
+        IslandUsageBento(snapshot: inputs.snapshot, usageState: inputs.status, english: inputs.english,
+            contentWidth: inputs.width, options: inputs.options, privacy: inputs.privacy,
+            playbackEnabled: inputs.playback, hidesTicket: inputs.hidesTicket, onReset: state.openReset,
+            utilities: IslandUtilityActions(state: state), maximumHeight: inputs.maximumHeight,
+            onHeightChange: state.updateUsageHeight, claudeUsage: inputs.claude, antigravityUsage: inputs.antigravity,
+            agentQuotas: inputs.quotas, media: media,
+            onRetry: inputs.refreshing ? nil : { Task { await state.refreshUsage() } },
+            insights: state.usageInsights, now: inputs.now,
+            provider: Binding(get: { state.usageProvider }, set: { state.chooseUsageProvider($0) }))
     }
 }
 
@@ -45,6 +136,7 @@ struct IslandBoardView: View {
     private var visibleElements: Set<IslandListElement> { visibility.visible }
     private var scrollLink: IslandTaskScrollLink { state.taskScrollLink }
     @State private var approvalScrollLink = IslandTaskScrollLink()
+    @State private var hoveredTaskID: Int?
 
     init(state: IslandBoardState, compactContent: Bool) {
         self.state = state
@@ -59,26 +151,20 @@ struct IslandBoardView: View {
     var body: some View {
         Group {
             if compactContent { compact }
-            else {
+            else if state.showsExpandedContent {
+                // The native host remains at its final frame. Release its hidden
+                // subtree only after the outgoing page has finished fading.
                 VStack(spacing: 0) {
                     header
                     ZStack(alignment: .top) {
                         if state.showsUsage || state.usageTransitionActive {
-                            usageFlow
-                                .opacity(state.showsUsage ? 1 : 0)
-                                .allowsHitTesting(state.showsUsage)
-                                .accessibilityHidden(!state.showsUsage)
-                                .transition(.opacity)
+                            usageFlow.boardPage(visible: state.showsUsage, travel: 4)
                         }
                         if !state.showsUsage || state.usageTransitionActive {
-                            taskPage
-                                .opacity(state.showsUsage ? 0 : 1)
-                                .allowsHitTesting(!state.showsUsage)
-                                .accessibilityHidden(state.showsUsage)
-                                .transition(.opacity)
+                            taskPage.boardPage(visible: !state.showsUsage, travel: -3)
                         }
                     }
-                    .animation(state.usageTransitionActive ? .linear(duration: state.expansionSpeed.duration) : nil,
+                    .animation(state.usageTransitionActive && !state.reduceMotion ? .linear(duration: state.expansionSpeed.duration) : nil,
                                value: state.showsUsage)
                 }
             }
@@ -113,7 +199,12 @@ struct IslandBoardView: View {
         .environment(\.appLanguage, state.language)
         .environment(\.locale, Locale(identifier: state.language.localeIdentifier))
         .environment(\.islandGlassActive, !compactContent && state.showsExpandedContent)
-        .environment(\.islandLiquidGlassEnabled, state.display?.islandMaterial != .classic)
+        .environment(\.islandLiquidGlassEnabled, state.display?.islandMaterial == .liquidGlass)
+        .environment(\.islandMinimal, state.display?.islandMaterial == .minimal)
+        .environment(\.islandHoveredTaskID, hoveredTaskID)
+        .onChange(of: state.compact || state.showsUsage) { _, hidden in
+            if hidden { hoveredTaskID = nil }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .top) {
             if state.geometry.isSimulated {
@@ -161,18 +252,16 @@ struct IslandBoardView: View {
                         let layout = state.hiddenMenuBarLayout
                         if layout.height > 0 {
                             IslandHiddenMenuBarStrip(items: state.hiddenMenuBarItems, layout: layout,
-                                copy: AppCopy(language: state.language)) { state.onOpenHiddenMenuBarItem?($0) }
+                                copy: AppCopy(language: state.language), openingID: state.openingShortcut) { state.onOpenHiddenMenuBarItem?($0) }
                                 .padding(.leading, IslandVibeLayout.listInset)
                                 .padding(.trailing, state.taskListTrailingInset)
                         }
                     }
                 }
+                let footer = state.taskFooter
                 IslandChromeFooter {
                     HStack(spacing: 12) {
-                        HStack(spacing: 5) {
-                            Text(state.text("\(state.visibleTasks.count) 个会话", "\(state.visibleTasks.count) sessions"))
-                            if state.showsScrollRail { Image(systemName: "arrow.up.arrow.down") }
-                        }
+                        IslandTaskMenu(state: state, countLabel: footer.count)
                         if let memory = state.memoryActivity {
                             HStack(spacing: 5) {
                                 IslandSmallActivityOrb(visualState: .compactingContext,
@@ -186,19 +275,24 @@ struct IslandBoardView: View {
                         }
                     }.lineLimit(1)
                 } trailing: {
-                    Text(footerStatus).lineLimit(1).truncationMode(.tail)
+                    Text(footer.status).lineLimit(1).truncationMode(.tail)
                         .modifier(IslandFooterLabel())
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityHint(footerStatus)
+                        .accessibilityHint(footer.status)
                     IslandUtilityActions(state: state)
                 }
             }
         }
+        .onReceive(IslandTaskLibrary.shared.$layoutRevision.dropFirst()) { _ in
+            Task { @MainActor in state.refreshTaskLayout() }
+        }
     }
 
     private var taskList: some View {
-        let layout = IslandTaskListLayout(taskIDs: state.visibleTasks.map(\.id),
-            detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: state.rowHeights)
+        let rows = state.taskRows
+        let heights = state.taskRowHeights(rows)
+        let layout = IslandTaskListLayout(taskIDs: rows.map(\.id),
+            detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: heights)
         let residents = visibility.residentTaskIDs.union(
             scrollLink.transitionResidents(layout: layout, viewport: state.listHeight))
         return ScrollView(.vertical) {
@@ -206,10 +300,10 @@ struct IslandBoardView: View {
             // incorrectly. Exact row slots keep rail/visibility geometry deterministic;
             // viewport/nearby content stays mounted, with offscreen playback stopped.
             VStack(spacing: IslandVibeLayout.rowSpacing) {
-                ForEach(state.visibleTasks, id: \.id) { task in
-                    taskGroup(task, residentTaskIDs: residents).id(task.id)
+                ForEach(rows) { row in
+                    taskGroup(row, layout: layout, residentTaskIDs: residents).id(row.id)
                 }
-                if state.visibleTasks.isEmpty {
+                if rows.isEmpty {
                     Text(state.text("等待任务开始", "Waiting for tasks"))
                         .font(.system(size: 12)).foregroundStyle(IslandBoardStyle.muted)
                         .frame(maxWidth: .infinity).frame(height: IslandVibeLayout.rowHeight)
@@ -249,18 +343,7 @@ struct IslandBoardView: View {
     }
     private var usageFlow: some View {
         ZStack(alignment: .top) {
-            IslandUsageBento(snapshot: state.display?.usageSnapshot, usageState: state.display?.usageState ?? .loading, english: state.english,
-                contentWidth: state.expandedWidth - IslandVibeLayout.listInset * 2,
-                options: state.display?.usageOptions ?? .init(),
-                privacy: state.display?.privacyMode == true,
-                playbackEnabled: !state.compact && state.showsUsage && state.playback && !state.showsReset && !state.resetTransitionInFlight,
-                hidesTicket: state.resetTransitionInFlight, onReset: state.openReset,
-                utilities: IslandUtilityActions(state: state), maximumHeight: state.maximumPageHeight, onHeightChange: state.updateUsageHeight,
-                claudeUsage: state.display?.claudeUsage, antigravityUsage: state.display?.antigravityUsage,
-                agentQuotas: state.display?.agentQuotas ?? [:],
-                media: state.display?.visible == true && !state.compact && !state.showsReset ? media : nil,
-                onRetry: state.isRefreshingUsage ? nil : { Task { await state.refreshUsage() } },
-                provider: $state.usageProvider)
+            IslandLiveUsagePage(state: state, media: media).equatable()
                 .frame(width: state.expandedWidth, height: min(state.usageHeight, state.maximumPageHeight), alignment: .top)
                 .environment(\.islandGlassActive, !state.compact && !state.showsReset)
                 .opacity(state.showsReset ? 0 : 1)
@@ -319,18 +402,25 @@ struct IslandBoardView: View {
         HStack(spacing: 0) {
             HStack(spacing: 6) {
                 if state.showsUsage {
+                    let backTitle = state.showsReset ? state.text("返回", "Back") : state.text("返回任务", "Tasks")
                     Button { state.showsReset ? state.closeReset() : state.closeUsage() } label: {
-                        Label {
-                            if !state.showsReset || feedback == nil {
-                                Text(state.showsReset ? state.text("返回", "Back") : state.text("返回任务", "Tasks"))
-                            }
-                        } icon: { Image(systemName: "chevron.left").font(IslandChromeMetrics.iconFont) }
-                            .font(IslandChromeMetrics.navigationFont).foregroundStyle(.white)
-                            .padding(.horizontal, IslandChromeMetrics.labelInset).frame(height: IslandChromeMetrics.buttonSize).contentShape(Capsule())
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left").font(IslandChromeMetrics.iconFont)
+                            if !state.showsReset || feedback == nil { Text(backTitle) }
+                        }
+                        .font(IslandChromeMetrics.navigationFont).foregroundStyle(.white)
+                        .padding(.horizontal, IslandChromeMetrics.labelInset)
+                        .frame(height: IslandChromeMetrics.buttonSize).contentShape(Capsule())
                     }.buttonStyle(IslandUtilityButtonStyle())
-                        .accessibilityLabel(state.showsReset ? state.text("返回", "Back") : state.text("返回任务", "Tasks"))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .accessibilityLabel(backTitle)
                     if !state.showsReset && feedback == nil {
-                        Text(state.text("用量统计", "Usage")).font(IslandChromeMetrics.navigationFont).foregroundStyle(IslandBoardStyle.muted)
+                        // Preserve the complete action before spending space on a secondary title.
+                        ViewThatFits(in: .horizontal) {
+                            Text(state.text("用量统计", "Usage")).fixedSize()
+                            Text(state.text("用量", "Usage")).fixedSize()
+                            Color.clear.frame(width: 0, height: 0)
+                        }.font(IslandChromeMetrics.navigationFont).foregroundStyle(IslandBoardStyle.muted)
                     }
                 } else if state.approval != nil {
                     Circle().fill(IslandBoardStyle.confirmationHighlight).frame(width: 4, height: 4)
@@ -346,6 +436,7 @@ struct IslandBoardView: View {
                     }.buttonStyle(IslandUtilityButtonStyle())
                         .accessibilityLabel(state.text("查看用量统计", "View usage"))
                         .accessibilityValue(state.quota)
+                        .help(state.usageHelp)
                 }
                 if let feedback { expandedSystemLevel(feedback) }
                 Spacer(minLength: 0)
@@ -406,11 +497,10 @@ struct IslandBoardView: View {
         }
         .font(IslandChromeMetrics.font)
         .foregroundStyle(.white)
-        .help(state.quota)
     }
     private var compactQuotaPercent: some View {
         Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
-            .lineLimit(1).help(state.quotaPercent)
+            .lineLimit(1)
     }
     private var compactStatusColor: Color? {
         IslandBoardStyle.compactStatusColor(state.compactVisualState)
@@ -458,6 +548,8 @@ struct IslandBoardView: View {
                 : state.text("点击展开会话详情", "Click to expand session details"))
             .accessibilityLabel(feedback.map(systemLevelTitle) ?? state.compactAccessibilityLabel)
             .accessibilityValue(feedback.map(systemLevelValue) ?? compactAccessibilityValue)
+            .help(state.usageHelp)
+            .contextMenu { IslandQuickMenu(state: state) }
     }
     private func compactSystemLevel(_ feedback: IslandSystemControls.Feedback, layout: IslandCompactLayout) -> some View {
         HStack(spacing: 0) {
@@ -537,16 +629,22 @@ struct IslandBoardView: View {
             }
         }.fixedSize()
     }
-    private var footerStatus: String {
-        state.tasks.isEmpty ? state.summary : state.statusCounts.map { "\($0.count) \($0.title)" }.joined(separator: " · ")
-    }
-    private func taskGroup(_ task: CodexMultitaskRenderTask, residentTaskIDs: Set<Int>) -> some View {
-        let layout = IslandTaskListLayout(taskIDs: state.visibleTasks.map(\.id),
-            detailID: state.inlineDetail?.id, detailHeight: state.detailHeight, rowHeights: state.rowHeights)
-        let origin = layout.offset(for: .init(element: .task(task.id), inset: 0)) ?? 0
-        return VStack(spacing: IslandVibeLayout.rowSpacing) {
-            if residentTaskIDs.contains(task.id) {
-                IslandBoardTaskRow(progressEffect: state.display?.effect ?? .dropField, task: task, selected: (state.detailID ?? state.focusedTask?.id) == task.id,
+    private func taskGroup(_ row: IslandTaskRow, layout: IslandTaskListLayout, residentTaskIDs: Set<Int>) -> some View {
+        let task = row.task
+        let height = layout.rowHeights[row.id] ?? IslandVibeLayout.rowHeight
+        let resident = residentTaskIDs.contains(task.id)
+        let origin = resident ? (layout.offset(for: .init(element: .task(task.id), inset: 0)) ?? 0) + row.headerHeight : 0
+        let cardHeight = height - row.headerHeight
+        let open = row.showsCard && layout.detailID == task.id
+        return VStack(spacing: 0) {
+            if let group = row.group {
+                if resident {
+                    IslandProjectHeader(state: state, group: group).frame(height: row.headerHeight)
+                } else { Color.clear.frame(height: row.headerHeight) }
+            }
+            if row.showsCard && resident {
+                IslandBoardTaskRow(progressEffect: state.display?.effect ?? .dropField, task: task,
+                    selected: (state.detailID ?? state.focusedTask?.id) == task.id, detailOpen: open,
                     metadata: state.display?.sessionMetadata[task.id], english: state.english,
                     playback: state.playback && !state.compact && visibleElements.contains(.task(task.id))
                         && IslandBoardState.playsOrb(task),
@@ -555,18 +653,29 @@ struct IslandBoardView: View {
                     reduceMotion: state.reduceMotion,
                     subagentsVisible: state.playback && !state.compact && visibleElements.contains(.task(task.id)), cardWidth: state.rowWidth,
                     onArchive: { state.archiveTask(task.id) }) { state.select(task.id) }
-                    .modifier(IslandCardBottomFade(link: scrollLink, origin: origin, height: state.rowHeight(task)))
-            } else { Color.clear.frame(height: state.rowHeight(task)) }
-            if state.inlineDetail?.id == task.id {
-                if residentTaskIDs.contains(task.id) {
+                    .environment(\.islandPendingSince, state.attentionSince(for: task))
+                    .onHover { inside in
+                        if inside && !state.compact && !state.showsUsage { hoveredTaskID = task.id }
+                        else if hoveredTaskID == task.id { hoveredTaskID = nil }
+                    }
+                    .onDisappear { if hoveredTaskID == task.id { hoveredTaskID = nil } }
+                    .modifier(IslandTaskActions(state: state, task: task))
+                    .modifier(IslandCardBottomFade(link: scrollLink, origin: origin, height: cardHeight))
+            } else if row.showsCard { Color.clear.frame(height: cardHeight) }
+            if open { Color.clear.frame(height: IslandVibeLayout.rowSpacing) }
+            ZStack(alignment: .top) {
+                if open && resident {
                     detailView(task)
                         .modifier(IslandCardBottomFade(link: scrollLink,
-                            origin: origin + state.rowHeight(task) + IslandVibeLayout.rowSpacing,
+                            origin: origin + cardHeight + IslandVibeLayout.rowSpacing,
                             height: state.detailHeight))
+                        .transaction { $0.animation = nil }
+                        .transition(IslandPageReveal.insertion(travel: -3))
                 }
-                else { Color.clear.frame(height: state.detailHeight) }
             }
-        }.frame(height: state.rowHeight(task) + (state.inlineDetail?.id == task.id ? state.detailHeight + IslandVibeLayout.rowSpacing : 0))
+            .animation(open && state.playback && !state.showsUsage ? .linear(duration: 0.16) : nil, value: open)
+            .frame(height: open ? layout.detailHeight : 0)
+        }.frame(height: height + (open ? layout.detailHeight + IslandVibeLayout.rowSpacing : 0))
     }
     private func detailView(_ task: CodexMultitaskRenderTask) -> some View {
         IslandTaskDetailView(data: state.detailData(for: task), metrics: state.detailMetrics(for: task), english: state.english,

@@ -6,7 +6,8 @@ import SQLite3
 /// Actor-confined discovery. It does not decode activity, publish UI or modify Codex files.
 final class CodexLocalRolloutDiscovery {
     typealias SessionMetadata = (threadID: String, sessionHash: String, workspaceName: String?,
-        kind: CodexActivitySessionKind, subagentIdentity: CodexActivitySubagentIdentity?, desktopThreadID: UUID?)
+        kind: CodexActivitySessionKind, subagentIdentity: CodexActivitySubagentIdentity?, desktopThreadID: UUID?,
+        workingDirectory: String?)
 
     /// Use live stat values, not URL's cached attributes. Same-size rewrites and
     /// atomic replacement must invalidate the header as well as appends/truncation.
@@ -36,6 +37,15 @@ final class CodexLocalRolloutDiscovery {
     private var metadataCache: [URL: CachedMetadata] = [:]
     private var metadataAccess: UInt64 = 0
     private(set) var metadataReadCount = 0
+
+    /// A quiet tail can skip the expensive path walk without ever authorizing
+    /// a read. Any change or missing stamp goes through normal validation.
+    func unchangedAtEOF(_ file: URL, offset: UInt64, device: UInt64, inode: UInt64) -> Bool {
+        guard let cached = metadataCache[file], cached.stamp.size >= 0,
+              UInt64(cached.stamp.size) == offset, UInt64(cached.stamp.device) == device,
+              UInt64(cached.stamp.inode) == inode else { return false }
+        return MetadataStamp(file) == cached.stamp
+    }
 
     /// Shared by discovery and tail polling; mutable state stays on the client actor.
     func sessionMetadata(from file: URL) -> SessionMetadata? {
@@ -278,7 +288,9 @@ final class CodexLocalRolloutDiscovery {
                 ? sqlite3_column_int64(statement, 9) : nil
             let displayMetadata = CodexLocalRolloutThreadMetadata(
                 title: hasExplicitName ? explicitName : text(5), titleIsExplicitName: hasExplicitName,
-                model: text(7), reasoningEffort: text(8), cumulativeTotalTokens: total, desktopThreadID: kind == .user ? metadata.desktopThreadID : nil
+                model: text(7), reasoningEffort: text(8), cumulativeTotalTokens: total,
+                desktopThreadID: kind == .user ? metadata.desktopThreadID : nil,
+                workingDirectory: kind == .user ? text(2) ?? metadata.workingDirectory : nil
             )
             result.append(
                 Candidate(
@@ -396,10 +408,12 @@ final class CodexLocalRolloutDiscovery {
             return nil
         }
         excludedIdentities[file] = nil
+        let displayMetadata = CodexLocalRolloutThreadMetadata(desktopThreadID: metadata.desktopThreadID,
+            workingDirectory: metadata.kind == .user ? metadata.workingDirectory : nil)
         return Candidate(fileURL: file, threadID: metadata.threadID, sessionHash: metadata.sessionHash,
             workspaceName: metadata.workspaceName, sessionKind: metadata.kind, metadataKind: metadata.kind,
             title: metadata.subagentIdentity?.title,
-            threadMetadata: metadata.desktopThreadID.map { .init(desktopThreadID: $0) })
+            threadMetadata: displayMetadata.isEmpty ? nil : displayMetadata)
     }
 
     static func readSessionMetadata(
@@ -423,7 +437,8 @@ final class CodexLocalRolloutDiscovery {
             ),
             CodexActivitySessionKind.classify(metadata: payload),
             CodexActivitySubagentIdentity.decode(payload, expectedThreadID: id),
-            payload["originator"] as? String == "Codex Desktop" ? UUID(uuidString: id) : nil
+            payload["originator"] as? String == "Codex Desktop" ? UUID(uuidString: id) : nil,
+            (payload["cwd"] as? String).flatMap { $0.hasPrefix("/") && $0.utf8.count <= 4096 ? $0 : nil }
         )
     }
 

@@ -149,6 +149,11 @@ extension SettingsView {
                     title: copy.text("经典纯色", "Classic solid"),
                     subtitle: copy.text("关闭背景、卡片与按钮的玻璃材质。遇到卡顿时可切换至此。", "Turn off glass on the background, cards and buttons. Choose this if glass feels slow."),
                     symbol: "rectangle.fill")
+                NativeSettingsDivider()
+                islandMaterialOption(.minimal,
+                    title: copy.text("极简", "Minimal"),
+                    subtitle: copy.text("黑色背景，隐藏持续特效，保留状态提示。", "Black surfaces with steady status indicators and no continuous effects."),
+                    symbol: "minus.rectangle")
                 if preferences.islandMaterial == .liquidGlass {
                     NativeSettingsDivider()
                     NativeSettingsRow(title: copy.text("玻璃程度", "Glass amount"), symbol: "slider.horizontal.3") {
@@ -163,17 +168,19 @@ extension SettingsView {
                         .frame(width: SettingsLayoutMetrics.choiceWidth)
                     }
                 }
-                NativeSettingsDivider()
-                SettingsChoiceRow(title: copy.text("任务特效", "Task effects"), symbol: "sparkles") {
-                    ForEach(AppPreferences.CodexActivityProgressEffect.allCases) { effect in
-                        let selected = preferences.codexActivityProgressEffect == effect
-                        Button { preferences.codexActivityProgressEffect = effect } label: {
-                            Text(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                if preferences.islandMaterial != .minimal {
+                    NativeSettingsDivider()
+                    SettingsChoiceRow(title: copy.text("任务特效", "Task effects"), symbol: "sparkles") {
+                        ForEach(AppPreferences.CodexActivityProgressEffect.allCases) { effect in
+                            let selected = preferences.codexActivityProgressEffect == effect
+                            Button { preferences.codexActivityProgressEffect = effect } label: {
+                                Text(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                            }
+                            .buttonStyle(SettingsEffectOptionStyle(effect: effect, selected: selected))
+                            .accessibilityLabel(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                            .accessibilityValue(selected ? copy.text("已选择", "Selected") : copy.text("未选择", "Not selected"))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                        .buttonStyle(SettingsEffectOptionStyle(effect: effect, selected: selected))
-                        .accessibilityLabel(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
-                        .accessibilityValue(selected ? copy.text("已选择", "Selected") : copy.text("未选择", "Not selected"))
-                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
             }

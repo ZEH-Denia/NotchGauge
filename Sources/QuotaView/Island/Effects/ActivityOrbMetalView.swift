@@ -1108,6 +1108,8 @@ final class IslandActivityOrbHost: NSView {
     private let orb: ActivitySelectableOrbView
     private var configuredState: CodexActivityVisualState
     private var requestedPlayback = false
+    private var cardPhase: IslandCardCompletionPhase?
+    private var settleWork: DispatchWorkItem?
     private(set) var playbackActive = false
     var isRendering: Bool { orb.subviews.compactMap { $0 as? MTKView }.contains { !$0.isPaused } }
     var usesRippleGlow: Bool { orb.subviews.contains { $0 is ActivityRippleGlowMetalView } }
@@ -1138,7 +1140,12 @@ final class IslandActivityOrbHost: NSView {
         synchronizeResolution()
     }
     func configure(state: CodexActivityVisualState, playback: Bool, completionPhase: IslandCardCompletionPhase? = nil) {
-        orb.setCardCompletionPhase(completionPhase)
+        if cardPhase != completionPhase {
+            settleWork?.cancel()
+            settleWork = nil
+            cardPhase = completionPhase
+            orb.setCardCompletionPhase(completionPhase)
+        }
         if configuredState != state {
             configuredState = state; orb.setState(state)
         }
@@ -1172,7 +1179,24 @@ final class IslandActivityOrbHost: NSView {
         }
     }
     private func synchronizePlayback() {
-        let active = requestedPlayback && window != nil
+        var active = requestedPlayback && window != nil && cardPhase != .resting
+        if active, let start = cardPhase?.riseStart {
+            let remaining = start + IslandCardCompletionPhase.settleDuration - CACurrentMediaTime()
+            active = remaining > 0
+            if active && settleWork == nil {
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self, cardPhase?.riseStart == start else { return }
+                    settleWork = nil
+                    synchronizePlayback()
+                }
+                settleWork = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
+            }
+        }
+        if !active {
+            settleWork?.cancel()
+            settleWork = nil
+        }
         guard playbackActive != active else { return }
         playbackActive = active
         orb.setPlaybackEnabled(playbackActive)

@@ -639,9 +639,17 @@ public enum CodexActivityReducer {
 }
 
 public enum CodexActivityPrivacy {
+    private static let hex = Array("0123456789abcdef".utf8)
+
     public static func hashIdentifier(_ identifier: String) -> String {
         let digest = SHA256.hash(data: Data(identifier.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        var encoded = [UInt8]()
+        encoded.reserveCapacity(64)
+        for byte in digest {
+            encoded.append(hex[Int(byte >> 4)])
+            encoded.append(hex[Int(byte & 0x0f)])
+        }
+        return String(decoding: encoded, as: UTF8.self)
     }
 
     public static func workspaceName(from path: String?) -> String? {

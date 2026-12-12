@@ -94,6 +94,7 @@ final class CodexActivityModelsTests: XCTestCase {
 
         XCTAssertEqual(first, second)
         XCTAssertEqual(first.count, 64)
+        XCTAssertEqual(first, "c5d61c132e537c98b3606d0ae8f7fd56ada04d4b125a94880f1c417326fa71e0")
         XCTAssertFalse(first.contains(identifier))
     }
 

@@ -131,7 +131,7 @@ struct SettingsIslandPreview: View {
     let expandedWidth: CGFloat
     let maximumExpandedWidth: CGFloat
     private var copy: AppCopy { preferences.copy }
-    private let secondary = Color(white: 133.0 / 255)
+    private let secondary = IslandBoardStyle.muted
     private var previewHeight: CGFloat { IslandVibeLayout.headerHeight + IslandVibeLayout.rowHeight + IslandVibeLayout.listVerticalInset * 2 + IslandChromeMetrics.footerHeight }
     // Map the effective production width to the existing 510 pt illustration.
     // Reflow its content rather than scaling text, icons or the desktop backdrop.
@@ -191,6 +191,7 @@ struct SettingsIslandPreview: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
         }
         .environment(\.islandLiquidGlassEnabled, preferences.islandMaterial == .liquidGlass)
+        .environment(\.islandMinimal, preferences.islandMaterial == .minimal)
         .modifier(IslandGlassAppearanceContext(appearance: preferences.islandGlassAppearance, material: preferences.islandMaterial))
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
@@ -201,7 +202,7 @@ struct SettingsIslandPreview: View {
 
     @ViewBuilder private var previewBackdrop: some View {
         let shape = IslandNotchShape(bottomRadius: 24)
-        if preferences.islandMaterial == .classic {
+        if preferences.islandMaterial != .liquidGlass {
             shape.fill(.black)
         } else {
             ZStack {
@@ -216,9 +217,13 @@ struct SettingsIslandPreview: View {
     private var header: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                SettingsIslandPreviewAssets.image("QuotaRing").frame(width: IslandChromeMetrics.quotaRingDiameter, height: IslandChromeMetrics.quotaRingDiameter)
-                Text(copy.text("46% · 4 天", "46% · 4 d"))
-                    .font(IslandChromeMetrics.font).foregroundStyle(.white).fixedSize()
+                if preferences.codexIslandPrivacy {
+                    Image(systemName: "lock.fill").foregroundStyle(.white)
+                } else {
+                    SettingsIslandPreviewAssets.image("QuotaRing").frame(width: IslandChromeMetrics.quotaRingDiameter, height: IslandChromeMetrics.quotaRingDiameter)
+                    Text(copy.text("46% · 4 天", "46% · 4 d"))
+                        .font(IslandChromeMetrics.font).foregroundStyle(.white).fixedSize()
+                }
             }
             .padding(.leading, IslandChromeMetrics.quotaRingLeadingInset)
             .padding(.trailing, IslandChromeMetrics.labelInset).frame(height: IslandChromeMetrics.buttonSize)
@@ -237,18 +242,18 @@ struct SettingsIslandPreview: View {
         VStack(spacing: IslandVibeLayout.lineGap) {
             HStack(spacing: 6) {
                 Text(taskTitle)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.white)
-                    .fixedSize()
+                    .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if preferences.cardShowsModel {
-                    Text("6 Sol · High").font(.system(size: 10, weight: .semibold)).fixedSize()
+                    Text("6 Sol · High").font(.system(size: 10, weight: .medium)).fixedSize()
                     if preferences.cardShowsDuration {
                         Rectangle().fill(Color(white: 61.0 / 255)).frame(width: 1, height: 9)
                     }
                 }
                 if preferences.cardShowsDuration {
-                    Text("2m").font(.system(size: 10, weight: .semibold)).fixedSize()
+                    Text("2m").font(.system(size: 10, weight: .medium)).monospacedDigit().fixedSize()
                 }
                 Image(systemName: "archivebox").font(.system(size: 12, weight: .medium))
                     .frame(width: 16, height: 16, alignment: .topLeading)
@@ -256,11 +261,11 @@ struct SettingsIslandPreview: View {
             .frame(height: IslandVibeLayout.textRowHeight)
             HStack(spacing: 8) {
                 Text(copy.text("工作中", "Working"))
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(Color(white: 0.93)).fixedSize()
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(IslandBoardStyle.statusColor(.working)).fixedSize()
                 Text("·").foregroundStyle(Color(white: 0.60))
                 Text(taskOperation)
                     .foregroundStyle(Color(white: 0.80))
-                    .fixedSize()
+                    .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if preferences.cardShowsOutputRate || preferences.cardShowsTokens {
                     HStack(spacing: 3) {
@@ -283,9 +288,12 @@ struct SettingsIslandPreview: View {
         .frame(height: IslandVibeLayout.rowHeight)
         .background {
             GeometryReader { geometry in
-                SettingsLiveEffectPreview(effect: preferences.codexActivityProgressEffect)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipShape(IslandVibeLayout.rowShape)
+                if preferences.islandMaterial != .minimal && preferences.islandScene != .energy {
+                    SettingsLiveEffectPreview(effect: preferences.codexActivityProgressEffect)
+                        .opacity(0.82)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipShape(IslandVibeLayout.rowShape)
+                }
             }
         }
         .islandGlass(IslandVibeLayout.rowShape, tint: .black.opacity(0.42), solidTint: Color(white: 0.055))

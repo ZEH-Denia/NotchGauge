@@ -17,23 +17,26 @@ public struct CodexLocalRolloutThreadMetadata: Equatable, Sendable {
     public let model: String?
     public let reasoningEffort: String?
     public let desktopThreadID: UUID?
+    /// Transient project matching only. Never included in a Codable activity event.
+    public let workingDirectory: String?
     public let cumulativeTotalTokens: Int64?
     public init(title: String? = nil, titleIsExplicitName: Bool = false,
                 model: String? = nil, reasoningEffort: String? = nil,
-                cumulativeTotalTokens: Int64? = nil, desktopThreadID: UUID? = nil) {
+                cumulativeTotalTokens: Int64? = nil, desktopThreadID: UUID? = nil, workingDirectory: String? = nil) {
         self.desktopThreadID = desktopThreadID
         func bounded(_ value: String?, _ limit: Int) -> String? {
             guard let value else { return nil }
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
             return !trimmed.isEmpty && trimmed.utf8.count <= limit ? trimmed : nil
         }
+        self.workingDirectory = workingDirectory.flatMap { $0.hasPrefix("/") && $0.utf8.count <= 4096 ? $0 : nil }
         self.title = bounded(title, 512)
         self.titleIsExplicitName = self.title != nil && titleIsExplicitName
         self.model = bounded(model, 256)
         self.reasoningEffort = bounded(reasoningEffort, 64)
         self.cumulativeTotalTokens = cumulativeTotalTokens.flatMap { $0 >= 0 ? $0 : nil }
     }
-    var isEmpty: Bool { title == nil && model == nil && reasoningEffort == nil && cumulativeTotalTokens == nil && desktopThreadID == nil }
+    var isEmpty: Bool { title == nil && model == nil && reasoningEffort == nil && cumulativeTotalTokens == nil && desktopThreadID == nil && workingDirectory == nil }
 }
 
 /// Transient read-only discovery identity from validated session metadata.
@@ -73,6 +76,46 @@ public struct CodexLocalRolloutDecodedRecord: Equatable, Sendable {
         self.requiresLiveConfirmation = requiresLiveConfirmation
         self.threadIdentity = threadIdentity
     }
+}
+
+// One synchronous parse per line. The unfiltered envelope stays local to
+// the reader. Only the existing typed events and filtered public fields escape.
+struct CodexRolloutEntry {
+    let bytes: Data
+    let type: String
+    let payload: [String: Any]
+    let ordinal: Any?
+    let timestamp: Date?
+
+    init?(_ data: Data) {
+        guard !data.isEmpty, data.count <= CodexLocalRolloutLineDecoder.maximumLineBytes,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let payload = object["payload"] as? [String: Any],
+              let type = object["type"] as? String else { return nil }
+        self.bytes = data
+        self.type = type
+        self.payload = payload
+        self.ordinal = object["ordinal"]
+        self.timestamp = (object["timestamp"] as? String).flatMap(Self.dates.parse)
+    }
+
+    // The formatters never leave this lock. Reuse them across tails and replays.
+    private final class Dates: @unchecked Sendable {
+        private let lock = NSLock()
+        private let milliseconds = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        private let seconds = ISO8601DateFormatter()
+        private let fractional = ISO8601DateFormatter()
+        init() { fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds] }
+
+        func parse(_ value: String) -> Date? {
+            // The common UTC millisecond form can use Foundation's value parser.
+            // Keep the original formatter behavior for other offsets and precisions.
+            if value.utf8.count == 24, value.hasSuffix("Z"),
+               let date = try? milliseconds.parse(value) { return date }
+            return lock.withLock { fractional.date(from: value) ?? seconds.date(from: value) }
+        }
+    }
+    private static let dates = Dates()
 }
 
 public struct CodexLocalRolloutLineDecoder: Sendable {
@@ -120,16 +163,13 @@ public struct CodexLocalRolloutLineDecoder: Sendable {
         line: Data,
         now: Date = Date()
     ) -> CodexLocalRolloutDecodedRecord? {
-        guard !line.isEmpty,
-              line.count <= Self.maximumLineBytes,
-              let object = try? JSONSerialization.jsonObject(with: line),
-              let envelope = object as? [String: Any],
-              let payload = envelope["payload"] as? [String: Any],
-              let recordType = envelope["type"] as? String
-        else {
-            return nil
-        }
+        guard let entry = CodexRolloutEntry(line) else { return nil }
+        return decode(entry, now: now)
+    }
 
+    mutating func decode(_ entry: CodexRolloutEntry, now: Date = Date()) -> CodexLocalRolloutDecodedRecord? {
+        let payload = entry.payload
+        let recordType = entry.type
         if recordType == "session_meta" {
             guard Self.hashedIdentifier(payload["id"]) == sessionHash else { return nil }
             let kind = CodexActivitySessionKind.classify(metadata: payload)
@@ -161,21 +201,17 @@ public struct CodexLocalRolloutLineDecoder: Sendable {
             return nil
         }
 
-        let occurredAt = Self.eventDate(
-            from: envelope["timestamp"],
-            fallback: now
-        )
+        let occurredAt = entry.timestamp ?? now
         let eventID = Self.eventID(
             sessionHash: sessionHash,
-            ordinal: envelope["ordinal"],
+            ordinal: entry.ordinal,
             recordType: recordType,
             payloadType: payload["type"] as? String
         )
 
         // Only source timestamps can establish speed. Arrival time cannot replace
         // a missing timestamp when replaying a transcript.
-        let rateDate = Self.eventDate(from: envelope["timestamp"], fallback: .distantPast)
-        let validRateDate: Date? = rateDate == .distantPast ? nil : rateDate
+        let validRateDate = entry.timestamp == .distantPast ? nil : entry.timestamp
         if recordType == "event_msg", payload["type"] as? String == "task_started" {
             rateBoundary = validRateDate
             rateRequestStart = nil
@@ -473,21 +509,6 @@ public struct CodexLocalRolloutLineDecoder: Sendable {
         return "rollout:\(sessionHash):\(ordinal):\(recordType):\(payloadType ?? "-")"
     }
 
-    private static func eventDate(
-        from value: Any?,
-        fallback: Date
-    ) -> Date {
-        guard let string = value as? String else { return fallback }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [
-            .withInternetDateTime,
-            .withFractionalSeconds
-        ]
-        if let date = fractional.date(from: string) {
-            return date
-        }
-        return ISO8601DateFormatter().date(from: string) ?? fallback
-    }
 }
 
 public enum CodexLocalActivityHealth: Sendable, Equatable {
@@ -805,7 +826,7 @@ public actor CodexLocalRolloutActivityClient {
             lastMetadataRefresh = now
             let preferred = await preferredExecutions?() ?? []
             guard isStarted, generation == run, !Task.isCancelled else { return }
-            let result = await executionMetadataService.read(preferred: preferred, now: now)
+            let result = await executionMetadataService.refresh(preferred: preferred, now: now, fullSweep: fullSweep)
             guard isStarted, generation == run, !Task.isCancelled else { return }
             let summary = MetadataReadSummary(status: result.status, preferredCount: preferred.count,
                 memoryCount: result.identities.count, resolvedCount: result.resolvedSessions.count,
@@ -846,11 +867,21 @@ public actor CodexLocalRolloutActivityClient {
 
         let active = await activeExecutionProvider?() ?? []
         guard isStarted, generation == run, !Task.isCancelled else { return }
+        let previousTurns = activeExecutionTurns
         activeExecutionTurns = Dictionary(active.prefix(128).compactMap { identity in
             identity.turnHash.map { (identity.sessionHash, $0) }
         }, uniquingKeysWith: { first, _ in first })
         for candidate in candidates {
             guard isStarted, generation == run, !Task.isCancelled else { return }
+            // Database changes can reclassify a session without a file append.
+            // Live admission also needs a chance to bind or revoke at the same EOF.
+            if !refreshDatabase, changes?.files[candidate.fileURL] == nil,
+               previousTurns[candidate.sessionHash] == activeExecutionTurns[candidate.sessionHash],
+               let tail = tailStates[candidate.fileURL], tail.sessionHash == candidate.sessionHash,
+               discovery.unchangedAtEOF(candidate.fileURL, offset: tail.offset,
+                                        device: tail.fileIdentity.device, inode: tail.fileIdentity.inode) {
+                continue
+            }
             await consume(candidate: candidate, generation: run)
         }
         guard isStarted, generation == run else { return }
@@ -944,12 +975,13 @@ public actor CodexLocalRolloutActivityClient {
             try handle.seek(toOffset: state.offset)
             let data = try handle.read(upToCount: 1_048_576) ?? Data()
             state.offset = try handle.offset()
-            state.pending.append(data)
+            if state.pending.isEmpty { state.pending = data }
+            else { state.pending.append(data) }
             var records: [(CodexLocalRolloutDecodedRecord?, CodexLocalPublicContent?)] = []
             var decoder = state.decoder
             let sessionHash = state.sessionHash
             consumeCompleteLines(from: &state.pending, discarding: &state.discardingOversizedLine) { line in
-                let record = decoder.decode(line: line)
+                let record = decoder.decode(line)
                 let content = publicContentHandler == nil ? nil : CodexLocalPublicContent.decode(line, sessionHash: sessionHash, activeTurnHash: decoder.activeTurnHash, asynchronousQuestionCallIDs: decoder.asynchronousQuestionCallIDs)
                 if record != nil || content != nil { records.append((record, content)) }
             }
@@ -996,15 +1028,8 @@ public actor CodexLocalRolloutActivityClient {
                 ? size - UInt64(configuration.startupTailBytes)
                 : 0
             try handle.seek(toOffset: start)
-            var data = try handle.read(upToCount: Int(size - start)) ?? Data()
-            let actualOffset = try handle.offset()
-            var discarding = false
-            if start > 0 {
-                if let newline = data.firstIndex(of: 0x0A) {
-                    data.removeSubrange(data.startIndex...newline)
-                } else { data.removeAll(); discarding = true }
-            }
-
+            var actualOffset = start
+            var discarding = start > 0
             let recoveryTurn = [CodexActivitySessionKind.user, .subagent].contains(candidate.sessionKind)
                 ? activeExecutionTurns[candidate.sessionHash] : nil
             var decoder = CodexLocalRolloutLineDecoder(
@@ -1018,9 +1043,9 @@ public actor CodexLocalRolloutActivityClient {
             var freshStart = false
             var publicReplay = CodexLocalPublicReplayBuffer()
             var latestPublicMetadata: CodexLocalPublicContent?
-            var pending = data
-            consumeCompleteLines(from: &pending, discarding: &discarding) { line in
-                let decoded = decoder.decode(line: line)
+            var pending = Data()
+            func replayLine(_ line: CodexRolloutEntry) {
+                let decoded = decoder.decode(line)
                 publicReplay.selectTurn(decoder.activeTurnHash)
                 if let content = publicContentHandler == nil ? nil : CodexLocalPublicContent.decode(line, sessionHash: candidate.sessionHash, activeTurnHash: decoder.activeTurnHash, asynchronousQuestionCallIDs: decoder.asynchronousQuestionCallIDs) {
                     let fields = (try? JSONSerialization.jsonObject(with: content.data)) as? [String: Any]
@@ -1040,16 +1065,22 @@ public actor CodexLocalRolloutActivityClient {
                 }
                 if case .activity(let event) = record.update, event.event == .userPromptSubmit {
                     // Do not use the decoder's missing-timestamp fallback as live evidence.
-                    let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
-                    let rawDate = object?["timestamp"] as? String
-                    let formatter = ISO8601DateFormatter()
-                    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                    let timestamp = rawDate.flatMap { formatter.date(from: $0) ?? ISO8601DateFormatter().date(from: $0) }
+                    let timestamp = line.timestamp
                     let now = Date()
                     freshStart = timestamp.map { $0 >= startedAt && $0 >= now.addingTimeInterval(-5)
                         && $0 <= now.addingTimeInterval(2) } ?? false
                 }
                 replay.record(record)
+            }
+            // Snapshot the upper bound once. Appends during replay belong to the
+            // live tail, and a partial final line stays with its original decoder.
+            while actualOffset < size {
+                guard !Task.isCancelled else { return }
+                let count = Int(min(size - actualOffset, 256 * 1024))
+                guard let chunk = try handle.read(upToCount: count), !chunk.isEmpty else { break }
+                actualOffset += UInt64(chunk.count)
+                if pending.isEmpty { pending = chunk } else { pending.append(chunk) }
+                consumeCompleteLines(from: &pending, discarding: &discarding, body: replayLine)
             }
             let child = metadata.subagentIdentity?.withTitle(candidate.title)
             tailStates[candidate.fileURL] = TailState(
@@ -1137,20 +1168,32 @@ public actor CodexLocalRolloutActivityClient {
     private func consumeCompleteLines(
         from data: inout Data,
         discarding: inout Bool,
-        body: (Data) -> Void
+        body: (CodexRolloutEntry) -> Void
     ) {
-        while let newline = data.firstIndex(of: 0x0A) {
-            let line = Data(data[..<newline])
-            data.removeSubrange(data.startIndex...newline)
-            if !discarding, line.count <= CodexLocalRolloutLineDecoder.maximumLineBytes {
-                body(line)
+        // Never shift the remaining buffer per record. Bound the incomplete
+        // suffix and drop oversized lines without copying their contents.
+        let limit = CodexLocalRolloutLineDecoder.maximumLineBytes
+        var cursor = data.startIndex
+        data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+            guard let base = buffer.baseAddress else { return }
+            var offset = 0
+            while offset < buffer.count,
+                  let found = memchr(base.advanced(by: offset), 0x0A, buffer.count - offset) {
+                let end = base.distance(to: UnsafeRawPointer(found))
+                if !discarding, end - offset <= limit {
+                    autoreleasepool {
+                        let bytes = Data(bytes: base.advanced(by: offset), count: end - offset)
+                        if let entry = CodexRolloutEntry(bytes) { body(entry) }
+                    }
+                }
+                offset = end + 1
+                discarding = false
             }
-            discarding = false
+            cursor += offset
         }
-        if data.count > CodexLocalRolloutLineDecoder.maximumLineBytes {
-            data.removeAll(keepingCapacity: true)
-            discarding = true
-        }
+        if data.endIndex - cursor > limit { discarding = true }
+        if discarding || cursor == data.endIndex { data = Data() }
+        else if cursor != data.startIndex { data = Data(data[cursor...]) }
     }
 
     private func publishHealth(_ value: CodexLocalActivityHealth, force: Bool = false) async {

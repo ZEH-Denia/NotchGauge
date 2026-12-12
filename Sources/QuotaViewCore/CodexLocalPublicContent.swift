@@ -10,10 +10,16 @@ public struct CodexLocalPublicContent: Sendable {
     public let occurredAt: Date
 
     static func decode(_ line: Data, sessionHash: String, activeTurnHash: String?, asynchronousQuestionCallIDs: Set<String> = []) -> Self? {
-        guard let activeTurnHash, line.count <= 1_048_576,
-              let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
-              let type = object["type"] as? String,
-              let payload = object["payload"] as? [String: Any] else { return nil }
+        guard activeTurnHash != nil, let entry = CodexRolloutEntry(line) else { return nil }
+        return decode(entry, sessionHash: sessionHash, activeTurnHash: activeTurnHash,
+                      asynchronousQuestionCallIDs: asynchronousQuestionCallIDs)
+    }
+
+    static func decode(_ entry: CodexRolloutEntry, sessionHash: String, activeTurnHash: String?,
+                       asynchronousQuestionCallIDs: Set<String> = []) -> Self? {
+        guard let activeTurnHash else { return nil }
+        let type = entry.type
+        let payload = entry.payload
         var clean: [String: Any]
         if type == "turn_context" {
             guard let turn = payload["turn_id"] as? String,
@@ -57,11 +63,8 @@ public struct CodexLocalPublicContent: Sendable {
             default: return nil
             }
         } else { return nil }
-        let date = (object["timestamp"] as? String).flatMap {
-            let format = ISO8601DateFormatter(); format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return format.date(from: $0) ?? ISO8601DateFormatter().date(from: $0)
-        } ?? .distantPast
-        if clean["id"] == nil { clean["id"] = CodexActivityPrivacy.hashIdentifier(String(decoding: line, as: UTF8.self)) }
+        let date = entry.timestamp ?? .distantPast
+        if clean["id"] == nil { clean["id"] = CodexActivityPrivacy.hashIdentifier(String(decoding: entry.bytes, as: UTF8.self)) }
         guard let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys]) else { return nil }
         return .init(sessionHash: sessionHash, turnHash: activeTurnHash, data: data, occurredAt: date)
     }

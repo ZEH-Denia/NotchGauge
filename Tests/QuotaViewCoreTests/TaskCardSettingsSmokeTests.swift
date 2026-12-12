@@ -56,3 +56,66 @@ final class TaskCardSettingsSmokeTests: XCTestCase {
         XCTAssertNotNil(restored.state.tasks.first?.renderState.tokenUsageTitle)
     }
 }
+
+extension TaskCardSettingsSmokeTests {
+    @MainActor func testSceneRoundTripPreservesPersonalLayoutAndPrivacy() throws {
+        let suite = "NotchGauge.Tests.Profile." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = AppPreferences(defaults: defaults)
+        prefs.islandShowsCompactText = true
+        prefs.cardShowsTokens = false
+        prefs.codexIslandPrivacy = false
+        let original = prefs.islandExpandedSectionOrder
+        XCTAssertEqual(prefs.islandScene, .personal)
+        prefs.selectScene(.music)
+        XCTAssertFalse(prefs.islandShowsCompactText)
+        XCTAssertEqual(prefs.selectedCardPreset, .lean)
+        prefs.cardShowsDuration = true
+        prefs.selectScene(.presentation)
+        XCTAssertTrue(prefs.codexIslandPrivacy)
+        let relaunched = AppPreferences(defaults: defaults)
+        XCTAssertTrue(relaunched.codexIslandPrivacy)
+        relaunched.selectScene(.music)
+        XCTAssertFalse(relaunched.codexIslandPrivacy)
+        XCTAssertTrue(relaunched.cardShowsDuration)
+        XCTAssertNil(relaunched.selectedCardPreset)
+        relaunched.selectScene(.personal)
+        XCTAssertEqual(relaunched.islandExpandedSectionOrder, original)
+        XCTAssertTrue(relaunched.islandShowsCompactText)
+        XCTAssertFalse(relaunched.cardShowsTokens)
+        relaunched.codexIslandPrivacy = true
+        relaunched.selectScene(.presentation)
+        relaunched.selectScene(.development)
+        XCTAssertTrue(relaunched.codexIslandPrivacy)
+        XCTAssertEqual(relaunched.selectedCardPreset, .complete)
+        XCTAssertEqual(relaunched.islandExpandedSectionOrder.first, .tasks)
+    }
+
+    @MainActor func testMinimalAppearanceAndIsolatedReset() throws {
+        let suite = "NotchGauge.Tests.Presets." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = AppPreferences(defaults: defaults)
+        prefs.resetCreditUsageDisabled = true
+        prefs.selectScene(.energy)
+        XCTAssertEqual(prefs.islandMaterial, .minimal)
+        XCTAssertEqual(prefs.selectedCardPreset, .standard)
+        XCTAssertEqual(AppPreferences(defaults: defaults).islandMaterial, .minimal)
+        prefs.restoreIslandLayout()
+        XCTAssertEqual(prefs.islandMaterial, .liquidGlass)
+        XCTAssertTrue(prefs.resetCreditUsageDisabled)
+        XCTAssertEqual(prefs.selectedCardPreset, .standard)
+    }
+
+    @MainActor func testSearchSupportsBilingualKeywordsAndAgents() {
+        let copy = AppCopy(language: .simplifiedChinese)
+        for (term, page): (String, IslandSettingsPage) in [
+            ("额度", .usage), ("动画", .island), ("音乐", .island),
+            ("隐私", .general), (" CLAUDE ", .connections), ("ShortcutS", .general)
+        ] {
+            XCTAssertTrue(page.matches(term, copy: copy))
+        }
+        XCTAssertFalse(IslandSettingsPage.proxy.matches("预警", copy: copy))
+    }
+}

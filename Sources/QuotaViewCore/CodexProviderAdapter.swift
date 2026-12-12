@@ -142,11 +142,18 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
     )
 
     private let client: CodexAppServerClient
+    private let needsAccountBinding: @Sendable () async -> Bool
+    private let recoverDailyQuota: @Sendable () async -> Bool
+    private let dailyQuota = CodexDailyQuotaReader()
 
     public init(
-        client: CodexAppServerClient = CodexAppServerClient()
+        client: CodexAppServerClient = CodexAppServerClient(),
+        needsAccountBinding: @escaping @Sendable () async -> Bool = { false },
+        recoverDailyQuota: @escaping @Sendable () async -> Bool = { false }
     ) {
         self.client = client
+        self.needsAccountBinding = needsAccountBinding
+        self.recoverDailyQuota = recoverDailyQuota
     }
 
     public func availability() async -> ProviderAvailability {
@@ -162,8 +169,11 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
         let includeUsage = request.capabilities.contains(.currentUsage)
             || request.capabilities.contains(.historicalUsage)
         let payload: CodexProviderPayload
+        let account: CodexQuotaLogin?
 
         do {
+            account = await needsAccountBinding() ? try await client.quotaLogin(connect: true) : nil
+            try Task.checkCancellation()
             payload = try await client.fetchPayload(
                 now: Date(),
                 includeUsage: includeUsage
@@ -173,10 +183,22 @@ public struct CodexProviderAdapter: UsageProviderAdapter, Sendable {
         }
 
         try Task.checkCancellation()
-        let result = try Self.makeResult(
+        var result = try Self.makeResult(
             payload: payload,
             duration: Date().timeIntervalSince(startedAt)
         )
+        if let account, request.deadline.timeIntervalSinceNow > 0.4, await needsAccountBinding(),
+           (try? await client.quotaLogin(connect: false)) == account {
+            let workspace = payload.rateLimits.accountId.flatMap(LocalQuotaIdentity.key)
+            result.quotaAccountKey = account.key(workspace: workspace)
+            if let workspace, let user = account.user, request.deadline.timeIntervalSinceNow > 1,
+               await recoverDailyQuota(), let home = await client.quotaHistoryHome() {
+                let limits = payload.rateLimits.rateLimitsByLimitId?["codex"] ?? payload.rateLimits.rateLimits
+                result.dailyQuotaReadings = await dailyQuota.read(home: home, user: user, workspace: workspace,
+                    limits: limits, now: payload.capturedAt)
+            }
+        }
+        try Task.checkCancellation()
 
         guard Date() <= request.deadline else {
             throw ProviderError.timedOut(stage: .fetch)

@@ -7,6 +7,25 @@ import XCTest
 @testable import NotchGaugeCore
 
 final class Island079ReleaseSmokeTests: XCTestCase {
+    @MainActor
+    func testWaveformReusesFiveBarsAndResetsHistory() throws {
+        let view = IslandWaveformView(frame: CGRect(x: 0, y: 0, width: 18, height: 14))
+        view.reduceMotion = true
+        view.layoutSubtreeIfNeeded()
+        let bars = try XCTUnwrap(view.layer?.sublayers?.compactMap { $0 as? CAGradientLayer })
+        XCTAssertEqual(bars.count, 5)
+        let original = bars.map(ObjectIdentifier.init)
+        view.push(1)
+        XCTAssertEqual(bars.last?.bounds.height ?? 0, 9.8, accuracy: 0.01)
+        view.push(0)
+        XCTAssertEqual(bars.dropLast().last?.bounds.height ?? 0, 9.8, accuracy: 0.01)
+        for i in 0..<120 { view.push(Float(i % 10) / 10) }
+        XCTAssertEqual(view.layer?.sublayers?.compactMap { $0 as? CAGradientLayer }.map(ObjectIdentifier.init), original)
+        XCTAssertTrue(bars.allSatisfy { (2...14).contains($0.bounds.height) && ($0.animationKeys()?.isEmpty ?? true) })
+        view.reset()
+        XCTAssertTrue(bars.allSatisfy { $0.bounds.height == 2 })
+    }
+
     func testSystemLevelFeedbackRequiresAChangeOnTheSameDevice() {
         let level = IslandSystemLevel(target: 2, value: 0.75)
         XCTAssertFalse(level.changed(from: nil))
@@ -361,6 +380,9 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                     previousRunningWidth = runningWidth
                     board.media.updateTrack(playing)
                     XCTAssertGreaterThan(board.surfaceWidth, max(runningWidth, musicWidth))
+                    let combined = board.compactLayout
+                    XCTAssertGreaterThan(combined.leading, IslandVibeLayout.compactArtworkWidth + IslandVibeLayout.compactOrbWidth)
+                    XCTAssertGreaterThan(combined.trailing, IslandVibeLayout.compactWaveformWidth + IslandVibeLayout.compactMediaTrailingGap)
                     display.state.tasks = [task(.completed)]
                     board.update(display, reduceMotion: true)
                     XCTAssertEqual(board.surfaceWidth, musicWidth)
@@ -651,6 +673,27 @@ final class Island079ReleaseSmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testGlassBandStaysBehindTheOpaquePlateauAndMatchesBothBottomArcs() {
+        for degree in [0.2, 0.45, 0.8] {
+            for height: CGFloat in [240, 500, 781, 820] {
+                let rect = CGRect(x: 90, y: 0, width: 560, height: height)
+                let contour = IslandGlassContour(rect: rect, radius: 24, compactOpacity: 0)
+                let band = contour.glassBand(degree: degree, maximumHeight: 820)
+                let settled = contour.glassBand(degree: degree, maximumHeight: height)
+                for value in [band, settled] {
+                    XCTAssertEqual(value.frame.maxY, rect.maxY)
+                    XCTAssertEqual(value.frame.minX, rect.minX + 16)
+                    XCTAssertEqual(value.frame.maxX, rect.maxX - 16)
+                    XCTAssertEqual(value.radius, 24)
+                    XCTAssertLessThanOrEqual(value.frame.minY + value.radius, height * (1 - degree))
+                    XCTAssertTrue(rect.contains(value.frame))
+                }
+                XCTAssertLessThan(settled.frame.height, height)
+            }
+        }
+    }
+
+    @MainActor
     func testGlassKeepsTheContentViewportOnItsMovingContour() throws {
         _ = NSApplication.shared
         let board = IslandBoardState()
@@ -766,6 +809,14 @@ final class Island079ReleaseSmokeTests: XCTestCase {
                 let opacity = try XCTUnwrap(host.layer?.animation(forKey: "opacity") as? CABasicAnimation)
                 let position = try XCTUnwrap(host.layer?.animation(forKey: "transform") as? CABasicAnimation)
                 XCTAssertEqual(opacity.duration, path.duration)
+                let fade = try XCTUnwrap(opacity.timingFunction)
+                var control: [Float] = [0, 0]
+                fade.getControlPoint(at: 1, values: &control)
+                if host.rootView.compactContent == compact {
+                    XCTAssertLessThan(control[1], control[0], "Incoming text waits for the outgoing label")
+                } else {
+                    XCTAssertGreaterThan(control[1], control[0], "Outgoing text clears first")
+                }
                 XCTAssertEqual(position.duration, path.duration)
                 XCTAssertEqual(opacity.toValue as? Float, host.rootView.compactContent == compact ? 1 : 0)
             }
@@ -841,6 +892,76 @@ final class Island079ReleaseSmokeTests: XCTestCase {
         surface.update(state: board, animated: false)
         XCTAssertNil(shell.animation(forKey: "path"))
         XCTAssertFalse(board.usageTransitionActive)
+    }
+
+    func testPageRevealSeparatesTextWithoutABlankFrame() {
+        XCTAssertEqual(IslandPageReveal.opacity(at: 0), 0)
+        XCTAssertEqual(IslandPageReveal.opacity(at: 1), 1)
+        for step in 0...100 {
+            let progress = Double(step) / 100
+            let incoming = IslandPageReveal.opacity(at: progress)
+            let outgoing = IslandPageReveal.opacity(at: 1 - progress)
+            XCTAssertLessThan(min(incoming, outgoing), 0.3)
+            XCTAssertGreaterThan(incoming + outgoing, 0.55)
+            XCTAssertGreaterThanOrEqual(incoming, IslandPageReveal.opacity(at: progress - 0.01))
+        }
+    }
+
+    @MainActor
+    func testProviderHeightFollowsMeasurementWithoutReopeningTasks() throws {
+        _ = NSApplication.shared
+        for material in AppPreferences.IslandMaterial.allCases {
+            let board = IslandBoardState()
+            var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
+            display.islandMaterial = material
+            let window = AgentQuotaReport.Window(title: "Daily", remaining: 60, resetsAt: nil)
+            display.agentQuotas[.dsh] = .current(AgentQuotaReport(provider: "magpie", windows: [window],
+                                                               balance: nil, updatedAt: Date()))
+            board.update(display, reduceMotion: false)
+            board.openUsage()
+            board.usageProvider = .codex
+            let surface = IslandNotchSurface(state: board, shouldReduceTransparency: { false })
+            defer { surface.stop() }
+            surface.frame = CGRect(x: 0, y: 0, width: 760, height: 600)
+            surface.update(state: board, animated: false)
+            let shell = try XCTUnwrap(surface.layer?.sublayers?.compactMap { $0 as? CAShapeLayer }.first)
+
+            // Mounting the real hosting view reports its intrinsic height. In the app
+            // state.onChange commits that layout before the next user selection.
+            surface.update(state: board, animated: false)
+            XCTAssertEqual(surface.targetRect.height, board.expandedHeight)
+            let initial = surface.transitionCount
+            board.usageProvider = .dsh
+            surface.update(state: board, animated: true)
+            XCTAssertEqual(surface.transitionCount, initial, "Wait for the measured height")
+            board.updateUsageHeight(170)
+            surface.update(state: board, animated: true)
+            let duration = try XCTUnwrap(surface.glassContourMotion?.duration ?? shell.animation(forKey: "path")?.duration)
+            XCTAssertGreaterThan(duration, 0)
+            XCTAssertLessThanOrEqual(duration, board.expansionSpeed.duration)
+            XCTAssertEqual(surface.targetRect.height, board.headerHeight + 170)
+            XCTAssertFalse(board.usageTransitionActive)
+            surface.update(state: board, animated: true)
+            XCTAssertEqual(surface.transitionCount, initial + 1, "Refreshing the same source must not replay")
+
+            let midpoint = surface.glassContourMotion.map { motion in
+                let frame = motion.sample(at: motion.start + duration / 2)
+                surface.presentGlassContour(frame, for: motion, finished: false)
+                return frame
+            }
+            board.usageProvider = .codex
+            board.updateUsageHeight(430)
+            surface.update(state: board, animated: true)
+            XCTAssertEqual(surface.glassContourMotion?.from, midpoint)
+            XCTAssertEqual(surface.transitionCount, initial + 2)
+            XCTAssertFalse(board.usageTransitionActive)
+
+            board.update(display, reduceMotion: true)
+            surface.update(state: board, animated: true)
+            XCTAssertNil(shell.animation(forKey: "path"))
+            XCTAssertEqual(surface.glassContourMotion?.duration ?? 0, 0)
+            XCTAssertEqual(surface.targetRect.height, board.expandedHeight)
+        }
     }
 
     @MainActor

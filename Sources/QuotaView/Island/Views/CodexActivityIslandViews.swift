@@ -1017,18 +1017,19 @@ final class IslandQuantumProgressHost: NSView {
         // Confirmation emphasis is an independent outline/glow, not a replacement.
         effect.setPlaybackEnabled(visible)
         IslandConfirmationPulse.update(effect.layer, animated: false)
-        let emphasis: CodexActivityIslandEdgeEmphasis = confirming ? .confirmationReminder : CodexActivityIslandConfirmationReminderContract.edgeEmphasis(
+        var emphasis: CodexActivityIslandEdgeEmphasis = confirming ? .confirmationReminder : CodexActivityIslandConfirmationReminderContract.edgeEmphasis(
             visualState: renderState.visualState,
             reminderActive: renderState.isConfirmationReminderActive,
             completionEffectAvailable: effect.isRendererAvailable)
-        if visible && !reduceMotion && emphasis == .completion {
-            outline.completionRiseStart = completionRiseStart
-        } else {
-            outline.completionRiseStart = nil
-        }
+        let liveCompletion = completionRiseStart.map {
+            CACurrentMediaTime() < $0 + IslandCardCompletionPhase.settleDuration
+        } ?? false
+        // Selecting an older receipt or returning to a hidden card cannot replay its glow.
+        if emphasis == .completion && !liveCompletion { emphasis = .none }
+        outline.completionRiseStart = visible && !reduceMotion && emphasis == .completion ? completionRiseStart : nil
         glow.update(edgeEmphasis: emphasis, reduceMotion: reduceMotion, playbackVisible: visible)
         outline.update(edgeEmphasis: emphasis, reduceMotion: reduceMotion || confirming, playbackVisible: visible)
-        let completionBreathing = visible && !reduceMotion && (renderState.visualState == .completed || confirming)
+        let completionBreathing = visible && !reduceMotion && (emphasis == .completion || confirming)
         glow.updateIslandConfirmationPulse(animated: completionBreathing, riseStart: outline.completionRiseStart)
         // The outline circulates without pulsing its brightness; only the bloom breathes.
         IslandConfirmationPulse.update(outline.layer, animated: false)

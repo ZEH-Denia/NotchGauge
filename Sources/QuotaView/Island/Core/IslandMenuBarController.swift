@@ -634,6 +634,7 @@ final class IslandMenuBarController: ObservableObject {
     @Published private(set) var hidden: [SystemMenuBar.Owner] = []
     @Published private(set) var temporarilyShown: Set<String> = []
     @Published private(set) var working = false
+    @Published private(set) var openingShortcut: String?
     private var menuAccessPrompt: NSPanel?
     private var watching: [String: UUID] = [:]
 
@@ -672,8 +673,18 @@ final class IslandMenuBarController: ObservableObject {
         guard !working, #available(macOS 27.0, *) else { return }
         working = true
         Task { @MainActor in
+            // Fast paths should never flash a spinner.
+            let indicator = Task { @MainActor in
+                guard case .open(let owner, let index) = action else { return }
+                do { try await Task.sleep(for: .milliseconds(220)) } catch { return }
+                self.openingShortcut = "\(owner.bundleID):\(index)"
+            }
+            defer {
+                indicator.cancel()
+                openingShortcut = nil
+                working = false
+            }
             await execute(action, display: display)
-            working = false
         }
     }
 
