@@ -70,6 +70,25 @@ final class CodexEphemeralMemorySmokeTests: XCTestCase {
         XCTAssertNil(rejected.executionSessionHash)
     }
 
+    func testHookRefreshSharesDiscoveryButRechecksAllAliasesAndLateCorrections() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+        let classifier = CodexActivitySessionClassifier(codexHome: root, executionMetadataService: service)
+        try insert(root)
+        let match = await classifier.classification(for: hook(session: "host"))
+        XCTAssertEqual(match.executionSessionHash, hook().sessionHash)
+        _ = await service.refresh(preferred: [], now: now, fullSweep: false)
+        try insert(root, turn: "later")
+        try insert(root, thread: "other-memory", turn: "later")
+        let later = hook(turn: "later", session: "host")
+        let ambiguous = await classifier.classification(for: later)
+        XCTAssertNil(ambiguous.executionSessionHash)
+        XCTAssertNotEqual(ambiguous.kind, .memoryConsolidation)
+        try sql(root, "DELETE FROM logs WHERE thread_id = 'other-memory'")
+        let corrected = await classifier.classification(for: later, forceExecutionMetadataRead: true)
+        XCTAssertEqual(corrected.executionSessionHash, hook().sessionHash)
+    }
+
     func testAmbiguousNativeMemoryTurnCannotRewriteAHookHost() async throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         try insert(root); try insert(root, thread: "other-memory")
@@ -397,6 +416,67 @@ final class CodexEphemeralMemorySmokeTests: XCTestCase {
         for number in 0..<140 { try insert(root, thread: "ordinary", turn: "user-\(number)", trigger: "user") }
         let result = await service.read(preferred: preferred, now: now)
         XCTAssertTrue(result.identities.contains { $0.sessionHash == hook().sessionHash && $0.turnHash == hook().turnHash })
+    }
+
+    func testMaintenanceDiscoveryFindsBackdatedAndNewlyEligibleStartsAndRevokesEditedProof() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+        try insert(root)
+        try insert(root, thread: "ahead", timestamp: now.addingTimeInterval(8))
+        let first = await service.refresh(preferred: [], now: now, fullSweep: true)
+        XCTAssertEqual(first.identities.map(\.threadID), ["memory"])
+        try sql(root, "UPDATE logs SET feedback_log_body = 'unsupported' WHERE thread_id = 'memory'")
+        let edited = await service.refresh(preferred: [], now: now, fullSweep: false)
+        XCTAssertTrue(edited.resolvedSessions.contains(hook().sessionHash))
+        XCTAssertTrue(edited.identities.isEmpty)
+        try insert(root, thread: "late", timestamp: now.addingTimeInterval(-3600))
+        let late = await service.refresh(preferred: [], now: now, fullSweep: false)
+        XCTAssertEqual(late.identities.map(\.threadID), ["late"])
+        let eligible = await service.refresh(preferred: [], now: now.addingTimeInterval(7), fullSweep: false)
+        XCTAssertEqual(Set(eligible.identities.map(\.threadID)), ["late", "ahead"])
+        try sql(root, "DELETE FROM logs")
+        let cleared = await service.refresh(preferred: [], now: now.addingTimeInterval(8), fullSweep: false)
+        XCTAssertTrue(cleared.identities.isEmpty)
+        XCTAssertEqual(cleared.resolvedSessions.count, 3)
+    }
+
+    func testRepeatedUnmappedSessionPicksUpLateEvidenceWithoutClaimingAnEarlierMatch() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+        let execution = CodexLocalExecutionMetadata.Execution(sessionHash: hook().sessionHash, turnHash: hook().turnHash)
+        try insert(root, thread: "other")
+        for _ in 0..<2 {
+            let absent = await service.readSession(execution, now: now)
+            XCTAssertTrue(absent.failedSessions.contains(execution.sessionHash))
+            XCTAssertFalse(absent.resolvedSessions.contains(execution.sessionHash))
+        }
+        try insert(root, timestamp: now.addingTimeInterval(-600))
+        let late = await service.readSession(execution, now: now)
+        XCTAssertTrue(late.resolvedSessions.contains(execution.sessionHash))
+        XCTAssertTrue(late.identities.contains { $0.sessionHash == execution.sessionHash })
+        try insert(root, trigger: "user")
+        let changed = await service.readSession(execution, now: now)
+        XCTAssertEqual(changed.resolvedSessions, [execution.sessionHash])
+        XCTAssertTrue(changed.identities.isEmpty)
+    }
+
+    func testSingleSessionLookupRechecksTheLatestStartWithoutResolvingOtherThreads() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        try insert(root)
+        try insert(root, thread: "other-memory")
+        let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+        let execution = CodexLocalExecutionMetadata.Execution(sessionHash: hook().sessionHash, turnHash: hook().turnHash)
+        let discovered = await service.readSession(execution, now: now)
+        XCTAssertTrue(discovered.identities.contains { $0.sessionHash == execution.sessionHash })
+        let exact = await service.readSession(execution, now: now)
+        XCTAssertEqual(exact.resolvedSessions, [execution.sessionHash])
+        XCTAssertEqual(exact.identities.map(\.turnHash), [hook().turnHash].compactMap { $0 })
+        try insert(root, turn: "new-user-turn", trigger: "user")
+        let changed = await service.readSession(execution, now: now)
+        XCTAssertEqual(changed.resolvedSessions, [execution.sessionHash])
+        XCTAssertTrue(changed.identities.isEmpty)
+        let global = await service.read(now: now)
+        XCTAssertTrue(global.identities.contains { $0.sessionHash == CodexActivityPrivacy.hashIdentifier("other-memory") })
     }
 
     func testUnsupportedLatestStartInvalidatesOnlyItsOwnThread() async throws {

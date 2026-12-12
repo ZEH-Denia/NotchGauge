@@ -20,6 +20,10 @@ final class IslandLiveStore {
         let id: Int
         let key: String
         var threadID: String?
+        var workingDirectory: String?
+        var threadDirectory: String?
+        var historyEligible: Bool?
+        var recordedCompletion: IslandTaskReceipt?
         var desktopThreadID: UUID?
         var nativeConversation: IslandConversationTarget?
         var turnKey: String?
@@ -52,6 +56,7 @@ final class IslandLiveStore {
         var publicProgress = ""
         var antigravityFocus: AntigravityHistory.Focus?
         var tokens: Int64?
+        var turnTokens: Int64?
         var outputRate: CodexOutputRateSample?
         var averageOutputRate: CodexOutputRateSample?
         var startedAt: Date?
@@ -73,6 +78,7 @@ final class IslandLiveStore {
     private static let archivedTurnsKey = "island.archivedTurns"
     private static let unknownTurn = "unknown-turn"
     private let archiveDefaults: UserDefaults?
+    let taskLibrary: IslandTaskLibrary
     private var archivedTurns: [String: String]
     private static let retiredAsyncKey = "island.retiredAsyncPresentations.v1"
     private struct AsyncPresentation {
@@ -86,6 +92,7 @@ final class IslandLiveStore {
     private var retiredAsyncPresentations: [String: Double]
     init(archiveDefaults: UserDefaults? = nil) {
         self.archiveDefaults = archiveDefaults
+        taskLibrary = archiveDefaults === UserDefaults.standard ? .shared : IslandTaskLibrary(defaults: archiveDefaults)
         archivedTurns = archiveDefaults?.dictionary(forKey: Self.archivedTurnsKey) as? [String: String] ?? [:]
         let saved = archiveDefaults?.dictionary(forKey: Self.retiredAsyncKey) as? [String: Double] ?? [:]
         retiredAsyncPresentations = Dictionary(uniqueKeysWithValues: saved.filter {
@@ -114,6 +121,15 @@ final class IslandLiveStore {
             selectedID = remaining.isEmpty ? 0 : remaining[min(position, remaining.count - 1)].id
         }
         if preservedID == id { preservedID = nil }
+        let key = task.key, turn = task.turnKey
+        taskLibrary.offerUndo { [weak self] in
+            guard let self, let current = self.tasks.first(where: { $0.id == id && $0.key == key }),
+                  self.isArchived(current), turn == nil || turn == current.turnKey else { return }
+            self.archivedTurns.removeValue(forKey: key)
+            self.saveArchives()
+            if self.selectedID == 0 { self.selectedID = id }
+            self.onChange?()
+        }
         onChange?()
     }
     private(set) var tasks: [TaskRecord] = []
@@ -431,6 +447,7 @@ final class IslandLiveStore {
         guard self.provider(for: key) == provider, let i = tasks.firstIndex(where: { $0.key == key }),
               tasks[i].nativeConversation != target else { return }
         tasks[i].nativeConversation = target
+        tasks[i].recordedCompletion = nil
         onChange?()
     }
     func provider(for key: String) -> IslandAgentProvider { providers[key] ?? .codex }
@@ -676,7 +693,10 @@ final class IslandLiveStore {
         }
         desktopScopes[key] = .init(owner: snapshot.ownerClientID, epoch: snapshot.connectionEpoch, streamGeneration: snapshot.streamGeneration, revision: snapshot.revision)
         tasks[i].threadID = snapshot.conversationID
-        if snapshot.hostID == "local" { tasks[i].desktopThreadID = UUID(uuidString: snapshot.conversationID) }
+        if snapshot.hostID == "local" {
+            tasks[i].desktopThreadID = UUID(uuidString: snapshot.conversationID)
+            if let path = IslandTaskProject.validDirectory(projection.workingDirectory) { tasks[i].workingDirectory = path }
+        }
         applyTitle(projection.title, source: .explicitName, at: i)
         guard !tasks[i].terminal, projection.status == "inProgress" else { onChange?(); return }
         func handle(_ id: CodexDesktopIPCRequestID, method: String, turn: String) -> CodexDesktopIPCRequestHandle? {
@@ -758,7 +778,7 @@ final class IslandLiveStore {
         if !tasks.contains(where: { $0.id == selectedID }) { selectedID = tasks.last!.id }
         return tasks.count - 1
     }
-    func receiveLegacy(_ event: CodexActivityEvent) {
+    func receiveLegacy(_ event: CodexActivityEvent, workingDirectory: String? = nil) {
         guard event.sessionKind != .unknown else { return }
         if let kind = event.sessionKind { setSessionKind(kind, for: event.sessionHash) }
         guard presentationKind(for: event.sessionHash) != .memoryConsolidation,
@@ -780,6 +800,7 @@ final class IslandLiveStore {
             tasks[i].requestLifecycle.observeMode(event.userInputMode, callHash: event.toolCallHash)
         }
         tasks[i].updatedAt = max(tasks[i].updatedAt, event.occurredAt)
+        if let path = IslandTaskProject.validDirectory(workingDirectory) { tasks[i].workingDirectory = path }
         if tasks[i].title.isEmpty { applyTitle(event.workspaceName, source: .fallback, at: i) }
         switch event.event {
         case .userPromptSubmit: tasks[i].activityStatus = .thinking; tasks[i].operation = ""
@@ -822,6 +843,7 @@ final class IslandLiveStore {
             case .interrupted: tasks[i].activityStatus = .cancelled
             default: tasks[i].activityStatus = .completed; tasks[i].progress = 1
             }
+            if !taskLibrary.accessible { tasks[i].historyEligible = false }
             tasks[i].endedAt = event.occurredAt; tasks[i].requestLifecycle.finishTurn(); tasks[i].activeItems.removeAll()
         case .interrupt:
             if tasks[i].turnKey == nil { tasks[i].turnKey = key }
@@ -855,6 +877,9 @@ final class IslandLiveStore {
            rate.occurredAt > (tasks[i].outputRate?.occurredAt ?? .distantPast) {
             tasks[i].outputRate = rate
             tasks[i].averageOutputRate = update.averageOutputRate
+        }
+        if let turnTotal = update.directTurnTotalTokens, turnTotal >= 0, tasks[i].turnKey == update.turnHash {
+            tasks[i].turnTokens = max(tasks[i].turnTokens ?? 0, turnTotal)
         }
         tasks[i].tokens = max(tasks[i].tokens ?? 0, update.cumulativeTotalTokens); onChange?()
     }
@@ -999,6 +1024,7 @@ final class IslandLiveStore {
         if let id = value.desktopThreadID, CodexActivityPrivacy.hashIdentifier(id.uuidString.lowercased()) == identity.sessionHash {
             tasks[i].desktopThreadID = id
         }
+        if let path = IslandTaskProject.validDirectory(value.workingDirectory) { tasks[i].threadDirectory = path }
         applyTitle(value.title, source: value.titleIsExplicitName ? .explicitName : .threadTitle, at: i)
         // The thread row may lag a just-started turn. Exact-turn metadata is
         // stronger, so database fields only fill missing execution labels.
@@ -1041,6 +1067,7 @@ final class IslandLiveStore {
         clearItemContexts(for: tasks[i].key)
         if let old = tasks[i].turnKey { priorTurnKeys[tasks[i].key, default: []].insert(old) }
         tasks[i].turnKey = key; tasks[i].startedAt = date; tasks[i].endedAt = nil
+        tasks[i].historyEligible = nil; tasks[i].recordedCompletion = nil; tasks[i].turnTokens = nil
         tasks[i].outputRate = nil
         tasks[i].averageOutputRate = nil
         // Devin reports usage after the prompt's saved position, so its next
@@ -1109,6 +1136,7 @@ final class IslandLiveStore {
             metadata[key] = thread.filter { ["name", "title", "model", "reasoningEffort", "effort"].contains($0.key) }
                 .mapValues { String(($0 as? String ?? "").prefix(4_096)) }
             applyMetadata(metadata[key] ?? [:], at: i); tasks[i].threadID = tid
+            if let path = IslandTaskProject.validDirectory(thread["cwd"] as? String) { tasks[i].workingDirectory = path }
             if active { tasks[i].nativeState = true; applyFlags(status, at: i, epoch: scope, observedAt: now) }
             onChange?(); return
         }
@@ -1162,6 +1190,7 @@ final class IslandLiveStore {
         case "turn/started":
             guard !(tasks[i].terminal && tasks[i].turnKey == turnKey) else { return }
             startTurn(i, key: turnKey, at: eventDate(p["startedAtMs"] ?? turn?["startedAtMs"], fallback: now))
+            if let path = IslandTaskProject.validDirectory(p["cwd"] as? String) { tasks[i].workingDirectory = path }
             tasks[i].nativeState = true
             if let model = nonempty(p["model"]) { tasks[i].model = model; tasks[i].modelTurnKey = tasks[i].turnKey }
             if let effort = nonempty(p["reasoningEffort"]) { tasks[i].effort = effort; tasks[i].effortTurnKey = tasks[i].turnKey }
@@ -1172,6 +1201,7 @@ final class IslandLiveStore {
             if tasks[i].turnKey == nil { tasks[i].turnKey = turnKey }
             tasks[i].activityStatus = status == "completed" ? .completed : status == "interrupted" ? .cancelled : .failed
             tasks[i].progress = status == "completed" ? 1 : tasks[i].progress
+            if !taskLibrary.accessible { tasks[i].historyEligible = false }
             tasks[i].endedAt = eventDate(turn?["completedAtMs"], fallback: now)
             tasks[i].requestLifecycle.finishTurn(); tasks[i].activeItems.removeAll()
             for item in turn?["items"] as? [[String: Any]] ?? [] where item["type"] as? String == "agentMessage" {
@@ -1600,7 +1630,31 @@ final class IslandLiveStore {
             tasks[i].progressUpdatedAt = now
         }
     }
+    private func updateTaskLibrary(accessible: Bool, at now: Date) {
+        let paths = accessible ? Dictionary(uniqueKeysWithValues: tasks.compactMap { task in
+            (task.workingDirectory ?? task.threadDirectory).map { (task.key, $0) }
+        }) : [:]
+        taskLibrary.synchronize(accessible: accessible, directories: paths)
+        for i in tasks.indices where tasks[i].activityStatus == .completed {
+            if tasks[i].historyEligible == nil {
+                // Do not backfill private completions when the screen unlocks,
+                // privacy mode ends or the user opts into history later.
+                tasks[i].historyEligible = accessible && taskLibrary.historyHours > 0
+            }
+            guard accessible, taskLibrary.historyHours > 0, tasks[i].historyEligible == true else { continue }
+            let provider = provider(for: tasks[i].key)
+            if let saved = tasks[i].recordedCompletion,
+               saved.tokens == (tasks[i].turnTokens ?? tasks[i].tokens), saved.isTurnUsage == (tasks[i].turnTokens != nil || provider.isDevin),
+               saved.destination == IslandTaskDestination(provider: provider,
+                desktop: tasks[i].desktopThreadID, native: tasks[i].nativeConversation) { continue }
+            guard let receipt = IslandTaskReceipt(task: tasks[i], provider: provider) else { continue }
+            taskLibrary.record(receipt, native: tasks[i].nativeConversation, at: now)
+            tasks[i].recordedCompletion = receipt
+        }
+    }
+
     func display(english: Bool, remaining: Int?, enabled: Bool, privacy: Bool, at now: Date = Date(), language selectedLanguage: AppPreferences.Language? = nil, cardOptions: IslandTaskCardOptions = .init(), compactCompletionDuration: TimeInterval = TimeInterval(AppPreferences.CodexActivityTiming.defaultHiddenDelayAfterCompact)) -> CodexMultitaskDisplay {
+        updateTaskLibrary(accessible: enabled && !privacy, at: now)
         let language = selectedLanguage ?? (english ? .english : .simplifiedChinese)
         let appCopy = AppCopy(language: language)
         advanceConfirmationPresentation(at: now, visible: enabled && !privacy)

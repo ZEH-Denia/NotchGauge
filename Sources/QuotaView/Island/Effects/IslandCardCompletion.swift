@@ -11,21 +11,19 @@ enum IslandCardCompletionPhase: Equatable {
         return nil
     }
 
+    // One rise and fall for the card glow. Historical completions already
+    // show the checkmark and never start a new Metal playback loop.
+    static var settleDuration: CFTimeInterval { 2 * IslandConfirmationPulse.riseDuration }
+
     func orbFold(at now: CFTimeInterval, reduceMotion: Bool) -> Float {
         if reduceMotion { return 1 }
         switch self {
         case .wave, .filling: return 0
-        case .resting, .revealed: break
+        case .resting: return 1
+        case .revealed(let start):
+            let t = min(1, max(0, now - start) / IslandConfirmationPulse.riseDuration)
+            return Float(Self.easing.value(at: t))
         }
-        let start = riseStart ?? IslandConfirmationPulse.restingRiseStart
-        let breath = IslandConfirmationPulse.duration
-        let rise = IslandConfirmationPulse.riseDuration
-        let t = max(0, now - start).truncatingRemainder(dividingBy: 2 * breath)
-        if t < rise { return Float(Self.easing.value(at: t / rise)) }
-        let afterHold = t - rise - breath
-        if afterHold <= 0 { return 1 }
-        if afterHold >= rise { return 0 }
-        return Float(1 - Self.easing.value(at: afterHold / rise))
     }
 
     // Core Animation's easeInEaseOut control points, shared with the glow's visual timing.

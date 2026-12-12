@@ -258,11 +258,13 @@ final class IslandSession {
         display.islandGlassDegree = islandGlassDegree
         display.islandExpansionSpeed = expansionSpeed
         display.islandMaterial = islandMaterial
+        let quietVisuals = islandMaterial == .minimal || board.state.scene == .energy
+        if quietVisuals { display.playbackEnabled = false }
         display.islandGlassAppearance = islandGlassAppearance
         display.effect = progressEffect
         display.backgroundMemorySnapshots = backgroundMemorySnapshots
         board.update(model: display,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            reduceMotion: quietVisuals || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
     func stop() {
         pointerClock?.invalidate(); pointerClock = nil; pointerDwell.reset()

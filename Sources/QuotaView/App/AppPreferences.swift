@@ -16,6 +16,7 @@ final class AppPreferences: ObservableObject {
     enum IslandMaterial: String, CaseIterable, Identifiable {
         case liquidGlass
         case classic
+        case minimal
         var id: String { rawValue }
     }
 
@@ -356,8 +357,15 @@ final class AppPreferences: ObservableObject {
         didSet { defaults.set(showResetAction, forKey: Key.showResetAction) }
     }
 
+    @Published private(set) var islandScene: IslandScene
     @Published var codexIslandPrivacy: Bool {
-        didSet { defaults.set(codexIslandPrivacy, forKey: "island.privacyMode") }
+        didSet {
+            if islandScene == .presentation {
+                if !codexIslandPrivacy { codexIslandPrivacy = true }
+            } else {
+                defaults.set(codexIslandPrivacy, forKey: "island.privacyMode")
+            }
+        }
     }
 
     @Published var codexIslandExpandedWidth: Double {
@@ -766,7 +774,9 @@ final class AppPreferences: ObservableObject {
         cardShowsTokens = defaults.storedBool(forKey: "island.card.tokens", defaultValue: true)
         cardShowsDuration = defaults.storedBool(forKey: "island.card.duration", defaultValue: true)
         cardShowsModel = defaults.storedBool(forKey: "island.card.model", defaultValue: true)
-        codexIslandPrivacy = defaults.bool(forKey: "island.privacyMode")
+        let scene = IslandScene(rawValue: defaults.string(forKey: "island.scene") ?? "") ?? .personal
+        islandScene = scene
+        codexIslandPrivacy = scene == .presentation || defaults.bool(forKey: "island.privacyMode")
         islandFloatingUsageEnabled = defaults.object(forKey: "island.floatingUsageEnabled") as? Bool ?? true
         islandOpenOnHover = defaults.storedBool(forKey: "island.openOnHover", defaultValue: true)
         islandShowsCompactText = defaults.storedBool(forKey: "island.showsCompactText", defaultValue: true)
@@ -982,5 +992,167 @@ extension EnvironmentValues {
     var appLanguage: AppPreferences.Language? {
         get { self[AppLanguageKey.self] }
         set { self[AppLanguageKey.self] = newValue }
+    }
+}
+
+enum IslandScene: String, CaseIterable, Identifiable {
+    case personal, development, focus, music, presentation, energy
+    var id: String { rawValue }
+
+    func title(_ copy: AppCopy) -> String {
+        switch self {
+        case .personal: copy.text("个人", "Personal")
+        case .development: copy.text("开发", "Development")
+        case .focus: copy.text("专注", "Focus")
+        case .music: copy.text("音乐", "Music")
+        case .presentation: copy.text("演示", "Presentation")
+        case .energy: copy.text("节能", "Energy saver")
+        }
+    }
+
+    func detail(_ copy: AppCopy) -> String {
+        switch self {
+        case .personal: copy.text("保留你的原有布局和卡片选择。", "Keeps your original layout and card choices.")
+        case .development: copy.text("优先显示任务、模型与用量。", "Prioritizes tasks, models and usage.")
+        case .focus: copy.text("仅待确认时自动展开。", "Only pending requests open the island.")
+        case .music: copy.text("媒体优先，减少任务文字。", "Puts media first with fewer task labels.")
+        case .presentation: copy.text("强制隐藏任务内容、用量和账户信息。", "Hides task content, usage and account information.")
+        case .energy: copy.text("减少动效，延长正常额度刷新间隔。", "Reduces motion and checks reporting quotas less often.")
+        }
+    }
+}
+
+enum IslandCardPreset: String, CaseIterable, Identifiable {
+    case lean, standard, complete
+    var id: String { rawValue }
+
+    func title(_ copy: AppCopy) -> String {
+        switch self {
+        case .lean: copy.text("精简", "Compact")
+        case .standard: copy.text("标准", "Standard")
+        case .complete: copy.text("完整", "Full")
+        }
+    }
+}
+
+// Settings that may safely change together. Global permissions, privacy, accounts,
+// display placement, shortcuts and automation never get copied between profiles.
+private struct IslandSceneProfile: Codable {
+    var sections: [String]
+    var material: String
+    var showCompactText, showFloatingUsage, showModel, showDuration, showRate, showTokens: Bool
+    var width, glass: Double
+    var speed, effect: String
+    var openOnHover: Bool
+
+    @MainActor init(_ prefs: AppPreferences) {
+        sections = prefs.islandExpandedSectionOrder.map(\.rawValue)
+        material = prefs.islandMaterial.rawValue
+        showCompactText = prefs.islandShowsCompactText
+        showFloatingUsage = prefs.islandFloatingUsageEnabled
+        showModel = prefs.cardShowsModel
+        showDuration = prefs.cardShowsDuration
+        showRate = prefs.cardShowsOutputRate
+        showTokens = prefs.cardShowsTokens
+        width = prefs.codexIslandExpandedWidth
+        glass = prefs.islandGlassDegree
+        speed = prefs.islandExpansionSpeed.rawValue
+        effect = prefs.codexActivityProgressEffect.rawValue
+        openOnHover = prefs.islandOpenOnHover
+    }
+}
+
+extension AppPreferences {
+    var selectedCardPreset: IslandCardPreset? {
+        switch (cardShowsModel, cardShowsDuration, cardShowsOutputRate, cardShowsTokens) {
+        case (false, false, false, false): .lean
+        case (true, true, false, false): .standard
+        case (true, true, true, true): .complete
+        default: nil
+        }
+    }
+
+    func applyCardPreset(_ mode: IslandCardPreset) {
+        cardShowsModel = mode != .lean
+        cardShowsDuration = mode != .lean
+        cardShowsOutputRate = mode == .complete
+        cardShowsTokens = mode == .complete
+    }
+
+    func selectScene(_ scene: IslandScene) {
+        guard islandScene != scene else { return }
+        func key(_ value: IslandScene) -> String { "island.scene.profile." + value.rawValue }
+        guard let data = try? JSONEncoder().encode(IslandSceneProfile(self)) else { return }
+        defaults.set(data, forKey: key(islandScene))
+        let wasPrivateScene = islandScene == .presentation
+        islandScene = scene
+        defaults.set(scene.rawValue, forKey: "island.scene")
+        if scene == .presentation { codexIslandPrivacy = true }
+        else if wasPrivateScene { codexIslandPrivacy = defaults.bool(forKey: "island.privacyMode") }
+
+        if let saved = defaults.data(forKey: key(scene)),
+           let profile = try? JSONDecoder().decode(IslandSceneProfile.self, from: saved) {
+            applySceneProfile(profile)
+            return
+        }
+        // The first visit to a preset starts from the user's own setup.
+        if let original = defaults.data(forKey: key(.personal)),
+           let profile = try? JSONDecoder().decode(IslandSceneProfile.self, from: original) {
+            applySceneProfile(profile)
+        }
+        switch scene {
+        case .personal: break
+        case .development:
+            islandExpandedSectionOrder = [.tasks, .media, .menuBar]
+            islandShowsCompactText = true
+            islandFloatingUsageEnabled = true
+            applyCardPreset(.complete)
+        case .music:
+            islandExpandedSectionOrder = [.media, .tasks, .menuBar]
+            islandShowsCompactText = false
+            islandFloatingUsageEnabled = false
+            applyCardPreset(.lean)
+        case .presentation:
+            islandFloatingUsageEnabled = false
+            islandShowsCompactText = false
+            applyCardPreset(.lean)
+        case .focus, .energy:
+            islandMaterial = .minimal
+            islandFloatingUsageEnabled = false
+            applyCardPreset(.standard)
+        }
+    }
+
+    private func applySceneProfile(_ profile: IslandSceneProfile) {
+        let order = profile.sections.compactMap(IslandExpandedSection.init(rawValue:))
+        if order.count == IslandExpandedSection.allCases.count, Set(order).count == order.count {
+            islandExpandedSectionOrder = order
+        }
+        islandMaterial = IslandMaterial(rawValue: profile.material) ?? .liquidGlass
+        islandShowsCompactText = profile.showCompactText
+        islandFloatingUsageEnabled = profile.showFloatingUsage
+        cardShowsModel = profile.showModel
+        cardShowsDuration = profile.showDuration
+        cardShowsOutputRate = profile.showRate
+        cardShowsTokens = profile.showTokens
+        codexIslandExpandedWidth = IslandExpandedWidth.normalized(profile.width)
+        islandGlassDegree = IslandGlassDegree.normalized(profile.glass)
+        islandExpansionSpeed = IslandExpansionSpeed(rawValue: profile.speed) ?? .medium
+        codexActivityProgressEffect = CodexActivityProgressEffect(rawValue: profile.effect) ?? .dropField
+        islandOpenOnHover = profile.openOnHover
+    }
+
+    func restoreIslandLayout() {
+        islandMaterial = .liquidGlass
+        islandGlassDegree = IslandGlassDegree.defaultValue
+        islandExpansionSpeed = .medium
+        codexActivityProgressEffect = .dropField
+        codexIslandExpandedWidth = IslandExpandedWidth.defaultValue
+        islandOpenOnHover = true
+        islandShowsCompactText = true
+        islandFloatingUsageEnabled = true
+        islandMusicAppsOnly = true
+        islandExpandedSectionOrder = IslandExpandedSection.allCases
+        codexActivityHiddenDelayAfterCompact = CodexActivityTiming.defaultHiddenDelayAfterCompact
     }
 }

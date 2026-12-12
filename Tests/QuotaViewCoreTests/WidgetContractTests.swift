@@ -15,10 +15,8 @@ final class WidgetContractTests: XCTestCase {
             "free": "Free",
             "go": "Go",
             "plus": "Plus",
-            "prolite": "Pro 10×",
-            "pro_5x": "Pro 10×",
-            "pro_10x": "Pro 10×",
-            "pro": "Pro 20x",
+            "prolite": "Pro 100",
+            "pro": "Pro 200",
             "promax": "Pro 500",
             "team": "Business",
             "self_serve_business_usage_based": "Business",
@@ -33,13 +31,26 @@ final class WidgetContractTests: XCTestCase {
             XCTAssertEqual(displayName, expectedName)
             XCTAssertEqual(OpenAIPlanDisplayName.resolve(displayName), expectedName)
         }
-        XCTAssertEqual(
-            OpenAIPlanDisplayName.resolve("  PRO-LITE  "),
-            "Pro 10×"
-        )
         XCTAssertNil(OpenAIPlanDisplayName.resolve("unknown"))
         XCTAssertNil(OpenAIPlanDisplayName.resolve("future_plan"))
         XCTAssertNil(OpenAIPlanDisplayName.resolve(nil))
+    }
+
+    func testProPlanLabelsReadOldWidgetSnapshotsAndKeepWeeklyQuota() {
+        let aliases = [
+            "Pro 100": ["  PRO-LITE  ", "pro_5x", "pro_10x", "Pro 5×", "Pro 10×", "pro100", "pro_100"],
+            "Pro 200": ["pro_20x", "Pro 20x", "Pro 20×", "pro200", "pro-200"],
+            "Pro 500": ["pro_max", "pro500", "pro_500"]
+        ]
+        for (label, identifiers) in aliases {
+            for value in identifiers + [label] {
+                XCTAssertEqual(OpenAIPlanDisplayName.resolve(value), label, value)
+                XCTAssertTrue(OpenAIPlanDisplayName.hasWeeklyOnlyQuota(value), value)
+            }
+        }
+        XCTAssertFalse(OpenAIPlanDisplayName.hasWeeklyOnlyQuota("Plus"))
+        XCTAssertFalse(OpenAIPlanDisplayName.hasWeeklyOnlyQuota("pro_1000"))
+        XCTAssertNil(OpenAIPlanDisplayName.resolve("pro_1000"))
     }
 
     func testCodecRoundTripsBoundedSnapshot() throws {

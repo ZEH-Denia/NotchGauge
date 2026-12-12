@@ -66,6 +66,11 @@ final class NotchGaugeAppDelegate: NSObject, NSApplicationDelegate {
             menuBarController: menuBarController
         )
         settingsWindowController = settings
+        NotificationCenter.default.addObserver(self, selector: #selector(showClaudeIntegration(_:)),
+                                               name: .openAgentIntegrationSettings, object: nil)
+        let board = activityRuntime.liveIsland.board.state
+        board.onSceneChange = { [weak self] scene in self?.preferences.selectScene(scene) }
+        IslandAttentionController.shared.start(board: board)
         activityRuntime.onOpenSettings = { [weak settings] in settings?.openSettings() }
         if #available(macOS 27.0, *) {
             activityRuntime.liveIsland.board.bindMenuBar(menuBarController)
@@ -76,6 +81,11 @@ final class NotchGaugeAppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             BrandAnnouncementController.shared.presentOnLaunch(copy: self.preferences.copy)
         }
+    }
+
+    @objc private func showClaudeIntegration(_ notification: Notification) {
+        SettingsLink.shared.requestedAgent = .claudeCode
+        settingsWindowController?.openSettings()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -97,6 +107,7 @@ final class NotchGaugeAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         isPreparingTermination = true
+        IslandAttentionController.shared.stop()
         Task {
             async let stopStatus: Void = store.stop()
             async let stopActivity: Void = activityRuntime.stop()

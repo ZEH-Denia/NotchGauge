@@ -312,6 +312,13 @@ struct IslandCompactMediaSide: View {
         self.leading = leading
     }
 
+    private var audioResponse: some View {
+        IslandCompactAudioResponse(
+            target: state.compact && state.presentsLiveSystemContent && state.playback ? state.compactMediaTrack?.audioTarget : nil,
+            reduceMotion: state.reduceMotion
+        ).layoutPriority(1)
+    }
+
     var body: some View {
         let showsTrack = state.compactMediaTrack != nil
         let showsTask = showsTrack && state.hasCompactTask
@@ -321,30 +328,10 @@ struct IslandCompactMediaSide: View {
                 HStack(spacing: Metrics.compactMediaLeadingGap) {
                     IslandMediaArtwork(artwork: state.compactMediaTrack == nil ? outgoingArtwork : media.artwork,
                                        size: Metrics.compactArtworkWidth).layoutPriority(1)
-                    HStack(spacing: Metrics.compactMediaQuotaGap) {
-                        Capsule().fill(Color(red: 224 / 255, green: 69 / 255, blue: 123 / 255))
-                            .overlay(alignment: .leading) {
-                                if let remaining = state.display?.remainingPercent {
-                                    Capsule().fill(Color(red: 108 / 255, green: 86 / 255, blue: 200 / 255))
-                                        .frame(width: Metrics.compactMediaPillWidth * CGFloat(min(100, max(0, remaining))) / 100)
-                                }
-                            }
-                            .frame(width: Metrics.compactMediaPillWidth, height: 3.5)
-                            .layoutPriority(1)
-                        if showsTaskText {
-                            Text(state.quotaPercent).font(.system(size: Metrics.compactMediaFontSize, weight: .semibold))
-                                .monospacedDigit().lineLimit(1)
-                                .foregroundStyle(Color(red: 109 / 255, green: 91 / 255, blue: 209 / 255))
-                        }
-                    }
-                }
-                .onChange(of: state.compactMediaTrack, initial: true) { _, track in
-                    if track != nil { outgoingArtwork = media.artwork }
-                }
-            } else {
-                HStack(spacing: Metrics.compactMediaTrailingGap) {
                     if showsTask {
                         IslandCompactActivitySymbol(state: state).layoutPriority(1)
+                    } else if showsTrack {
+                        audioResponse
                     }
                     if showsTaskText {
                         Text(state.compactStatusText)
@@ -353,10 +340,28 @@ struct IslandCompactMediaSide: View {
                                 ?? Color(red: 214 / 255, green: 208 / 255, blue: 218 / 255))
                             .lineLimit(1)
                     }
-                    IslandCompactAudioResponse(
-                        target: state.compact && state.presentsLiveSystemContent ? state.compactMediaTrack?.audioTarget : nil,
-                        reduceMotion: state.reduceMotion
-                    ).layoutPriority(1)
+                }
+                .onChange(of: state.compactMediaTrack, initial: true) { _, track in
+                    if track != nil { outgoingArtwork = media.artwork }
+                }
+            } else {
+                HStack(spacing: Metrics.compactMediaTrailingGap) {
+                    if showsTaskText {
+                        Text(state.quotaPercent)
+                            .font(.system(size: Metrics.compactMediaFontSize, weight: .semibold))
+                            .monospacedDigit().lineLimit(1).foregroundStyle(.white)
+                    } else if let percent = state.display?.remainingPercent {
+                        Capsule().fill(.white.opacity(0.20))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(Color(nsColor: CodexActivityQuotaRingContract.color(for: percent)))
+                                    .frame(width: Metrics.compactMediaPillWidth * CGFloat(min(100, max(0, percent))) / 100)
+                            }
+                            .frame(width: Metrics.compactMediaPillWidth, height: 3.5)
+                    } else {
+                        Text("—").font(.caption2).foregroundStyle(.secondary)
+                            .frame(width: Metrics.compactMediaPillWidth)
+                    }
+                    if showsTask { audioResponse }
                 }
             }
         }
@@ -371,32 +376,101 @@ struct IslandCompactMediaSide: View {
 private struct IslandCompactAudioResponse: View {
     let target: IslandMediaAudioTarget?
     let reduceMotion: Bool
-    @State private var magnitudes: [Float] = [0, 0, 0, 0, 0]
+    @State private var output = Output()
+
+    // Keep the existing SwiftUI task lifetime. Audio samples only change the
+    // five layer bounds, without invalidating layout at the sampling rate.
+    @MainActor private final class Output {
+        weak var view: IslandWaveformView?
+    }
+
+    private struct Bars: NSViewRepresentable {
+        let output: Output
+        let reduceMotion: Bool
+
+        func makeNSView(context: Context) -> IslandWaveformView {
+            let view = IslandWaveformView(frame: .zero)
+            output.view = view
+            return view
+        }
+
+        func updateNSView(_ view: IslandWaveformView, context: Context) {
+            view.reduceMotion = reduceMotion
+        }
+    }
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(magnitudes.indices, id: \.self) { index in
-                Capsule()
-                    .fill(.linearGradient(
-                        colors: [Color(red: 224 / 255, green: 69 / 255, blue: 123 / 255),
-                                 Color(red: 109 / 255, green: 91 / 255, blue: 209 / 255)],
-                        startPoint: .top, endPoint: .bottom
-                    ))
-                    .frame(width: 2, height: 2 + CGFloat(magnitudes[index]) * 12)
+        Bars(output: output, reduceMotion: reduceMotion)
+            .frame(width: IslandVibeLayout.compactWaveformWidth, height: 14)
+            .task(id: target) {
+                guard let target, #available(macOS 14.2, *) else { return }
+                output.view?.reset()
+                await IslandMediaAudioCapture.shared.watch(target) { level in
+                    guard !Task.isCancelled else { return }
+                    output.view?.push(level)
+                }
             }
+            .accessibilityHidden(true)
+    }
+}
+
+final class IslandWaveformView: NSView {
+    private let bars = (0..<5).map { _ in CAGradientLayer() }
+    private var levels = [Float](repeating: 0, count: 5)
+    var reduceMotion = false {
+        didSet { if reduceMotion && !oldValue { bars.forEach { $0.removeAllAnimations() } } }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        for bar in bars {
+            bar.colors = [NSColor(srgbRed: 224 / 255, green: 69 / 255, blue: 123 / 255, alpha: 1).cgColor,
+                          NSColor(srgbRed: 109 / 255, green: 91 / 255, blue: 209 / 255, alpha: 1).cgColor]
+            bar.startPoint = CGPoint(x: 0.5, y: 1)
+            bar.endPoint = CGPoint(x: 0.5, y: 0)
+            bar.cornerRadius = 1
+            bar.bounds.size = CGSize(width: 2, height: 2)
+            layer?.addSublayer(bar)
         }
-        .frame(width: IslandVibeLayout.compactWaveformWidth, height: 14)
-        .animation(reduceMotion ? nil : .linear(duration: 0.055), value: magnitudes)
-        .task(id: target) {
-            guard let target, #available(macOS 14.2, *) else { return }
-            magnitudes = [0, 0, 0, 0, 0]
-            await IslandMediaAudioCapture.shared.watch(target) { level in
-                guard !Task.isCancelled else { return }
-                // The bars show a short history of measured output levels.
-                let smoothed = magnitudes[4] + (level - magnitudes[4]) * (level > magnitudes[4] ? 0.65 : 0.45)
-                magnitudes = Array(magnitudes.dropFirst()) + [smoothed]
-            }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (index, bar) in bars.enumerated() {
+            bar.position = CGPoint(x: bounds.midX + CGFloat(index - 2) * 4, y: bounds.midY)
         }
-        .accessibilityHidden(true)
+        CATransaction.commit()
+    }
+
+    func reset() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for i in bars.indices {
+            levels[i] = 0
+            bars[i].removeAllAnimations()
+            bars[i].bounds.size.height = 2
+        }
+        CATransaction.commit()
+    }
+
+    func push(_ level: Float) {
+        let last = levels[4]
+        let smoothed = last + (level - last) * (level > last ? 0.65 : 0.45)
+        CATransaction.begin()
+        CATransaction.setDisableActions(reduceMotion)
+        CATransaction.setAnimationDuration(0.055)
+        CATransaction.setAnimationTimingFunction(IslandSurfaceMotion.timingFunction)
+        for i in bars.indices {
+            let next = i == 4 ? smoothed : levels[i + 1]
+            guard levels[i] != next else { continue }
+            levels[i] = next
+            bars[i].bounds.size.height = 2 + CGFloat(next) * 12
+        }
+        CATransaction.commit()
     }
 }

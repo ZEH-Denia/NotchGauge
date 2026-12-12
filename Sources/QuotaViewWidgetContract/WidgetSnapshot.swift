@@ -57,17 +57,18 @@ public enum OpenAIPlanDisplayName {
     }
 
     private enum ProTier: String {
-        case pro100 = "Pro 10×"
-        case pro200 = "Pro 20x"
+        case pro100 = "Pro 100"
+        case pro200 = "Pro 200"
         case pro500 = "Pro 500"
 
         init?(identifier: String) {
             switch identifier {
-            case "prolite", "pro_lite", "pro_5x", "pro_10x":
+            // Widgets can read both raw Codex IDs and labels saved by older apps.
+            case "prolite", "pro_lite", "pro_5x", "pro_10x", "pro100", "pro_100":
                 self = .pro100
-            case "pro", "pro_20x":
+            case "pro", "pro_20x", "pro200", "pro_200":
                 self = .pro200
-            case "promax", "pro_max", "pro_500":
+            case "promax", "pro_max", "pro500", "pro_500":
                 self = .pro500
             default:
                 return nil

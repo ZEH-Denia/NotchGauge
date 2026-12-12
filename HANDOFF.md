@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.6 发布候选
+
+本次更新涵盖项目分组、用量来源、预算与趋势、勿扰和快捷键，以及动效和内存优化。现有正式版与回滚基线为 `v1.1.5`，详见[版本历史](VERSION_HISTORY.md#notchgauge-115)。[本版规格](docs/specs/island-1.1.6.md)
+
 ## NotchGauge 1.1.5 正式版
 
 2026-12-11 20:47（北京时间），1.1.5（内部 362）发布为 GitHub Latest，并同步上线 Sparkle。首次点击菜单栏快捷键会按需启动目标并等待图标，中断和失败的轮次从灵动岛隐藏。发布 PR 与实际合并提交的 CI 通过，签名包完成隔离启动、草稿和公开回下载。隔离 Sparkle 客户端 357 与 361 均发现 362。整机重启后刚登录的首次点击仍待实机验证。回滚标签为 `v1.1.4`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-115)

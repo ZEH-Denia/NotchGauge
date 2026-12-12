@@ -4109,7 +4109,7 @@ final class AppBehaviorTests: XCTestCase {
     }
 
     func testProProjectsWeeklyQuotaFromEitherSlot() throws {
-        for plan in ["prolite", "pro_5x", "pro_10x", "pro", "promax"] {
+        for plan in ["prolite", "pro_5x", "pro_10x", "pro", "promax", "Pro 100", "Pro 200", "Pro 500"] {
             let legacy = try Self.projectCodexQuota(plan: plan, primaryMinutes: 300, secondaryMinutes: 10_080)
             XCTAssertEqual(legacy.planType, plan)
             XCTAssertEqual(legacy.quotaWindows.map(\.windowDurationMinutes), [10_080])
@@ -4123,6 +4123,19 @@ final class AppBehaviorTests: XCTestCase {
             XCTAssertEqual(weeklyPrimary.quotaWindows.map(\.windowDurationMinutes), [10_080])
             XCTAssertEqual(weeklyPrimary.remainingPercent, 55)
             XCTAssertEqual(weeklyPrimary.resetsAt, Date(timeIntervalSince1970: 1_785_003_600))
+        }
+    }
+
+    func testProWidgetSnapshotUsesOfficialNamesForCurrentAndLegacyPlans() throws {
+        let projector = NotchGaugeWidgetSnapshotProjector()
+        for (identifier, label) in [("prolite", "Pro 100"), ("pro", "Pro 200"), ("promax", "Pro 500"),
+                                     ("Pro 10×", "Pro 100"), ("Pro 20x", "Pro 200")] {
+            let presentation = try Self.projectCodexQuota(plan: identifier, primaryMinutes: 300, secondaryMinutes: 10_080)
+            let snapshot = projector.makeSnapshot(
+                presentation: presentation, isAvailable: true, localeIdentifier: "zh_CN", now: Date()
+            )
+            XCTAssertEqual(snapshot.provider?.plan, label, identifier)
+            XCTAssertEqual(snapshot.provider?.primaryWindow?.remainingFraction, 0.75, identifier)
         }
     }
 
@@ -4142,6 +4155,7 @@ final class AppBehaviorTests: XCTestCase {
         let widget = NotchGaugeWidgetSnapshotProjector().makeSnapshot(
             presentation: presentation, isAvailable: true, localeIdentifier: "en_US", now: Date()
         )
+        XCTAssertEqual(widget.provider?.plan, "Pro 100")
         XCTAssertNil(widget.provider?.primaryWindow)
     }
 

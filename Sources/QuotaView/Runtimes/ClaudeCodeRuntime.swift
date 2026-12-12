@@ -536,7 +536,7 @@ final class ClaudeCodeRuntime: ObservableObject {
         let call = (payload["tool_use_id"] as? String).map { CodexActivityPrivacy.hashIdentifier("claude-tool:" + $0) }
         island.model.receiveLegacy(CodexActivityEvent(event: event, sessionHash: session.key, turnHash: session.turnKey,
             workspaceName: CodexActivityPrivacy.workspaceName(from: session.cwd), toolCategory: Self.category(tool),
-            source: .hook, turnCompletionStatus: completion, toolCallHash: call, toolName: tool))
+            source: .hook, turnCompletionStatus: completion, toolCallHash: call, toolName: tool), workingDirectory: session.cwd)
         island.model.setConversation(UUID(uuidString: sessionID).map { .claudeHook($0, desktop: session.host?.desktop, terminal: session.host?.terminal?.valid == true) }, for: session.key, provider: .claudeCode)
         if let pending = session.pendingTitle { setTitle(pending.text, explicit: pending.explicit, sessionID: sessionID) }
     }
@@ -858,7 +858,8 @@ final class ClaudeCodeRuntime: ObservableObject {
                 windowDurationMinutes: primary?.windowDurationMinutes, resetsAt: primary?.resetsAt,
                 quotaWindows: windows, sparkQuota: nil, creditBalance: nil, hasCredits: false, unlimitedCredits: false,
                 availableResetCredits: nil, lifetimeTokens: usage?.lifetimeTokens, recentDailyTokens: latest?.tokens,
-                recentDailyDate: latest.map { formatter.string(from: $0.date) }, tokenActivity: activity, lastUpdatedAt: updated),
+                recentDailyDate: latest.map { formatter.string(from: $0.date) }, tokenActivity: activity, lastUpdatedAt: updated,
+                quotaAccountKey: limits == profile?.cachedRateLimits ? profile?.quotaAccountKey : nil),
             fiveHour: fiveHour, sevenDay: sevenDay,
             quotaState: !windows.isEmpty ? .available : (statusLineEnabled || limits != nil ? .waiting : .off),
             planName: profile?.planName, extraUsageEnabled: profile?.extraUsageEnabled,

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import ImageIO
 import SwiftUI
 import NotchGaugeCore
 
@@ -16,7 +17,6 @@ enum IslandVibeLayout {
     static let compactMediaLeadingGap: CGFloat = 7
     static let compactMediaTrailingGap: CGFloat = 9
     static let compactMediaPillWidth: CGFloat = 14
-    static let compactMediaQuotaGap: CGFloat = 4
     static let compactWaveformWidth: CGFloat = 18
     static let compactMediaFontSize: CGFloat = 9.5
     static let headerHeight: CGFloat = 36
@@ -181,6 +181,7 @@ struct IslandGlassSurface<Outline: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.islandGlassActive) private var active
     @Environment(\.islandLiquidGlassEnabled) private var liquidGlassEnabled
+    @Environment(\.islandMinimal) private var minimal
     @Environment(\.self) private var environment
     private var usesSolidFill: Bool { reduceTransparency || !liquidGlassEnabled }
     private var separatesDarkTint: Bool {
@@ -216,7 +217,7 @@ struct IslandGlassSurface<Outline: InsettableShape>: ViewModifier {
                 }
                 .overlay {
                     if active && usesSolidFill {
-                        outline.strokeBorder(.white.opacity(reduceTransparency ? 0.30 : 0.12), lineWidth: 0.5).allowsHitTesting(false)
+                        outline.strokeBorder(.white.opacity(reduceTransparency ? 0.30 : (minimal ? 0.035 : 0.12)), lineWidth: 0.5).allowsHitTesting(false)
                     }
                 }
         } else {
@@ -229,7 +230,7 @@ struct IslandGlassSurface<Outline: InsettableShape>: ViewModifier {
             }
             .overlay {
                 if active {
-                    outline.strokeBorder(.white.opacity(reduceTransparency ? 0.30 : 0.24), lineWidth: 0.5)
+                    outline.strokeBorder(.white.opacity(reduceTransparency ? 0.30 : (minimal ? 0.035 : 0.24)), lineWidth: 0.5)
                         .allowsHitTesting(false)
                 }
             }
@@ -339,7 +340,17 @@ enum IslandProviderIcon {
         Bundle.main
         #endif
     }
-    static let image = bundle.url(forResource: "CodexProviderIcon", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+    // The bundled 2048px artwork only appears in small task/settings tiles.
+    // Decode a reusable thumbnail without retaining the full bitmap.
+    static let image: NSImage? = {
+        guard let url = bundle.url(forResource: "CodexProviderIcon", withExtension: "png") else { return nil }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let icon = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 128
+              ] as CFDictionary) else { return NSImage(contentsOf: url) }
+        return NSImage(cgImage: icon, size: .zero)
+    }()
     private static func catalogImage(_ name: NSImage.Name) -> NSImage? {
         // Local builds may keep the compiled catalog in the main app bundle.
         bundle.image(forResource: name) ?? Bundle.main.image(forResource: name)
@@ -387,6 +398,9 @@ enum IslandBoardStyle {
         case .working: Color(red: 0.28, green: 0.94, blue: 0.84)
         case .thinking: Color(red: 0.75, green: 0.65, blue: 1)
         case .awaitingConfirmation: attention
+        case .completed: Color(red: 0.36, green: 0.80, blue: 0.55)
+        case .error: failure
+        case .disconnectedCodex, .unavailable: muted
         default: nil
         }
     }
@@ -397,7 +411,8 @@ enum IslandBoardStyle {
         case .error: failure
         case .completed: Color(red: 0.36, green: 0.80, blue: 0.55)
         case .unavailable, .disconnectedCodex, .standby: muted
-        case .thinking, .working, .compactingContext: Color(white: 0.92)
+        case .thinking, .working: compactStatusColor(state) ?? Color(white: 0.92)
+        case .compactingContext: Color(white: 0.82)
         }
     }
     static func attentionColor(for tasks: [CodexMultitaskRenderTask]) -> Color {
@@ -461,7 +476,8 @@ struct IslandUtilityActions: View {
             }
             .disabled(state.onOpenSettings == nil)
             .accessibilityLabel(state.text("设置", "Settings"))
-            .help(state.text("打开 NotchGauge 设置", "Open NotchGauge settings"))
+            .help(state.text("打开设置，右键切换场景或勿扰", "Open settings. Right-click for scenes and quiet periods."))
+            .contextMenu { IslandQuickMenu(state: state) }
         }
         .font(IslandChromeMetrics.font)
         .buttonStyle(IslandUtilityButtonStyle(adaptsToBackdrop: true))
@@ -492,6 +508,7 @@ struct IslandUtilityButtonStyle: ButtonStyle {
                     .islandGlass(Capsule(), tint: glassTint, clearSurface: clearSurface)
             }
         }
+                .islandPressFeedback(configuration.isPressed, reduceMotion: reduceMotion)
             .contentShape(Capsule())
             .brightness(configuration.isPressed ? -0.08 : hovered ? 0.05 : 0)
             .opacity(isEnabled ? 1 : 0.4)
@@ -499,5 +516,51 @@ struct IslandUtilityButtonStyle: ButtonStyle {
             .onHover { hovered = isEnabled && $0 }
             .onChange(of: isEnabled) { _, enabled in if !enabled { hovered = false } }
             .onDisappear { hovered = false }
+    }
+}
+
+extension View {
+    func islandPressFeedback(_ pressed: Bool, reduceMotion: Bool) -> some View {
+        animation(reduceMotion ? nil : .easeOut(duration: pressed ? 0.07 : 0.13)) {
+            $0.scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var islandMinimal = false
+    @Entry var islandHoveredTaskID: Int? = nil
+    @Entry var islandPendingSince: Date? = nil
+}
+
+struct IslandQuickMenu: View {
+    @ObservedObject var state: IslandBoardState
+    @ObservedObject private var attention = IslandAttentionController.shared
+
+    var body: some View {
+        let copy = AppCopy(language: state.language)
+        Menu(copy.text("场景", "Scene")) {
+            ForEach(IslandScene.allCases) { scene in
+                Button { state.onSceneChange?(scene) } label: {
+                    if scene == state.scene {
+                        Label(scene.title(copy), systemImage: "checkmark")
+                    } else {
+                        Text(scene.title(copy))
+                    }
+                }
+            }
+        }
+        Menu(copy.text("临时勿扰", "Do not disturb")) {
+            if let until = attention.quietUntil, attention.isSnoozed() {
+                Text(until.formatted(date: .abbreviated, time: .shortened))
+                Button(copy.text("结束勿扰", "End quiet period")) { attention.cancelSnooze() }
+                Divider()
+            }
+            ForEach(IslandQuietPeriod.allCases, id: \.self) { period in
+                Button(period.title(copy: copy)) { attention.snooze(period) }
+            }
+        }
+        Divider()
+        Button(copy.text("设置", "Settings")) { state.onOpenSettings?() }
     }
 }

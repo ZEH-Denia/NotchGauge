@@ -481,7 +481,8 @@ final class ActivityIslandCompletionOutlineView: NSView {
         let shouldShow = edgeEmphasis != .none && playbackVisible
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        outlineGradientLayer.opacity = shouldShow ? 1 : 0
+        let fadingCard = edgeEmphasis == .completion && completionRiseStart != nil && !reduceMotion
+        outlineGradientLayer.opacity = shouldShow && !fadingCard ? 1 : 0
         CATransaction.commit()
         isHidden = !shouldShow
         needsLayout = true
@@ -491,10 +492,10 @@ final class ActivityIslandCompletionOutlineView: NSView {
             let flow = CAKeyframeAnimation(keyPath: "colors")
             flow.values = CodexActivityIslandCompletionPalette.flowFrames
             flow.keyTimes = CodexActivityIslandCompletionPalette.flowLocations
-            flow.duration = CodexActivityIslandCompletionPalette.flowDuration
-            flow.repeatCount = .infinity
+            flow.duration = fadingCard ? IslandCardCompletionPhase.settleDuration : CodexActivityIslandCompletionPalette.flowDuration
+            flow.repeatCount = fadingCard ? 1 : .infinity
             flow.calculationMode = .linear
-            flow.beginTime = outlineGradientLayer.convertTime(CACurrentMediaTime(), from: nil)
+            flow.beginTime = outlineGradientLayer.convertTime(completionRiseStart ?? CACurrentMediaTime(), from: nil)
             outlineGradientLayer.add(flow, forKey: AnimationKey.flow)
         }
         guard delaysReveal else { return }
@@ -519,6 +520,7 @@ final class ActivityIslandCompletionOutlineView: NSView {
         if edgeEmphasis == .completion, let completionRiseStart {
             reveal.beginTime = outlineGradientLayer.convertTime(completionRiseStart, from: nil)
             reveal.duration = IslandConfirmationPulse.riseDuration
+            reveal.autoreverses = true
             reveal.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         }
         outlineGradientLayer.add(
@@ -666,7 +668,6 @@ enum IslandConfirmationPulse {
     static let peakFraction = 0.52
     static var riseDuration: CFTimeInterval { duration * (peakFraction - riseStartFraction) }
     private static let epoch = CACurrentMediaTime()
-    static var restingRiseStart: CFTimeInterval { epoch + duration * riseStartFraction }
 
     @MainActor
     static func update(_ layer: CALayer?, animated: Bool, includesRadius: Bool = false, minimumOpacity: Double = 0,
@@ -691,7 +692,15 @@ enum IslandConfirmationPulse {
         let pulse = CAAnimationGroup()
         pulse.animations = animations
         pulse.duration = duration
-        pulse.repeatCount = .infinity
+        // The card owns a single, dated completion pulse. Undated confirmation
+        // pulses keep breathing until the pending request is resolved.
+        if riseStart != nil {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.opacity = Float(minimumOpacity)
+            CATransaction.commit()
+        }
+        pulse.repeatCount = riseStart == nil ? .infinity : 1
         let cycleStart = riseStart.map { $0 - duration * riseStartFraction } ?? epoch
         pulse.beginTime = layer.convertTime(cycleStart, from: nil)
         layer.add(pulse, forKey: key)

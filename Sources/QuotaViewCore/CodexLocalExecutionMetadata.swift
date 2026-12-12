@@ -41,10 +41,28 @@ public enum CodexLocalExecutionMetadata {
         private var order: [String] = []
         private var cursor: DiscoveryCursor?
         private var preferredPivot: String?
+        private let discovery = DiscoveryFrontier()
         public init(codexHome: URL) { self.codexHome = codexHome.standardizedFileURL }
+        // A native event with a known session can only match that session.
+        // Hooks and periodic discovery still need the full alias search.
+        func readSession(_ execution: Execution, now: Date) -> ReadResult {
+            guard threadIDs[execution.sessionHash] != nil else {
+                return refresh(preferred: [execution], now: now, fullSweep: false)
+            }
+            return CodexLocalExecutionMetadata.readMetadata(codexHome: codexHome, preferred: [execution], now: now,
+                threadIDs: &threadIDs, order: &order, cursor: &cursor, preferredPivot: &preferredPivot,
+                singleSession: true)
+        }
+
+        func refresh(preferred: [Execution], now: Date, fullSweep: Bool) -> ReadResult {
+            if fullSweep { discovery.reset() }
+            return CodexLocalExecutionMetadata.readMetadata(codexHome: codexHome, preferred: preferred, now: now,
+                threadIDs: &threadIDs, order: &order, cursor: &cursor, preferredPivot: &preferredPivot,
+                discovery: discovery)
+        }
+
         public func read(preferred: [Execution] = [], now: Date = Date()) -> ReadResult {
-            CodexLocalExecutionMetadata.readMetadata(codexHome: codexHome, preferred: preferred, now: now,
-                threadIDs: &threadIDs, order: &order, cursor: &cursor, preferredPivot: &preferredPivot)
+            refresh(preferred: preferred, now: now, fullSweep: true)
         }
     }
     static let maximumRecordBytes = 65_536
@@ -56,6 +74,64 @@ public enum CodexLocalExecutionMetadata {
         let nanoseconds: Int64
         let rowID: Int64
     }
+    /// The log is append-only between maintenance sweeps. Check both the
+    /// append frontier (including backdated inserts) and records entering the
+    /// clock window. Only discovery is skipped. Every mapped thread still
+    /// gets a fresh latest-start check, including edits and revocations.
+    private final class DiscoveryFrontier {
+        private var last: (id: Int64, upper: Int64, file: NSNumber)?
+        private var searched = Set<String>()
+        private var lastSweep: Int64?
+
+        func reset() {
+            last = nil
+            lastSweep = nil
+            searched.removeAll(keepingCapacity: true)
+        }
+
+        func needsScan(database: OpaquePointer, lower: Int64, upper: Int64, missing: Set<String>) -> Bool {
+            var tail: OpaquePointer?
+            defer { sqlite3_finalize(tail) }
+            guard sqlite3_prepare_v2(database, "SELECT max(id) FROM logs", -1, &tail, nil) == SQLITE_OK,
+                  sqlite3_step(tail) == SQLITE_ROW else { reset(); return true }
+            let id = sqlite3_column_int64(tail, 0)
+            guard let path = sqlite3_db_filename(database, "main"),
+                  let file = try? FileManager.default.attributesOfItem(atPath: String(cString: path))[.systemFileNumber] as? NSNumber
+            else { reset(); return true }
+            // Hooks can run without the rollout poller. Enforce the same
+            // maintenance bound here and remember interleaved alias requests.
+            if let lastSweep, upper - lastSweep >= 15 { reset() }
+            let previous = last
+            last = (id, upper, file)
+            guard let previous, file == previous.file, id >= previous.id, upper >= previous.upper else {
+                searched = missing
+                lastSweep = upper
+                return true
+            }
+            if !missing.isSubset(of: searched) {
+                searched.formUnion(missing)
+                if searched.count > maximumRecords { searched = missing }
+                return true
+            }
+            // Separate index ranges avoid scanning every log line for the day.
+            let sql = """
+            SELECT 1 FROM logs NOT INDEXED WHERE id > ? AND ts BETWEEN ? AND ?
+              AND thread_id IS NOT NULL AND target = 'codex_core::session::handlers'
+            UNION ALL
+            SELECT 1 FROM logs WHERE ts > ? AND ts <= ?
+              AND thread_id IS NOT NULL AND target = 'codex_core::session::handlers'
+            LIMIT 1
+            """
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else { reset(); return true }
+            for (index, value) in [previous.id, lower, upper, previous.upper, upper].enumerated() {
+                sqlite3_bind_int64(statement, Int32(index + 1), value)
+            }
+            return sqlite3_step(statement) != SQLITE_DONE
+        }
+    }
+
     private final class Budget {
         let deadline: UnsafeMutablePointer<TimeInterval>
         let end: TimeInterval
@@ -87,7 +163,8 @@ public enum CodexLocalExecutionMetadata {
 
     private static func readMetadata(codexHome: URL, preferred: [Execution], now: Date,
                                      threadIDs: inout [String: String], order: inout [String],
-                                     cursor: inout DiscoveryCursor?, preferredPivot: inout String?) -> ReadResult {
+                                     cursor: inout DiscoveryCursor?, preferredPivot: inout String?,
+                                     singleSession: Bool = false, discovery: DiscoveryFrontier? = nil) -> ReadResult {
         var wanted = Set<String>()
         let executions = preferred.prefix(maximumRecords).filter { wanted.insert($0.sessionHash).inserted }
         let pivot = preferredPivot.flatMap { hash in executions.firstIndex { $0.sessionHash == hash } }
@@ -107,18 +184,33 @@ public enum CodexLocalExecutionMetadata {
         }, budget.deadline)
         defer { sqlite3_progress_handler(database, 0, nil, nil) }
         let lower = Int64(now.timeIntervalSince1970 - 86_400), upper = Int64(now.timeIntervalSince1970 + 2)
+        // All latest-start checks in a poll should see the same snapshot. Keep
+        // the statement and transaction local so the next poll sees new writes
+        // and an idle board never holds a WAL checkpoint open.
+        guard sqlite3_exec(database, "BEGIN", nil, nil, nil) == SQLITE_OK else {
+            return .init(identities: [], resolvedSessions: [], failedSessions: wanted, status: .failed)
+        }
+        defer { sqlite3_exec(database, "ROLLBACK", nil, nil, nil) }
+        var latest: OpaquePointer?
+        defer { sqlite3_finalize(latest) }
         var identities: [Identity] = [], resolved = Set<String>(), failed = Set<String>()
         func read(_ hash: String, preferredTarget: Bool = false) {
             guard !resolved.contains(hash), !failed.contains(hash), let thread = threadIDs[hash] else { return }
             guard budget.available, budget.records < maximumRecords else { return }
             if preferredTarget { preferredPivot = hash }
-            switch latestStart(database: database, threadID: thread, lower: lower, upper: upper, budget: budget) {
+            switch latestStart(database: database, statement: &latest, threadID: thread, lower: lower, upper: upper, budget: budget) {
             case .resolved(let identity):
                 resolved.insert(hash)
                 if let identity { identities.append(identity) }
             case .failed: failed.insert(hash)
             }
         }
+        if singleSession, let execution = executions.first {
+            read(execution.sessionHash)
+            return .init(identities: identities, resolvedSessions: resolved,
+                         failedSessions: wanted.subtracting(resolved), status: resolved.isEmpty ? .failed : .complete)
+        }
+
         // Known current executions run before discovery or unrelated requests.
         // Leave half the existing time budget for discovery/new mappings. A
         // fixed provider order cannot starve its later targets on every poll.
@@ -129,31 +221,43 @@ public enum CodexLocalExecutionMetadata {
         for execution in prioritized { read(execution.sessionHash, preferredTarget: true) }
         budget.deadline.pointee = budget.end; budget.limit = maximumReadBytes
 
-        func remember(_ thread: String) {
-            let hash = CodexActivityPrivacy.hashIdentifier(thread)
-            if threadIDs[hash] == nil, threadIDs.count >= maximumRecords {
-                guard let oldest = order.first(where: { !wanted.contains($0) }) else { return }
-                threadIDs.removeValue(forKey: oldest); order.removeAll { $0 == oldest }
+        var discoveryComplete = true
+        // Never cut short a history walk or rely on an incomplete mapping.
+        let needsScan = cursor != nil || threadIDs.count >= maximumRecords
+            || discovery?.needsScan(database: database, lower: lower, upper: upper,
+                                    missing: wanted.subtracting(threadIDs.keys)) != false
+        if needsScan {
+            // Many discovery rows describe the same thread. Reuse only hashes,
+            // never the result of classifying a turn.
+            var hashes = Dictionary(uniqueKeysWithValues: threadIDs.map { ($0.value, $0.key) })
+            func remember(_ thread: String) {
+                let hash = hashes[thread] ?? CodexActivityPrivacy.hashIdentifier(thread)
+                hashes[thread] = hash
+                if threadIDs[hash] == nil, threadIDs.count >= maximumRecords {
+                    guard let oldest = order.first(where: { !wanted.contains($0) }) else { return }
+                    threadIDs.removeValue(forKey: oldest); order.removeAll { $0 == oldest }
+                }
+                threadIDs[hash] = thread
+                order.removeAll { $0 == hash }; order.append(hash)
             }
-            threadIDs[hash] = thread
-            order.removeAll { $0 == hash }; order.append(hash)
-        }
-        // A small head pass notices new threads; the rest walks older metadata
-        // with a keyset cursor. Only IDs/clocks are read, not message payloads.
-        let headCount = cursor == nil ? maximumRecords : 16
-        let head = discover(database: database, lower: lower, upper: upper, cursor: nil, limit: headCount, budget: budget)
-        for row in head.rows { remember(row.thread) }
-        var discoveryComplete = head.complete
-        if let previous = cursor {
-            let page = discover(database: database, lower: lower, upper: upper, cursor: previous,
-                limit: maximumRecords - headCount, budget: budget)
-            for row in page.rows { remember(row.thread) }
-            if let last = page.lastCursor { cursor = last }
-            if page.complete, page.scannedCount < maximumRecords - headCount { cursor = nil }
-            discoveryComplete = discoveryComplete && page.complete && cursor == nil
-        } else {
-            if let last = head.lastCursor, !head.complete || head.scannedCount == headCount { cursor = last }
-            discoveryComplete = discoveryComplete && cursor == nil
+            // A small head pass notices new threads; the rest walks older metadata
+            // with a keyset cursor. Only IDs/clocks are read, not message payloads.
+            let headCount = cursor == nil ? maximumRecords : 16
+            let head = discover(database: database, lower: lower, upper: upper, cursor: nil, limit: headCount, budget: budget)
+            for row in head.rows { remember(row.thread) }
+            discoveryComplete = head.complete
+            if let previous = cursor {
+                let page = discover(database: database, lower: lower, upper: upper, cursor: previous,
+                    limit: maximumRecords - headCount, budget: budget)
+                for row in page.rows { remember(row.thread) }
+                if let last = page.lastCursor { cursor = last }
+                if page.complete, page.scannedCount < maximumRecords - headCount { cursor = nil }
+                discoveryComplete = discoveryComplete && page.complete && cursor == nil
+            } else {
+                if let last = head.lastCursor, !head.complete || head.scannedCount == headCount { cursor = last }
+                discoveryComplete = discoveryComplete && cursor == nil
+            }
+            if !discoveryComplete && cursor == nil { discovery?.reset() }
         }
         // Newly discovered preferred hashes also precede every other thread.
         for execution in prioritized { read(execution.sessionHash, preferredTarget: true) }
@@ -165,8 +269,8 @@ public enum CodexLocalExecutionMetadata {
     }
 
     private enum ThreadRead { case resolved(Identity?), failed }
-    private static func latestStart(database: OpaquePointer, threadID: String, lower: Int64, upper: Int64,
-                                    budget: Budget) -> ThreadRead {
+    private static func latestStart(database: OpaquePointer, statement prepared: inout OpaquePointer?,
+                                    threadID: String, lower: Int64, upper: Int64, budget: Budget) -> ThreadRead {
         guard budget.available, budget.records < maximumRecords else { return .failed }
         budget.records += 1
         let sql = """
@@ -180,9 +284,11 @@ public enum CodexLocalExecutionMetadata {
             LIKE 'session_loop{thread_id=%}: Submission sub=Submission { id:%op: TurnInput %'
         ORDER BY ts DESC, ts_nanos DESC, id DESC LIMIT 1
         """
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return .failed }
-        defer { sqlite3_finalize(statement) }
+        if prepared == nil {
+            guard sqlite3_prepare_v2(database, sql, -1, &prepared, nil) == SQLITE_OK else { return .failed }
+        }
+        guard let statement = prepared else { return .failed }
+        defer { sqlite3_reset(statement) }
         bind(threadID, to: statement, at: 1)
         sqlite3_bind_int64(statement, 2, lower); sqlite3_bind_int64(statement, 3, upper)
         let outcome = sqlite3_step(statement)
@@ -221,7 +327,10 @@ public enum CodexLocalExecutionMetadata {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else { return .init() }
         defer { sqlite3_finalize(statement) }
-        sqlite3_bind_int64(statement, 1, lower); sqlite3_bind_int64(statement, 2, upper)
+        // Bound the ordered scan at the cursor rather than revisiting the
+        // entire head on each page. The nanosecond/id tie-breakers still apply.
+        sqlite3_bind_int64(statement, 1, lower)
+        sqlite3_bind_int64(statement, 2, min(upper, cursor?.timestamp ?? upper))
         var index: Int32 = 3
         if let cursor {
             for value in [cursor.timestamp, cursor.timestamp, cursor.nanoseconds, cursor.nanoseconds, cursor.rowID] {

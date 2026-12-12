@@ -215,6 +215,27 @@ public actor CodexAppServerClient: CodexResetTransport {
         )
     }
 
+    /// A read of the local app-server's current login only. Never refresh credentials.
+    /// Older servers may omit this information. That must not prevent a quota read.
+    func quotaLogin(connect: Bool) async throws -> CodexQuotaLogin? {
+        // A newly started server can acknowledge initialize before its first
+        // account read is ready. Keep the short bound on all warm checks.
+        let cold = !initialized || process?.isRunning != true
+        if connect { try await connectIfNeeded() }
+        guard initialized, process?.isRunning == true else { return nil }
+        let response: CodexResetAccountResponse? = try? await request(
+            method: "account/read", params: ["refreshToken": false], includeNullParams: false,
+            timeoutNanoseconds: cold ? min(requestTimeoutNanoseconds, 3_000_000_000) : 350_000_000
+        )
+        guard let response, let scope = response.scope.flatMap(LocalQuotaIdentity.key) else { return nil }
+        return CodexQuotaLogin(scope: scope, user: response.userId.flatMap(LocalQuotaIdentity.key))
+    }
+
+    func quotaHistoryHome() -> URL? {
+        let config = CodexLocalRolloutActivityClient.Configuration.live(environment: inheritedEnvironment)
+        return config.isEnabled ? config.codexHomeURL : nil
+    }
+
     public func readResetAccount() async throws -> CodexResetAccountResponse {
         try await connectIfNeeded()
         return try await request(method: "account/read", params: ["refreshToken": false], includeNullParams: false)

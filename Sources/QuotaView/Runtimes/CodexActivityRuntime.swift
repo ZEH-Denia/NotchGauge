@@ -1382,6 +1382,11 @@ final class CodexActivityRuntime: ObservableObject {
                                       source: store.titleSource(for: entry.snapshot.sessionHash))
         }
         let current = islandUsage.state.isCurrent ? islandUsage.snapshot : nil
+        let scene = preferences.islandScene
+        if liveIsland.board.state.scene != scene { liveIsland.board.state.scene = scene }
+        if IslandAttentionController.shared.focusOnly != (scene == .focus) {
+            IslandAttentionController.shared.focusOnly = scene == .focus
+        }
         liveIsland.board.state.media.setMusicAppsOnly(preferences.islandMusicAppsOnly)
         liveIsland.compactCompletionDuration = TimeInterval(preferences.codexActivityHiddenDelayAfterCompact)
         liveIsland.showsCompactText = preferences.islandShowsCompactText

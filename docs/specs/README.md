@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.6 发布候选
+
+[灵动岛工作流](island-1.1.6.md)涵盖项目分组、本机历史、额度预算、提醒和用量页性能。[开发交接](../../HANDOFF.md) · [版本历史](../../VERSION_HISTORY.md#当前最新版本)
+
 ## NotchGauge 1.1.4 正式版
 
 灵动岛的外框与内容裁剪在展开、收回和中途反向时共用一份过渡几何。中途反向从当前呈现的尺寸继续。保留现有展开速度、内容布局、淡入淡出及辅助功能偏好。交互已在开发版验收，正式版已同步发布到 GitHub 和 Sparkle。[开发交接](../../HANDOFF.md#notchgauge-114-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-114)

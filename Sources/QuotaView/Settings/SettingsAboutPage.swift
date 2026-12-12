@@ -210,7 +210,12 @@ extension SettingsView {
             forInfoDictionaryKey: "NotchGaugePreviewNumber"
         ) as? String ?? "1"
         let channelSuffix = isPreview ? " · Preview \(previewNumber)" : ""
+        #if DEBUG
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
+        let label = version + " · Build " + build
+        #else
         let label = version + channelSuffix
+        #endif
         return copy.text("版本 \(label)", "Version \(label)")
     }
 }

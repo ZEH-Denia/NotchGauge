@@ -125,13 +125,40 @@ struct IslandSubagentPresentation: Equatable, Identifiable {
 }
 
 extension AppCopy {
+    func quotaFreshness(_ date: Date, now: Date, stale: Bool = false) -> String {
+        let age = now.timeIntervalSince(date)
+        guard !stale, age.isFinite, age >= -60, age <= IslandUsageHistory.maximumGap else {
+            return text("数据可能已过期", "Data may be out of date")
+        }
+        if age < 60 { return text("刚刚更新", "Updated just now") }
+        return text("\(Int(age / 60)) 分钟前更新", "Updated \(Int(age / 60)) min ago")
+    }
+
     func quotaCountdown(until reset: Date?, now: Date) -> String {
         guard let reset else { return "—" }
         let seconds = max(0, reset.timeIntervalSince(now))
         if seconds == 0 { return text("待刷新", "Due") }
-        if seconds >= 86_400 { return text("\(Int(seconds / 86_400))天", "\(Int(seconds / 86_400))d") }
-        if seconds >= 3_600 { return text("\(Int(seconds / 3_600))时", "\(Int(seconds / 3_600))h") }
+        return quotaDuration(seconds)
+    }
+
+    func quotaDuration(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds > 0, seconds < Double(Int.max) else { return "—" }
+        if seconds >= 86_400 {
+            let days = Int(seconds) / 86_400, hours = Int(seconds) / 3_600 % 24
+            return hours == 0 ? text("\(days)天", "\(days)d") : text("\(days)天\(hours)时", "\(days)d \(hours)h")
+        }
+        if seconds >= 3_600 {
+            let hours = Int(seconds) / 3_600, minutes = Int(seconds) / 60 % 60
+            return minutes == 0 ? text("\(hours)时", "\(hours)h") : text("\(hours)时\(minutes)分", "\(hours)h \(minutes)m")
+        }
         return text("\(max(1, Int(ceil(seconds / 60))))分", "\(max(1, Int(ceil(seconds / 60))))m")
+    }
+
+    func quotaResetStatus(until reset: Date?, now: Date) -> String {
+        guard let reset else { return text("重置时间 —", "Reset —") }
+        let countdown = quotaCountdown(until: reset, now: now)
+        guard reset > now else { return countdown }
+        return text("\(countdown)后重置", "Resets in \(countdown)")
     }
 
     var islandSubagentTitle: String { text("Codex 子 Agent", "Codex agent") }
@@ -146,6 +173,24 @@ extension AppCopy {
     }
     func islandMoreSubagents(count: Int) -> String {
         text("另有 \(count) 个子 Agent", "\(count) more agents")
+    }
+}
+
+extension CodexQuotaWindowPresentation {
+    func quotaTitle(copy: AppCopy) -> String {
+        if let sourceTitle {
+            switch sourceTitle {
+            case "Gemini weekly": return copy.text("Gemini 周额度", "Gemini weekly")
+            case "Claude/GPT weekly": return copy.text("Claude/GPT 周额度", "Claude/GPT weekly")
+            default: return sourceTitle
+            }
+        }
+        switch windowDurationMinutes {
+        case 300: return copy.text("5小时", "5h")
+        case 10_080: return copy.text("周额度", "Weekly")
+        case .some(let minutes): return copy.text("\(minutes)分钟额度", "\(minutes)-minute quota")
+        case nil: return copy.text("额度剩余", "Quota remaining")
+        }
     }
 }
 

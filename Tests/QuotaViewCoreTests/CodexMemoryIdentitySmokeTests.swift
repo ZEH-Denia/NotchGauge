@@ -142,7 +142,7 @@ final class CodexMemoryIdentitySmokeTests: XCTestCase {
             await sink.append(record)
             switch record.update {
             case .activity: start.fulfill()
-            case .sessionMetadata: changed.fulfill()
+            case .sessionMetadata where record.threadIdentity?.sessionKind == .memoryConsolidation: changed.fulfill()
             default: break
             }
         }, connectionStateHandler: { _ in })
@@ -154,7 +154,12 @@ final class CodexMemoryIdentitySmokeTests: XCTestCase {
         await client.pollOnceForTesting()
         await client.stop()
         let records = await sink.records
-        XCTAssertEqual(records.count, 2)
+        // The initial user row carries its project, then one start, then
+        // the late identity correction. No second start may be synthesized.
+        XCTAssertEqual(records.count, 3)
+        XCTAssertEqual(records.first?.update, .sessionMetadata)
+        XCTAssertEqual(records.first?.threadIdentity?.threadMetadata?.workingDirectory, "/tmp/project")
+        XCTAssertEqual(records.filter { if case .activity = $0.update { return true }; return false }.count, 1)
         XCTAssertEqual(records.last?.update, .sessionMetadata)
         XCTAssertEqual(records.last?.threadIdentity?.sessionKind, .memoryConsolidation)
         XCTAssertEqual(records.last?.requiresLiveConfirmation, false)

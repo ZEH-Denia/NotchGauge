@@ -42,6 +42,7 @@ struct AgentQuotaReport: Equatable, Sendable {
     let balance: String?
     let updatedAt: Date
     let accounts: [Account]
+    var quotaAccountKey: String? = nil
 
     init(provider: String, windows: [Window], balance: String?, updatedAt: Date, accounts: [Account] = []) {
         self.provider = provider
@@ -257,8 +258,10 @@ final class AgentQuotaStore: ObservableObject {
             return
         }
         switch result.result {
-        case .success(let report):
+        case .success(var report):
             accounts[provider] = result.account
+            // NativeQuotaClient already returned a process-salted HMAC after checking the login.
+            if !report.windows.isEmpty { report.quotaAccountKey = result.account?.base64EncodedString() }
             island.agentQuotas[provider] = .current(report)
             connections[provider] = .ready
         case .failure(let error):

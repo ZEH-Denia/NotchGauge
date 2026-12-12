@@ -77,6 +77,124 @@ final class CodexLongRolloutMetadataSmokeTests: XCTestCase {
         return "CREATE TABLE threads(id TEXT,rollout_path TEXT,cwd TEXT,source TEXT,thread_source TEXT,archived INTEGER,updated_at_ms INTEGER,\(optional)); INSERT INTO threads VALUES('user','\(path)','/fixture/widget','vscode','user',0,1,\(values));"
     }
 
+    func testQuotaDayUsesOnlyAccountScopedEventsMatchingLiveWindowAndPlan() async throws {
+        let home = try root()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date(timeIntervalSince1970: 1_728_043_200)
+        let reset = Int(now.timeIntervalSince1970) + 86_400
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let user = try XCTUnwrap(LocalQuotaIdentity.key(for: "person"))
+        let workspace = try XCTUnwrap(LocalQuotaIdentity.key(for: "personal"))
+        let live = try JSONDecoder().decode(RateLimitSnapshot.self, from: Data("""
+        {"limitId":"codex","planType":"prolite","primary":{"windowDurationMins":10080,"usedPercent":44,"resetsAt":\(reset)}}
+        """.utf8))
+        try sql(home, "CREATE TABLE threads(id TEXT,rollout_path TEXT,creator_user_id TEXT,creator_account_id TEXT,created_at INTEGER,updated_at INTEGER)")
+        func event(_ seconds: Int, _ used: Double, plan: String = "prolite", shift: Int = 0, limit: String = "codex") -> Data {
+            let time = now.addingTimeInterval(Double(seconds)).ISO8601Format()
+            return Data(("""
+            {"timestamp":"\(time)","type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"\(limit)","plan_type":"\(plan)","secondary":{"window_minutes":10080,"used_percent":\(used),"resets_at":\(reset+shift)}}}}
+            """ + "\n").utf8)
+        }
+        for id in ["changed", "unverified", "valid"] {
+            let file = home.appendingPathComponent("sessions/\(id).jsonl")
+            try sql(home, "INSERT INTO threads VALUES('\(id)','\(file.path)','person','personal',1727900000,1728043200)")
+            var data = try line("session_meta", ["id": id, "account_scoped": id != "unverified",
+                "creator_account_id": id == "changed" ? "other" : "personal", "creator_user_id": "person"])
+            if id == "valid" {
+                data += event(-86_400, 5)
+                data += event(-900, 6, plan: "plus")
+                data += event(-850, 7, shift: 1)
+                data += event(-800, 8, limit: "codex_bengalfox")
+                data += event(-790, 9.5)
+                data += event(-780, -1)
+                data += try line("response_item", ["text": String(repeating: "x", count: 72_000)])
+                data += event(-600, 32)
+                data += event(-60, 40)
+            } else { data += event(-1_200, 3) }
+            try data.write(to: file)
+        }
+        let reader = CodexDailyQuotaReader()
+        let recovered = await reader.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        XCTAssertEqual(recovered, [.init(date: now.addingTimeInterval(-600), remaining: 68,
+                                         minutes: 10_080, resetsAt: Date(timeIntervalSince1970: Double(reset)))])
+        for (key, account) in [("different", workspace), (user, "different")] {
+            let foreign = await reader.read(home: home, user: key, workspace: account, limits: live, now: now, calendar: calendar)
+            XCTAssertTrue(foreign.isEmpty)
+        }
+    }
+
+    func testQuotaDayResumesAfterRowAndFileLimitsAndRechecksOwner() async throws {
+        let home = try root()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date(timeIntervalSince1970: 1_728_043_200)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let user = try XCTUnwrap(LocalQuotaIdentity.key(for: "person"))
+        let workspace = try XCTUnwrap(LocalQuotaIdentity.key(for: "personal"))
+        let live = try JSONDecoder().decode(RateLimitSnapshot.self, from: Data("""
+        {"limitId":"codex","planType":"plus","primary":{"windowDurationMins":10080,"usedPercent":40,"resetsAt":1728129600}}
+        """.utf8))
+        let file = home.appendingPathComponent("sessions/day.jsonl")
+        let skipped = (0..<64).map {
+            "INSERT INTO threads VALUES('skip\($0)','/ignored','other','personal',1728000100,1728043200);"
+        }.joined()
+        try sql(home, """
+        CREATE TABLE threads(id TEXT,rollout_path TEXT,creator_user_id TEXT,creator_account_id TEXT,created_at INTEGER,updated_at INTEGER);
+        \(skipped)
+        INSERT INTO threads VALUES('day','\(file.path)','person','personal',1728000100,1728043200);
+        """)
+        let header = try line("session_meta", ["id": "day", "account_scoped": true,
+            "creator_account_id": "personal", "creator_user_id": "person"])
+        let padding = try line("response_item", ["text": String(repeating: "x", count: 2_200_000)])
+        func reading(_ offset: TimeInterval, _ used: Int) -> Data {
+            let date = now.addingTimeInterval(offset).ISO8601Format()
+            return Data(("""
+            {"type":"event_msg","timestamp":"\(date)","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","plan_type":"plus","primary":{"window_minutes":10080,"used_percent":\(used),"resets_at":1728129600}}}}
+            """ + "\n").utf8)
+        }
+        try (header + padding + reading(-800, 30)).write(to: file)
+        let reader = CodexDailyQuotaReader()
+        func refresh() async -> [CodexDailyQuotaReading] {
+            await reader.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        }
+        let first = await refresh()
+        let second = await refresh()
+        let third = await refresh()
+        XCTAssertTrue(first.isEmpty)
+        XCTAssertTrue(second.isEmpty)
+        XCTAssertEqual(third.first?.remaining, 70)
+
+        // When reading a thread that spans midnight, retain the best partial
+        // result and search earlier blocks without trusting a changed owner.
+        try sql(home, "DELETE FROM threads WHERE id != 'day'; UPDATE threads SET created_at=1727900000")
+        try (header + reading(-3_600, 25) + padding + reading(-800, 30)).write(to: file)
+        let backwards = CodexDailyQuotaReader()
+        let tail = await backwards.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        let head = await backwards.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        XCTAssertEqual(tail.first?.remaining, 70)
+        XCTAssertEqual(head.first?.remaining, 75)
+
+        let other = CodexDailyQuotaReader()
+        _ = await other.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        try sql(home, "UPDATE threads SET creator_user_id='other'")
+        let changed = await other.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        XCTAssertNotEqual(changed.first?.remaining, 75)
+
+        // An initially empty account-scoped index must not be cached all day.
+        let delayed = CodexDailyQuotaReader()
+        let empty = await delayed.read(home: home, user: user, workspace: workspace, limits: live, now: now, calendar: calendar)
+        XCTAssertTrue(empty.isEmpty)
+        try sql(home, "UPDATE threads SET creator_user_id='person', created_at=1728000100")
+        try (header + reading(-300, 35)).write(to: file)
+        let stillWaiting = await delayed.read(home: home, user: user, workspace: workspace,
+                                              limits: live, now: now.addingTimeInterval(60), calendar: calendar)
+        XCTAssertTrue(stillWaiting.isEmpty)
+        let recovered = await delayed.read(home: home, user: user, workspace: workspace,
+                                           limits: live, now: now.addingTimeInterval(901), calendar: calendar)
+        XCTAssertEqual(recovered.first?.remaining, 65)
+    }
+
     func testUnavailableDatabaseCannotOverrideReplacedRolloutIdentity() throws {
         let root = try root(); defer { try? FileManager.default.removeItem(at: root) }
         let file = try writeThread(root)
@@ -419,8 +537,11 @@ final class CodexLongRolloutMetadataSmokeTests: XCTestCase {
         await client.pollOnceForTesting()
         await client.stop()
         let records = await sink.records
-        XCTAssertEqual(records.count, 1)
-        guard case .tokenUsageReplay(let updates) = records[0].update else { return XCTFail("only initial recovery expected") }
+        // The verified working directory is published before the one recovery.
+        XCTAssertEqual(records.count, 2)
+        XCTAssertEqual(records.first?.update, .sessionMetadata)
+        XCTAssertEqual(records.first?.threadIdentity?.threadMetadata?.workingDirectory, "/fixture/widget")
+        guard case .tokenUsageReplay(let updates) = records.last?.update else { return XCTFail("only initial recovery expected") }
         XCTAssertEqual(updates.compactMap(\.directTurnTotalTokens), [123])
     }
 

@@ -67,6 +67,7 @@ public struct CodexDesktopInteractionProjection: Sendable {
     public let asyncQuestions: [CodexDesktopProjectedAsyncQuestion]
     public let authoritativeAsyncQuestionIDs: Set<String>
     public let threadWaitStatus: CodexDesktopThreadWaitStatus
+    public let workingDirectory: String?
 
     public var provesNoPendingConfirmation: Bool {
         status == "inProgress" && pendingRequestsAreAuthoritative
@@ -80,7 +81,8 @@ public struct CodexDesktopInteractionProjection: Sendable {
                 pendingRequestsAreAuthoritative: Bool,
                 asyncQuestions: [CodexDesktopProjectedAsyncQuestion],
                 authoritativeAsyncQuestionIDs: Set<String>,
-                threadWaitStatus: CodexDesktopThreadWaitStatus = .unavailable) {
+                threadWaitStatus: CodexDesktopThreadWaitStatus = .unavailable, workingDirectory: String? = nil) {
+        self.workingDirectory = workingDirectory.flatMap { $0.hasPrefix("/") && $0.utf8.count <= 4096 ? $0 : nil }
         self.currentTurnID = currentTurnID; self.status = status; self.title = title
         self.sourceKind = sourceKind; self.startedAt = startedAt; self.requests = requests
         self.authoritativePendingIdentities = authoritativePendingIdentities
@@ -184,7 +186,7 @@ public enum CodexDesktopRequestProjector {
             startedAt: startedAt, requests: requests, authoritativePendingIdentities: identities,
             pendingRequestsAreAuthoritative: kind != .memoryConsolidation && current.authoritative && currentID != nil && status != "unknown",
             asyncQuestions: questions, authoritativeAsyncQuestionIDs: pendingAsync,
-            threadWaitStatus: threadWaitStatus(state))
+            threadWaitStatus: threadWaitStatus(state), workingDirectory: state["cwd"]?.string)
     }
 
     private static func threadWaitStatus(_ state: [String: PublicJSON]) -> CodexDesktopThreadWaitStatus {

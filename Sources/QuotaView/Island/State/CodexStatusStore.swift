@@ -58,8 +58,9 @@ final class CodexStatusStore: ObservableObject {
     ) {
         self.proxyClientFactory = proxyClientFactory
         self.sleepForPolling = sleepForPolling
-        let provider = provider ?? CodexProviderAdapter(client:
-            proxyClientFactory(preferences?.proxyConfiguration ?? .default))
+        let provider = provider ?? Self.quotaProvider(
+            client: proxyClientFactory(preferences?.proxyConfiguration ?? .default), preferences: preferences
+        )
         let showsTokenUsage = preferences.map {
             $0.showDailyTokens
                 || $0.showThirtyDayTokens
@@ -258,10 +259,22 @@ final class CodexStatusStore: ObservableObject {
                 retryDelay = min(retryDelay * 2, .seconds(60))
             } else {
                 retryDelay = .seconds(10)
-                let remaining = ContinuousClock.now.duration(to: startedAt + .seconds(60))
-                schedulePoll(after: remaining > .zero ? remaining : .seconds(60))
+                // Only successful background polling slows down. Manual refresh and retry stay responsive.
+                let period = Duration.seconds(preferences?.islandScene == .energy ? 120 : 60)
+                let remaining = ContinuousClock.now.duration(to: startedAt + period)
+                schedulePoll(after: remaining > .zero ? remaining : period)
             }
         }
+    }
+
+    private static func quotaProvider(client: CodexAppServerClient, preferences: AppPreferences?) -> CodexProviderAdapter {
+        CodexProviderAdapter(client: client, needsAccountBinding: { @MainActor [weak preferences] in
+            guard let preferences, preferences.codexActivityIslandEnabled, !preferences.codexIslandPrivacy else { return false }
+            return IslandUsagePreferences.shared.needsSamples
+        }, recoverDailyQuota: { @MainActor [weak preferences] in
+            guard let preferences, preferences.codexActivityIslandEnabled, !preferences.codexIslandPrivacy else { return false }
+            return IslandUsagePreferences.shared.forecastEnabled
+        })
     }
 
     private func replaceProxyConfiguration(_ configuration: ProxyConfiguration) {
@@ -272,7 +285,7 @@ final class CodexStatusStore: ObservableObject {
         islandUsage = .loading
         cancelProxyTest()
         let oldCoordinator = coordinator
-        let provider = CodexProviderAdapter(client: proxyClientFactory(configuration))
+        let provider = Self.quotaProvider(client: proxyClientFactory(configuration), preferences: preferences)
         let includesUsage = preferences.map {
             $0.showDailyTokens || $0.showThirtyDayTokens || $0.showLifetimeTokens
                 || $0.showTokenActivity || $0.showEstimatedCost

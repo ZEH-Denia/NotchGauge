@@ -451,6 +451,9 @@ public struct ProviderFetchResult: Equatable, Sendable {
     public let snapshot: ProviderSnapshot
     public let historicalObservations: [MetricObservation]
     public let diagnostics: SanitizedFetchDiagnostics
+    /// Ephemeral binding for local observations. Keep it out of the Codable snapshot and diagnostics.
+    public var quotaAccountKey: String?
+    public var dailyQuotaReadings: [CodexDailyQuotaReading] = []
 
     public init(
         snapshot: ProviderSnapshot,
