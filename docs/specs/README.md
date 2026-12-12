@@ -1,8 +1,8 @@
 # QuotaView SDD 注册表
 
-## NotchGauge 1.1.6 发布候选
+## NotchGauge 1.1.6 正式版
 
-[灵动岛工作流](island-1.1.6.md)涵盖项目分组、本机历史、额度预算、提醒和用量页性能。[开发交接](../../HANDOFF.md) · [版本历史](../../VERSION_HISTORY.md#当前最新版本)
+[灵动岛工作流](island-1.1.6.md)涵盖项目分组、本机历史、额度预算、提醒和用量页性能。GitHub 与 Sparkle 已同步发布，本机已安装。[开发交接](../../HANDOFF.md#notchgauge-116-正式版) · [版本历史](../../VERSION_HISTORY.md#notchgauge-116)
 
 ## NotchGauge 1.1.4 正式版
 

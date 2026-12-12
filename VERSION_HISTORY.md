@@ -16,9 +16,21 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.1.5](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.5)，内部 362，2026-12-11 发布 | [1.1.4](#notchgauge-114) |
+| NotchGauge macOS | [1.1.6](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.6)，内部 384，2026-12-12 发布 | [1.1.5](#notchgauge-115) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.1.6
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.6)，标签 `v1.1.6`，内部 384，[源码提交](https://github.com/ZEH-Denia/NotchGauge/commit/48d7fcede25fe965602a525ed4c6275f82b9a2ad) `48d7fcede25fe965602a525ed4c6275f82b9a2ad` |
+| 改动 | 支持项目分组、置顶、按需保存的本机完成记录、来源选择、勿扰和快捷键。额度卡片显示当日观测用量、预算及趋势。Magpie 只展示实读数据。优化页面过渡和来源切换开销。 |
+| 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.6/NotchGauge-v1.1.6-adhoc.dmg)，32,268,256 字节，SHA-256 `ca663bc15f7e26a99bec627bc4225d5d8155c69641533ec891912b707c722d2d` · [校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.6/NotchGauge-v1.1.6-adhoc.dmg.sha256)，94 字节，SHA-256 `ff99fbdd0db77d4738d421e713d404fae3d198dcb69f39313eef6144438e3864` · [签名 appcast](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.6/appcast.xml)，1,335 字节，SHA-256 `a1a697b0e376abe35fc3c84c80e12b56f5710a6be1e122886b8e7387ed5a319d` |
+| 验证 | 本机 Swift 测试共 1,050 项，13 项按条件跳过、零失败。存储名称复用后另行复测 10 项通过。[发布 PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/48927130477)、[发布提交 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/48927795887)及[主分支隐私检查](https://github.com/ZEH-Denia/NotchGauge/actions/runs/48927795875)通过。签名应用在隔离配置下实际启动，草稿及公开下载均与本地原件逐字节一致。已在本机安装公开包并核对运行路径和核心框架。 |
+| 安装包隐私 | 核查 100 个包内文件与 10 个 Mach-O 文件，包含凭据模式、本机路径、开发产物、图片元数据和动态依赖。 |
+| 兼容性 | macOS 14 或更新版本，arm64 与 x86_64。菜单栏快捷键功能需要 macOS 27 或更新版本。 |
+| 签名与更新 | 临时签名，DMG 无 Apple 公证票据。GitHub Latest 与 Sparkle 同步发布，清单与 DMG 通过 EdDSA 验签。隔离客户端 357、361、362 均发现 384，384 显示已是最新版本。回滚至 [1.1.5](#notchgauge-115) 可使用已封存的 `v1.1.5`。 |
 
 ### NotchGauge 1.1.5
 

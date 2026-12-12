@@ -2,9 +2,9 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
-## NotchGauge 1.1.6 发布候选
+## NotchGauge 1.1.6 正式版
 
-本次更新涵盖项目分组、用量来源、预算与趋势、勿扰和快捷键，以及动效和内存优化。现有正式版与回滚基线为 `v1.1.5`，详见[版本历史](VERSION_HISTORY.md#notchgauge-115)。[本版规格](docs/specs/island-1.1.6.md)
+2026-12-12 12:06（北京时间），[灵动岛工作流](docs/specs/island-1.1.6.md)随 1.1.6 发布至 GitHub Latest 与 Sparkle。本机已安装正式版，实测版保留独立身份。多显示器、辅助功能和实际交互体验由用户验收。回滚入口为 `v1.1.5`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-116)
 
 ## NotchGauge 1.1.5 正式版
 
