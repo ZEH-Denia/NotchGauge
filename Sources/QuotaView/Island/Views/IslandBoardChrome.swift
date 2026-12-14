@@ -366,6 +366,7 @@ enum IslandProviderIcon {
         case .codex: image
         case .claudeCode: claudeApplicationIcon
         case .dsh: dshBrandMark
+        case .magpie: magpieIcon
         case .kimiCode: kimiApplicationIcon
         case .cursor: catalogImage("CursorProviderMark")
         case .geminiCLI: catalogImage("GeminiCLIProviderMark")
@@ -375,11 +376,16 @@ enum IslandProviderIcon {
         case .devinDesktop, .devinCLI: catalogImage("DevinProviderMark")
         }
     }
+    private static let magpieIcon: NSImage? = {
+        let app = "/Applications/magpie.app"
+        if FileManager.default.fileExists(atPath: app) { return NSWorkspace.shared.icon(forFile: app) }
+        return NSImage(systemSymbolName: "bird.fill", accessibilityDescription: "Magpie")
+    }()
     static let dshImage = NSImage(systemSymbolName: "terminal.fill", accessibilityDescription: "DSH")
     static let kimiImage = NSImage(systemSymbolName: "k.circle.fill", accessibilityDescription: "Kimi Code")
     static func image(for provider: IslandAgentProvider) -> NSImage? {
         switch provider { case .codex: image; case .claudeCode: claudeApplicationIcon; case .dsh: dshImage; case .kimiCode: kimiImage
-        case .cursor, .geminiCLI, .openCode, .antigravity, .copilotCLI, .devinDesktop, .devinCLI: settingsMark(for: provider)
+        case .magpie, .cursor, .geminiCLI, .openCode, .antigravity, .copilotCLI, .devinDesktop, .devinCLI: settingsMark(for: provider)
         }
     }
     static func usageMark(for provider: IslandAgentProvider) -> NSImage? {

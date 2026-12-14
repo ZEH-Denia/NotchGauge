@@ -94,12 +94,18 @@ struct NativeQuotaClient {
 
     private static let accountSalt = SymmetricKey(size: .bits256)
 
+    func fetchMagpie() async throws -> AgentQuotaReport? {
+        guard let url = try dshMagpieQuotaURL() else { return nil }
+        let json = try await request(url, headers: [:])
+        guard try dshMagpieQuotaURL() == url, let report = NativeQuotaResponse.magpie(json)
+        else { throw URLError(.resourceUnavailable) }
+        return report
+    }
+
     func fetch(_ provider: IslandAgentProvider, credentialData: @autoclosure () throws -> Data,
                verifiedAccount: ((Data) -> Void)? = nil) async throws -> AgentQuotaReport {
-        if provider == .dsh, let url = try dshMagpieQuotaURL() {
-            let json = try await request(url, headers: [:])
-            guard try dshMagpieQuotaURL() == url else { throw URLError(.resourceUnavailable) }
-            guard let report = NativeQuotaResponse.magpie(json) else { throw URLError(.resourceUnavailable) }
+        if provider == .magpie {
+            guard let report = try await fetchMagpie() else { throw URLError(.resourceUnavailable) }
             return report
         }
         let saved = try credentialData()
@@ -127,12 +133,22 @@ struct NativeQuotaClient {
         switch provider {
         case .dsh:
             let configured = try? required(key, environment["DEEPSEEK_API_KEY"], environment["DEEPSEEK_KEY"])
-            let token = try required(configured ?? dshLogin())
-            register([token]) {
-                guard try dshMagpieQuotaURL() == nil else { return false }
-                return configured != nil || dshLogin() == token
+            if let token = configured ?? dshLogin() {
+                register([token]) { configured != nil || dshLogin() == token }
+                json = try await request(URL(string: "https://api.deepseek.com/user/balance")!, headers: bearer(token))
+            } else {
+                let token = try required(dshPlatformLogin())
+                register(["platform", token]) { dshLogin() == nil && dshPlatformLogin() == token }
+                let platform = URL(string: "https://platform.deepseek.com/api/v0")!
+                let response = try await request(platform.appending(path: "users/get_user_summary"),
+                    headers: ["x-dsh-auth-token": token, "x-client-platform": "desktop-mac",
+                              "x-client-version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0",
+                              "x-client-locale": Locale.preferredLanguages.first?.hasPrefix("zh") == true ? "zh-CN" : "en-US",
+                              "x-client-timezone-offset": String(TimeZone.current.secondsFromGMT()), "x-client-bundle-id": ""])
+                verified = true
+                try verifyBinding()
+                return try NativeQuotaResponse.platformBalance(response)
             }
-            json = try await request(URL(string: "https://api.deepseek.com/user/balance")!, headers: bearer(token))
         case .kimiCode:
             let international = fields["kimiRegion"] == "international"
             let endpoint = international ? "https://api.kimi.ai" : "https://api.kimi.com"
@@ -223,11 +239,15 @@ struct NativeQuotaClient {
             settings?[id] as? Object ?? patches.lazy.filter { $0["id"] as? String == id }
                 .compactMap { $0["config"] as? Object }.first
         }
-        guard let provider = config("agent-default-model")?["provider"] as? String,
-              ["magpie", "magpie-responses", "magpie-anthropic", "magpie-gemini"].contains(provider)
-                || provider.hasPrefix("magpie-by-") else { return nil }
-        let providers = config("llm-pi-ai")?["providers"] as? Object
-        guard let route = providers?[provider] as? Object, let base = route["baseURL"] as? String,
+        func isMagpie(_ id: String) -> Bool {
+            ["magpie", "magpie-responses", "magpie-anthropic", "magpie-gemini"].contains(id)
+                || id.hasPrefix("magpie-by-")
+        }
+        let providers = config("llm-pi-ai")?["providers"] as? Object ?? [:]
+        let active = config("agent-default-model")?["provider"] as? String
+        guard let provider = active.flatMap({ isMagpie($0) ? $0 : nil })
+            ?? providers.keys.sorted().first(where: isMagpie) else { return nil }
+        guard let route = providers[provider] as? Object, let base = route["baseURL"] as? String,
               var url = URLComponents(string: base), url.scheme == "http" || url.scheme == "https",
               let host = url.host?.lowercased(), ["127.0.0.1", "localhost", "[::1]", "::1"].contains(host),
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { throw URLError(.badURL) }
@@ -255,6 +275,17 @@ struct NativeQuotaClient {
               info.st_uid == getuid(), info.st_size <= limit,
               let data = try? file.read(upToCount: limit + 1), data.count <= limit else { return nil }
         return data
+    }
+
+    private func dshPlatformLogin() -> String? {
+        guard let store = dshYAML(".credentials.yaml", in: dshHome) as? Object,
+              store["version"] as? Int == 1, let records = store["records"] as? Object,
+              let grant = records["deepseek-account-platform/default"] as? Object,
+              grant["kind"] as? String == "grant", let payload = grant["payload"] as? Object,
+              payload["version"] as? Int == 1, payload["issuer"] as? String == "https://platform.deepseek.com",
+              let token = payload["token"] as? String, !token.isEmpty,
+              token.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil else { return nil }
+        return token
     }
 
     private func dshLogin() -> String? {

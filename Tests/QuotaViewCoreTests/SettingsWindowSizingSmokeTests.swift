@@ -22,7 +22,7 @@ final class SettingsWindowSizingSmokeTests: XCTestCase {
 
         defaults.set(["dsh", "retired-agent", "dsh", "codex"], forKey: "preferences.settings.agentOrder")
         let restored = AppPreferences(defaults: defaults).agentSettingsOrder
-        XCTAssertEqual(restored, [.dsh, .codex] + initial.filter { $0 != .dsh && $0 != .codex })
+        XCTAssertEqual(restored, [.dsh, .magpie, .codex] + initial.filter { $0 != .dsh && $0 != .magpie && $0 != .codex })
     }
 
     func testAgentDragPreviewCrossesMidpointsAndHoldsItsGapUntilReversed() {

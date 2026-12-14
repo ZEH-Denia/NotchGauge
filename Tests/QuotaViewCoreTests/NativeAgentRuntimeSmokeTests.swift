@@ -930,6 +930,8 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
         records: {}
         """
         try Data(yaml.utf8).write(to: credentials)
+        try Data("agent-default-model: {provider: magpie}\n".utf8)
+            .write(to: directory.appendingPathComponent("settings.yaml"))
         for (saved, env, expected) in [(nil, nil, "sk-dsh-fixture"), (nil, "env", "env"), ("saved", "env", "saved")] as [(String?, String?, String)] {
             var environment = ["DSH_HOME": directory.path]
             environment["DEEPSEEK_API_KEY"] = env
@@ -942,6 +944,49 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
             let balance = try await client.fetch(.dsh, credentialData: manual)
             XCTAssertEqual(balance.balance, "1.23 CNY")
         }
+    }
+
+    @MainActor
+    func testDSHIndependentBalancesAndPrivacy() async throws {
+        let suite = "NotchGauge.Split." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.dshEnabled = true
+        defaults.set(true, forKey: "quota.read.deepseek")
+        let island = IslandSession()
+        let official = AgentQuotaReport(provider: "deepseek", windows: [], balance: "15 CNY", updatedAt: Date())
+        let local = AgentQuotaReport(provider: "magpie", windows: [], balance: "9", updatedAt: Date())
+        let reads = QuotaReadSequence([.init(result: .success(official), account: nil),
+                                      .init(result: .failure(URLError(.userAuthenticationRequired)), account: nil)])
+        let store = AgentQuotaStore(preferences: preferences, defaults: defaults, island: island,
+                                    read: { provider, _ in
+            if provider == .magpie { return .init(result: .success(local), account: nil) }
+            return await reads.next()
+        })
+        defer { store.stop(); island.stop() }
+        store.start()
+        try await waitFor { island.agentQuotas[.dsh] == .current(official) && island.agentQuotas[.magpie] == .current(local) }
+        XCTAssertTrue(store.isEnabled(.magpie))
+        store.enable(false, for: .magpie)
+        XCTAssertNil(island.agentQuotas[.magpie])
+        XCTAssertNil(store.connections[.magpie])
+        XCTAssertEqual(island.agentQuotas[.dsh], .current(official))
+        XCTAssertFalse(AgentQuotaStore(preferences: preferences, defaults: defaults, island: island).isEnabled(.magpie))
+        await store.refresh(.dsh)
+        XCTAssertNil(island.agentQuotas[.magpie])
+        store.enable(true, for: .magpie)
+        try await waitFor { island.agentQuotas[.magpie] == .current(local) }
+        XCTAssertEqual(island.agentQuotas[.dsh], .unavailable)
+        XCTAssertEqual(island.agentQuotas[.magpie], .current(local))
+        XCTAssertEqual(store.connections[.magpie], .ready)
+        XCTAssertEqual(store.connectionState(.dsh), .needsLogin)
+        preferences.dshEnabled = false
+        try await waitFor { island.agentQuotas[.dsh] == nil }
+        XCTAssertEqual(island.agentQuotas[.magpie], .current(local))
+        preferences.codexIslandPrivacy = true
+        try await waitFor { island.agentQuotas[.magpie] == nil && island.agentQuotas[.dsh] == nil }
+        XCTAssertNil(store.connections[.magpie])
     }
 
     func testDSHUsesLocalMagpieQuotaWithoutReadingDeepSeekCredentials() async throws {
@@ -969,7 +1014,11 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
             ]}
             """#.utf8)
         })
-        let report = try await client.fetch(.dsh, credentialData: unexpectedDeepSeekCredentials())
+        let local = try await client.fetchMagpie()
+        let report = try XCTUnwrap(local)
+        try Data("- id: agent-default-model\n  config: {provider: deepseek}\n".utf8).write(to: patch)
+        let switched = try await client.fetchMagpie()
+        XCTAssertEqual(switched, report)
         XCTAssertEqual(report.provider, "magpie")
         XCTAssertEqual(report.accounts.map(\.name), ["WorkBuddy AI", "DeepSeek"])
         XCTAssertEqual(report.accounts[0].windows.map(\.remaining), [93, 0])
@@ -982,27 +1031,23 @@ final class NativeAgentRuntimeSmokeTests: XCTestCase {
             throw URLError(.cannotConnectToHost)
         })
         do {
-            _ = try await offline.fetch(.dsh, credentialData: unexpectedDeepSeekCredentials())
+            _ = try await offline.fetchMagpie()
             XCTFail("An offline Magpie route must report its own failure")
         } catch let error as URLError { XCTAssertEqual(error.code, .cannotConnectToHost) }
 
         try Data("llm-pi-ai: {providers: {magpie-responses: {baseURL: 'https://example.invalid/v1'}}}\n".utf8).write(to: settings)
         do {
-            _ = try await client.fetch(.dsh, credentialData: unexpectedDeepSeekCredentials())
+            _ = try await client.fetchMagpie()
             XCTFail("Remote Magpie address must be rejected")
         } catch let error as URLError { XCTAssertEqual(error.code, .badURL) }
-    }
-
-    private func unexpectedDeepSeekCredentials() -> Data {
-        XCTFail("Magpie must not read DeepSeek credentials")
-        return Data()
     }
 
     func testInstalledDSHMagpieQuotaWhenRequested() async throws {
         guard ProcessInfo.processInfo.environment["QV_VERIFY_INSTALLED_DSH_MAGPIE"] == "1" else {
             throw XCTSkip("Requires an explicitly requested read of this Mac's Magpie quota")
         }
-        let report = try await NativeQuotaClient().fetch(.dsh, credentialData: unexpectedDeepSeekCredentials())
+        let local = try await NativeQuotaClient().fetchMagpie()
+        let report = try XCTUnwrap(local)
         XCTAssertEqual(report.provider, "magpie")
         XCTAssertTrue(!report.accounts.isEmpty)
     }

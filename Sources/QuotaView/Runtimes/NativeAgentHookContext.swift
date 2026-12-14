@@ -68,7 +68,7 @@ final class NativeAgentHookContext {
         case .copilotCLI: preferences.copilotCLIEnabled
         case .devinDesktop: preferences.devinDesktopEnabled
         case .devinCLI: preferences.devinCLIEnabled
-        case .codex, .claudeCode: false
+        case .codex, .claudeCode, .magpie: false
         }
     }
 

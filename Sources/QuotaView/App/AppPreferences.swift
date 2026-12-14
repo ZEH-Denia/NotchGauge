@@ -456,7 +456,7 @@ final class AppPreferences: ObservableObject {
         case .antigravity: return antigravityEnabled && antigravityInteractiveApprovals
         case .devinDesktop: return devinDesktopEnabled && devinDesktopApprovals
         case .devinCLI: return devinCLIEnabled && devinCLIApprovals
-        case .kimiCode, .cursor, .geminiCLI, .copilotCLI: return false
+        case .magpie, .kimiCode, .cursor, .geminiCLI, .copilotCLI: return false
         }
     }
 
@@ -698,8 +698,11 @@ final class AppPreferences: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let savedAgents = (defaults.stringArray(forKey: Key.agentSettingsOrder) ?? [])
+        var savedAgents = (defaults.stringArray(forKey: Key.agentSettingsOrder) ?? [])
             .compactMap(IslandAgentProvider.init(rawValue:))
+        if !savedAgents.contains(.magpie), let index = savedAgents.firstIndex(of: .dsh) {
+            savedAgents.insert(.magpie, at: index + 1)
+        }
         var seen = Set<IslandAgentProvider>()
         agentSettingsOrder = (savedAgents + IslandAgentProvider.allCases).filter { seen.insert($0).inserted }
         proxyConfiguration = defaults.data(forKey: Key.proxyConfiguration)

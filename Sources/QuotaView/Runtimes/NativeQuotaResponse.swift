@@ -57,6 +57,27 @@ enum NativeQuotaResponse {
                                 updatedAt: entries.compactMap(\.1).min() ?? now, accounts: entries.map(\.0))
     }
 
+    static func platformBalance(_ response: Object) throws -> AgentQuotaReport {
+        guard number(response["code"]) == 0, let data = response["data"] as? Object,
+              number(data["biz_code"]) == 0, let summary = data["biz_data"] as? Object,
+              let normal = summary["normal_wallets"] as? [Object],
+              let bonus = summary["bonus_wallets"] as? [Object] else { throw URLError(.cannotParseResponse) }
+        var totals: [String: Decimal] = [:]
+        let locale = Locale(identifier: "en_US_POSIX")
+        for wallet in normal + bonus {
+            guard let currency = wallet["currency"] as? String, ["CNY", "USD"].contains(currency),
+                  let raw = wallet["balance"] as? String, raw.range(of: "^-?[0-9]+(?:[.][0-9]+)?$", options: .regularExpression) != nil,
+                  let value = Decimal(string: raw, locale: locale) else { throw URLError(.cannotParseResponse) }
+            totals[currency, default: 0] += value
+        }
+        guard !totals.isEmpty else { throw URLError(.cannotParseResponse) }
+        let balance = totals.keys.sorted().compactMap { currency -> String? in
+            guard let amount = totals[currency], amount != 0 || totals.values.allSatisfy({ $0 == 0 }) else { return nil }
+            return String(format: "%.2f %@", locale: locale, NSDecimalNumber(decimal: amount).doubleValue, currency)
+        }.joined(separator: " · ")
+        return AgentQuotaReport(provider: "deepseek", windows: [], balance: balance, updatedAt: Date())
+    }
+
     static func report(for agent: IslandAgentProvider, json: Object, now: Date = Date()) -> AgentQuotaReport? {
         guard let source = agent.quotaSource else { return nil }
         var balance: String?

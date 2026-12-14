@@ -483,7 +483,17 @@ struct IslandBoardView: View {
                 .clipped()
         }.padding(.horizontal, IslandChromeMetrics.horizontalInset).font(IslandChromeMetrics.font).frame(width: state.surfaceWidth, height: state.headerHeight)
     }
-    private var quotaSummary: some View {
+    @ViewBuilder private var quotaSummary: some View {
+        if state.usageProvider == .dsh {
+            HStack(spacing: 6) {
+                Text("DSH")
+                Text(state.quota).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+            }.font(IslandChromeMetrics.font).foregroundStyle(.white)
+        } else {
+            percentageSummary
+        }
+    }
+    private var percentageSummary: some View {
         let title = Text(state.text("用量", "Usage")).fixedSize()
         let ring = IslandQuotaRing(remainingPercent: state.display?.remainingPercent).fixedSize()
         return ViewThatFits(in: .horizontal) {

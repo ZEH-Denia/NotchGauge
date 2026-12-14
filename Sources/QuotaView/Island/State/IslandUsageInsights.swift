@@ -69,10 +69,8 @@ struct IslandUsageSource: Equatable {
             }
             let current: Bool
             if case .current = state { current = true } else { current = false }
-            // DSH can switch between Magpie and a direct DeepSeek account.
-            // Only the live report identifies which backend produced these windows.
-            let isMagpie = report?.provider == "magpie"
-            let name = isMagpie ? "Magpie" : provider.quotaName
+            let isMagpie = provider == .magpie
+            let name = provider == .dsh ? "DSH" : provider.quotaName
             append(provider, windows, updatedAt: report?.updatedAt, key: report?.accounts.isEmpty == true ? report?.quotaAccountKey : nil,
                    current: current, name: name, supportsForecast: !isMagpie)
         }
@@ -367,6 +365,10 @@ final class IslandUsageInsights {
             let target = manualSelection ?? automaticSource(display, now: now, browsing: browsing)
             if selected != target { selected = target }
         }
+        projectSelection(into: &display, now: now)
+    }
+
+    func projectSelection(into display: inout CodexMultitaskDisplay, now: Date) {
         let source = source(for: selected) ?? .unavailable
         // Some presenters supply an explicit Codex percentage without the full
         // snapshot. Never apply it to any other agent or a failed/stale read.
@@ -454,7 +456,7 @@ extension IslandBoardState {
     func chooseUsageProvider(_ provider: IslandAgentProvider) {
         guard !showsReset, !resetTransitionInFlight, display?.privacyMode == false else { return }
         usageInsights.choose(provider)
-        if usageProvider != usageInsights.selected { usageProvider = usageInsights.selected }
+        applyUsageSelection()
         onChange?()
     }
 
@@ -468,7 +470,9 @@ extension IslandBoardState {
         if preferences.source == .fixed && source.provider != preferences.fixedProvider {
             lines.append(copy.text("固定来源未接入，暂时显示 Codex。", "Fixed source unavailable. Showing Codex for now."))
         }
-        if let window = source.summary(at: now, lowest: preferences.source == .lowest && usageInsights.manualSelection == nil) {
+        if let balance = officialBalance {
+            lines.append(balance)
+        } else if let window = source.summary(at: now, lowest: preferences.source == .lowest && usageInsights.manualSelection == nil) {
             lines.append("\(window.quotaTitle(copy: copy)) · \(window.remainingPercent)% · \(copy.quotaResetStatus(until: window.resetsAt, now: now))")
         } else {
             lines.append(copy.text("暂无当前额度", "No current quota"))

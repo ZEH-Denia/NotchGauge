@@ -722,7 +722,21 @@ final class IslandBoardState: ObservableObject {
     var quotaPercent: String {
         display?.remainingPercent.map { "\(min(100, max(0, $0)))%" } ?? "—"
     }
+    func applyUsageSelection() {
+        guard var value = display, !value.privacyMode else { return }
+        usageProvider = usageInsights.selected
+        usageInsights.projectSelection(into: &value, now: floatingUsageClock.now)
+        if display != value { display = value }
+    }
+
+    var officialBalance: String? {
+        guard usageProvider == .dsh, let display, !display.privacyMode,
+              case let .current(report) = display.agentQuotas[.dsh] else { return nil }
+        return report.balance
+    }
     var quota: String {
+        if let officialBalance { return officialBalance }
+        if usageProvider == .dsh { return "—" }
         let countdown = AppCopy(language: language).quotaCountdown(until: display?.quotaResetsAt, now: floatingUsageClock.now)
         return quotaPercent + " · " + countdown
     }

@@ -4524,10 +4524,20 @@
     "ko": "펼치기",
     "es": "Expandir"
   },
-  "Shows local Magpie quotas when DSH Desktop defaults to Magpie, or the DeepSeek API balance when it connects directly.": {
-    "ja": "DSH デスクトップ版の既定の接続先が Magpie の場合はローカルの利用枠を、DeepSeek に直接接続する場合は API 残高を表示します。",
-    "ko": "DSH 데스크톱의 기본 연결이 Magpie이면 로컬 Magpie 사용량을 표시합니다. DeepSeek에 직접 연결하면 API 잔액을 표시합니다.",
-    "es": "Muestra las cuotas de Magpie local si es la conexión predeterminada de DSH Desktop, o el saldo de la API si se conecta directamente a DeepSeek."
+  "Show Magpie": {
+    "ja": "Magpie を表示",
+    "ko": "Magpie 표시",
+    "es": "Mostrar Magpie"
+  },
+  "DSH balance": {
+    "ja": "DSH 公式残高",
+    "ko": "DSH 공식 잔액",
+    "es": "Saldo oficial de DSH"
+  },
+  "Reads the official DeepSeek balance using the local DSH login. A manually configured key takes priority.": {
+    "ja": "DSH のログインで DeepSeek 公式残高を取得します。手動設定したキーが優先されます。",
+    "ko": "DSH 로그인으로 DeepSeek 공식 잔액을 확인합니다. 수동 키가 우선합니다.",
+    "es": "Consulta el saldo oficial de DeepSeek con la sesión local de DSH. La clave manual tiene prioridad."
   },
   "Devin quota requires an organization and access credential in Manual configuration.": {
     "ja": "Devin の利用枠には、手動設定で組織とアクセス認証情報が必要です。",

@@ -141,6 +141,10 @@ struct IslandUsageBento: View {
     var insights: IslandUsageInsights? = nil
     var now: Date = Date()
     private var externalQuota: AgentQuotaState? { agentQuotas[provider.wrappedValue] }
+    private var hasStaleReport: Bool {
+        if case .stale = externalQuota { return true }
+        return false
+    }
     private var providers: [IslandAgentProvider] {
         [.codex] + (claudeUsage == nil ? [] : [.claudeCode]) + (antigravityUsage == nil ? [] : [.antigravity])
             + IslandAgentProvider.allCases.filter { agentQuotas[$0] != nil }
@@ -206,7 +210,9 @@ struct IslandUsageBento: View {
         } footer: {
                 IslandChromeFooter {
                     if let date = externalQuota != nil ? externalQuota?.report?.updatedAt : showsAntigravity ? antigravityUsage?.account?.updatedAt ?? antigravityUsage?.updatedAt : current?.lastUpdatedAt {
-                        let stale = insights?.source(for: provider.wrappedValue)?.isCurrent == false
+                        let stale = externalQuota != nil
+                            ? (hasStaleReport || !(0...IslandUsageHistory.maximumGap).contains(now.timeIntervalSince(date)))
+                            : insights?.source(for: provider.wrappedValue)?.isCurrent == false
                         Text(copy.quotaFreshness(date, now: now, stale: stale))
                             .help(text("更新于 ", "Updated ") + date.formatted(date: .abbreviated, time: .shortened))
                     } else { Text(text("等待数据", "Waiting for data")) }
@@ -430,36 +436,49 @@ struct IslandUsageBento: View {
                 .buttonStyle(IslandUtilityButtonStyle())
             }
             ForEach(providers, id: \.self) { value in
-                let selected = (providers.contains(provider.wrappedValue) ? provider.wrappedValue : .codex) == value
-                Button { provider.wrappedValue = value } label: {
-                    HStack(spacing: 6) {
-                        IslandUsageProviderIcon(provider: value)
-                        Text(quotaName(for: value)).font(IslandChromeMetrics.navigationFont).lineLimit(1)
-                    }
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.leading, IslandChromeMetrics.providerLeadingInset)
-                        .padding(.trailing, IslandChromeMetrics.providerTrailingInset)
-                        .frame(height: IslandChromeMetrics.buttonSize)
-                        .foregroundStyle(selected ? .white : secondary)
-                        .background {
-                            // Brand artwork stays above the glass compositor at full opacity.
-                            Color.clear
-                                .islandGlass(Capsule(), tint: selected ? .white.opacity(0.20) : .black.opacity(0.28))
-                                .allowsHitTesting(false)
-                        }
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: selected)
-                        .contentShape(Capsule())
-                }.buttonStyle(.plain)
-                    .help(sourceHint(value))
-                    .accessibilityLabel(quotaName(for: value))
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+                sourceButton(value)
             }
             Spacer(minLength: 0)
         }.accessibilityElement(children: .contain)
             .accessibilityLabel(text("用量来源", "Usage source"))
     }
 
+    private func sourceButton(_ value: IslandAgentProvider) -> some View {
+        let selected = (providers.contains(provider.wrappedValue) ? provider.wrappedValue : .codex) == value
+        let title = quotaName(for: value)
+        return Button {
+            provider.wrappedValue = value
+        } label: {
+            HStack(spacing: 6) {
+                IslandUsageProviderIcon(provider: value)
+                Text(title).font(IslandChromeMetrics.navigationFont).lineLimit(1)
+            }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.leading, IslandChromeMetrics.providerLeadingInset)
+                .padding(.trailing, IslandChromeMetrics.providerTrailingInset)
+                .frame(height: IslandChromeMetrics.buttonSize)
+                .foregroundStyle(selected ? .white : secondary)
+                .background {
+                    // Brand artwork stays above the glass compositor at full opacity.
+                    Color.clear
+                        .islandGlass(Capsule(), tint: selected ? .white.opacity(0.20) : .black.opacity(0.28))
+                        .allowsHitTesting(false)
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: selected)
+                .contentShape(Capsule())
+        }.buttonStyle(.plain)
+            .help(sourceHint(value))
+            .accessibilityLabel(title)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func sourceHint(_ provider: IslandAgentProvider) -> String {
+        if provider == .dsh {
+            let report = agentQuotas[.dsh]?.report
+            let title = quotaName(for: provider)
+            return [title, report?.balance, report?.updatedAt.formatted(date: .abbreviated, time: .shortened)]
+                .compactMap { $0 }.joined(separator: "\n")
+        }
         var lines = [quotaName(for: provider)]
         if let source = insights?.source(for: provider) {
             for window in source.windows {
@@ -475,12 +494,7 @@ struct IslandUsageBento: View {
     }
 
     private func quotaName(for provider: IslandAgentProvider) -> String {
-        guard provider == .dsh else { return provider.quotaName }
-        switch agentQuotas[provider]?.report?.provider {
-        case "magpie": return "Magpie"
-        case "deepseek": return provider.quotaName
-        default: return provider.displayName
-        }
+        provider == .dsh ? text("DSH 官方余额", "DSH balance") : provider.quotaName
     }
 
     @ViewBuilder private func externalQuotaRows(windows: [AgentQuotaReport.Window], balance: String?) -> some View {

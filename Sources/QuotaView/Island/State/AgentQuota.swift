@@ -7,6 +7,7 @@ extension IslandAgentProvider {
     var quotaSource: String? {
         switch self {
         case .dsh: "deepseek"
+        case .magpie: "magpie"
         case .kimiCode: "kimi"
         case .openCode: "opencodego"
         case .geminiCLI: "gemini"
@@ -134,6 +135,12 @@ final class AgentQuotaStore: ObservableObject {
             return .init(result: result, account: account)
          }) {
         self.preferences = preferences; self.defaults = defaults; self.island = island
+        // Preserve the old DSH sub-switch once. Later DSH changes never affect Magpie.
+        if defaults.object(forKey: "quota.read.magpie") == nil {
+            let previous = defaults.object(forKey: "quota.show.magpie") as? Bool
+            defaults.set(previous ?? (preferences.dshEnabled && defaults.bool(forKey: "quota.read.deepseek")),
+                         forKey: "quota.read.magpie")
+        }
         self.readQuota = read
     }
     func isEnabled(_ agent: IslandAgentProvider) -> Bool {
@@ -211,6 +218,7 @@ final class AgentQuotaStore: ObservableObject {
         case .copilotCLI: preferences.copilotCLIEnabled
         case .cursor: preferences.cursorEnabled
         case .dsh: preferences.dshEnabled
+        case .magpie: true
         case .openCode: preferences.openCodeEnabled
         case .kimiCode: preferences.kimiCodeEnabled
         case .devinDesktop: preferences.devinDesktopEnabled || preferences.devinCLIEnabled
