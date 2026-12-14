@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.7 正式版
+
+2026-12-14，DSH 和 Magpie 独立接入已发布至 GitHub Latest 与 Sparkle，并在本机安装正式版。正式版和开发版保留独立偏好。回滚入口为 `v1.1.6`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-117)
+
 ## NotchGauge 1.1.6 正式版
 
 2026-12-12 12:06（北京时间），[灵动岛工作流](docs/specs/island-1.1.6.md)随 1.1.6 发布至 GitHub Latest 与 Sparkle。本机已安装正式版，实测版保留独立身份。多显示器、辅助功能和实际交互体验由用户验收。回滚入口为 `v1.1.5`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-116)

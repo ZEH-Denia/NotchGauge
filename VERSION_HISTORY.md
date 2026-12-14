@@ -16,9 +16,21 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.1.6](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.6)，内部 384，2026-12-12 发布 | [1.1.5](#notchgauge-115) |
+| NotchGauge macOS | [1.1.7](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.7)，内部 385，2026-12-14 发布 | [1.1.6](#notchgauge-116) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.1.7
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.7)，标签 `v1.1.7`，内部 385，[源码提交](https://github.com/ZEH-Denia/NotchGauge/commit/e4bd542afc13f7bfa2b2d6925751d6c0e312bf80) `e4bd542afc13f7bfa2b2d6925751d6c0e312bf80`，2026-12-14 21:43（北京时间）发布。 |
+| 改动 | Magpie 与 DSH 独立启停和切换。支持 DSH 本机平台登录，按币种合计普通与赠送余额，任务页左上角显示所选官方余额。Magpie 不做预测。 |
+| 资产 | [Universal DMG](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.7/NotchGauge-v1.1.7-adhoc.dmg)，31,972,943 字节，SHA-256 `143162ae90624ee474baad42e1f38e09774d88754c71a5e2def433d46cdf2010` · [校验文件](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.7/NotchGauge-v1.1.7-adhoc.dmg.sha256) · [更新清单](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.7/appcast.xml) |
+| 验证 | 本机 Swift 测试 1,053 项，14 项按条件跳过、零失败。接口路径调整后 4 项定向复测通过。修正 Xcode 媒体框架输出后，签名和无签名构建均通过。[PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/49296331884)、[主分支 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/49297846206) 和 [隐私检查](https://github.com/ZEH-Denia/NotchGauge/actions/runs/49297845953) 通过。 |
+| 产物 | 核查 100 个包内文件和 10 个 Mach-O 文件。草稿及公开下载的三份资产与本地原件一致。公开下载已安装，保留 1.1.6 回滚副本。 |
+| 签名与更新 | 临时签名，无 Apple 公证。Sparkle 清单和 DMG 通过 EdDSA 验签。隔离客户端 384 检出 385，385 提示已是最新版本。未实测无人值守替换。 |
+| 兼容性 | macOS 14 或更新版本，arm64 和 x86_64。菜单栏快捷入口管理需要 macOS 27 或更新版本。回滚至 [1.1.6](#notchgauge-116)。 |
 
 ### NotchGauge 1.1.6
 

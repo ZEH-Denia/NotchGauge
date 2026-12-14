@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.7 正式版
+
+DSH 和 Magpie 各有独立的接入开关、排序、用量来源和刷新状态。选择 DSH 后任务页左上角显示官方余额。Magpie 仅展示实读额度，不参与预测。签名开发包自动嵌入音乐组件。[开发交接](../../HANDOFF.md#notchgauge-117-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-117)
+
 ## NotchGauge 1.1.6 正式版
 
 [灵动岛工作流](island-1.1.6.md)涵盖项目分组、本机历史、额度预算、提醒和用量页性能。GitHub 与 Sparkle 已同步发布，本机已安装。[开发交接](../../HANDOFF.md#notchgauge-116-正式版) · [版本历史](../../VERSION_HISTORY.md#notchgauge-116)
