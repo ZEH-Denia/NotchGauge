@@ -915,7 +915,8 @@ final class Island079ReleaseSmokeTests: XCTestCase {
             var display = IslandLiveStore().display(english: true, remaining: 80, enabled: true, privacy: false)
             display.islandMaterial = material
             let window = AgentQuotaReport.Window(title: "Daily", remaining: 60, resetsAt: nil)
-            display.agentQuotas[.dsh] = .current(AgentQuotaReport(provider: "magpie", windows: [window],
+            display.agentQuotas[.dsh] = .current(AgentQuotaReport(provider: "deepseek", windows: [], balance: "12 CNY", updatedAt: Date()))
+            display.agentQuotas[.magpie] = .current(AgentQuotaReport(provider: "magpie", windows: [window],
                                                                balance: nil, updatedAt: Date()))
             board.update(display, reduceMotion: false)
             board.openUsage()

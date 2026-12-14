@@ -33,7 +33,18 @@ struct AgentIntegrationSettings<Details: View>: View {
         devinDesktop = runtime.devinDesktop; devinCLI = runtime.devinCLI
     }
     var body: some View {
-        if let selected {
+        if selected == .magpie {
+            NativeSettingsCard {
+                NativeSettingsRow(title: copy.text("显示 Magpie", "Show Magpie"),
+                                  subtitle: connectionSummary(.magpie).description) {
+                    if quotas.isEnabled(.magpie) {
+                        Button(copy.text("重新检查", "Recheck")) { quotas.retry(.magpie) }
+                            .controlSize(.small).disabled(quotas.connectionState(.magpie) == .checking)
+                    }
+                    integrationToggle(.magpie)
+                }
+            }
+        } else if let selected {
             let enabled = integrationBinding(selected)
             let title = copy.text("启用接入", "Enable integration")
             NativeSettingsCard {
@@ -144,6 +155,7 @@ struct AgentIntegrationSettings<Details: View>: View {
     }
 
     private func connect(_ provider: IslandAgentProvider) {
+        if provider == .magpie { quotas.enable(true, for: .magpie); return }
         guard !isBusy(provider) else { return }
         let binding = integrationBinding(provider)
         let wasEnabled = binding.wrappedValue
@@ -408,6 +420,17 @@ struct AgentIntegrationSettings<Details: View>: View {
     }
 
     private func connectionSummary(_ provider: IslandAgentProvider) -> (description: String, health: ConnectionHealth) {
+        if provider == .magpie {
+            let state = quotaConnection(provider)
+            let health: ConnectionHealth
+            switch state {
+            case .disabled: health = .disabled
+            case .ready: health = .active
+            case .checking: health = .waiting
+            case .unavailable, .needsLogin: health = .attention
+            }
+            return (quotaConnectionText(state, copy: copy), health)
+        }
         let task = taskConnection(provider)
         guard integrationBinding(provider).wrappedValue else {
             if provider != .codex && task == .failed { return (task.label(copy), .attention) }
@@ -432,6 +455,7 @@ struct AgentIntegrationSettings<Details: View>: View {
         case .codex: $preferences.codexIntegrationEnabled
         case .claudeCode: $preferences.claudeCodeEnabled
         case .dsh: $preferences.dshEnabled
+        case .magpie: Binding(get: { quotas.isEnabled(.magpie) }, set: { quotas.enable($0, for: .magpie) })
         case .kimiCode: $preferences.kimiCodeEnabled
         case .cursor: $preferences.cursorEnabled
         case .geminiCLI: $preferences.geminiCLIEnabled
@@ -496,7 +520,7 @@ struct AgentIntegrationSettings<Details: View>: View {
         case .copilotCLI: copilotCLI
         case .devinDesktop: devinDesktop
         case .devinCLI: devinCLI
-        case .codex, .claudeCode: nil
+        case .codex, .claudeCode, .magpie: nil
         }
     }
     private func failureMessage(_ failure: NativeAgentInstaller.Failure?) -> String {
@@ -813,7 +837,7 @@ private struct AgentQuotaSettings: View {
     private var loginHint: String {
         switch provider {
         case .dsh:
-            copy.text("DSH 桌面版默认使用 Magpie 时，显示本机 Magpie 的额度。直连 DeepSeek 时，读取对应的 API 余额。", "Shows local Magpie quotas when DSH Desktop defaults to Magpie, or the DeepSeek API balance when it connects directly.")
+            copy.text("使用 DSH 本机登录读取 DeepSeek 官方余额。手动配置的密钥优先。", "Reads the official DeepSeek balance using the local DSH login. A manually configured key takes priority.")
         case .devinCLI, .devinDesktop:
             copy.text("Devin 额度需要组织与访问凭据，请在手动配置中填写。", "Devin quota requires an organization and access credential in Manual configuration.")
         case .kimiCode:

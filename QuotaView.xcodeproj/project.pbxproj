@@ -850,6 +850,7 @@
 				R10000000000000000000001 /* Resources */,
 				D20000000000000000000002 /* Embed App Extensions */,
 				D20000000000000000000003 /* Embed Helpers */,
+				B23000000000000000000001 /* Embed Debug Media Adapter */,
 			);
 			buildRules = (
 			);
@@ -1059,6 +1060,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B23000000000000000000001 /* Embed Debug Media Adapter */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/scripts/embed-debug-media.sh",
+				"$(SRCROOT)/scripts/build-media-adapter.sh",
+			);
+			name = "Embed Debug Media Adapter";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mediaremote-adapter.pl",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/MediaRemoteAdapter-LICENSE.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/zsh;
+			shellScript = "/bin/zsh \"$SRCROOT/scripts/embed-debug-media.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		S10000000000000000000001 /* Sources */ = {

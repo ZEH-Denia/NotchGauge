@@ -257,9 +257,12 @@ final class IslandUsageInsightsTests: XCTestCase {
             var report = AgentQuotaReport(provider: backend, windows: grouped ? [] : windows, balance: nil, updatedAt: now,
                 accounts: grouped ? [.init(name: "Example", windows: windows, balance: nil)] : [])
             report.quotaAccountKey = "same-key"
-            display.agentQuotas = [.dsh: .current(report)]
+            preferences.fixedProvider = backend == "magpie" ? .magpie : .dsh
+            let official = AgentQuotaReport(provider: "deepseek", windows: [], balance: "12 CNY", updatedAt: now)
+            display.agentQuotas = [.dsh: .current(backend == "magpie" ? official : report)]
+            if backend == "magpie" { display.agentQuotas[.magpie] = .current(report) }
             insights.update(&display, now: now, snoozed: false, browsing: false, resetting: false)
-            return try XCTUnwrap(insights.source(for: .dsh))
+            return try XCTUnwrap(insights.source(for: preferences.fixedProvider))
         }
 
         let grouped = try read("magpie", 68, 0, grouped: true)
