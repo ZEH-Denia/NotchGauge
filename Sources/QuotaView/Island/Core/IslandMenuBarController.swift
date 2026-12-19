@@ -52,7 +52,7 @@ enum SystemMenuBar {
     struct Owner: Codable, Equatable {
         let bundleID: String
         let name: String
-        let settingsNames: [String]
+        var settingsNames: [String]
         var itemCount: Int
 
         @MainActor var appIcon: NSImage? {
@@ -73,9 +73,11 @@ enum SystemMenuBar {
         private(set) var visible: [Item] = []
         private(set) var overflow: [Item] = []
         let canExpandOverflow: Bool
+        let overflowExpanded: Bool
 
-        init(items: [Item] = [], canExpandOverflow: Bool = false) {
+        init(items: [Item] = [], canExpandOverflow: Bool = false, overflowExpanded: Bool = false) {
             self.canExpandOverflow = canExpandOverflow
+            self.overflowExpanded = overflowExpanded
             let counts = Dictionary(grouping: items, by: \.owner.bundleID).mapValues(\.count)
             for var item in items {
                 item.owner.itemCount = counts[item.owner.bundleID, default: 1]
@@ -131,37 +133,37 @@ enum SystemMenuBar {
 
     private static let settingsID = "com.apple.systempreferences"
     private static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
-    static let settingsTitles = SettingsTitles(bundle: Bundle(path: "/System/Library/ExtensionKit/Extensions/ControlCenterSettings.appex"))
-    private static let overflowID = "menu-bar-overflow-indicator"
+    nonisolated static let settingsTitles = SettingsTitles(bundle: Bundle(path: "/System/Library/ExtensionKit/Extensions/ControlCenterSettings.appex"))
+    nonisolated private static let overflowID = "menu-bar-overflow-indicator"
 
-    static func value<T>(_ element: AXUIElement, _ key: String, as type: T.Type = T.self) -> T? {
+    nonisolated static func value<T>(_ element: AXUIElement, _ key: String, as type: T.Type = T.self) -> T? {
         AXUIElementSetMessagingTimeout(element, 0.25)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success else { return nil }
         return value as? T
     }
 
-    static func children(_ element: AXUIElement) -> [AXUIElement] {
+    nonisolated static func children(_ element: AXUIElement) -> [AXUIElement] {
         value(element, kAXChildrenAttribute) ?? []
     }
 
-    private static func tree(_ root: AXUIElement, depth: Int = 12) -> [AXUIElement] {
+    nonisolated private static func tree(_ root: AXUIElement, depth: Int = 12) -> [AXUIElement] {
         guard depth > 0 else { return [root] }
         return [root] + children(root).flatMap { tree($0, depth: depth - 1) }
     }
 
-    private static func process(_ app: NSRunningApplication) -> AXUIElement {
+    nonisolated private static func process(_ app: NSRunningApplication) -> AXUIElement {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.25)
         return element
     }
 
-    private static func pid(_ element: AXUIElement) -> pid_t? {
+    nonisolated private static func pid(_ element: AXUIElement) -> pid_t? {
         var pid: pid_t = 0
         return AXUIElementGetPid(element, &pid) == .success ? pid : nil
     }
 
-    static func rect(_ element: AXUIElement) -> CGRect? {
+    nonisolated static func rect(_ element: AXUIElement) -> CGRect? {
         guard let position: AXValue = value(element, kAXPositionAttribute),
               let size: AXValue = value(element, kAXSizeAttribute) else { return nil }
         var point = CGPoint.zero
@@ -171,11 +173,11 @@ enum SystemMenuBar {
         return CGRect(origin: point, size: dimensions)
     }
 
-    private static var agent: NSRunningApplication? {
+    nonisolated private static var agent: NSRunningApplication? {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.MenuBarAgent").first
     }
 
-    private static func bar(on display: CGRect) -> AXUIElement? {
+    nonisolated private static func bar(on display: CGRect) -> AXUIElement? {
         guard let agent, let windows: [AXUIElement] = value(process(agent), kAXWindowsAttribute) else { return nil }
         return windows.first {
             guard let bounds = rect($0) else { return false }
@@ -194,7 +196,66 @@ enum SystemMenuBar {
         return AXUIElementPerformAction(icon, kAXPressAction as CFString) == .success
     }
 
-    static func itemSnapshot(on display: CGRect) -> ItemSnapshot {
+    // AXPress may return success before the menu bar is ready, or without
+    // changing state. Only treat the expanded identifier as confirmation.
+    static func revealOverflow(on display: CGRect) async -> Bool {
+        func expanded() async -> Bool {
+            for _ in 0..<6 {
+                if overflow(on: display, expanded: true) != nil { return true }
+                if Task.isCancelled { break }
+                try? await Task.sleep(for: .milliseconds(65))
+            }
+            return false
+        }
+        guard let original = overflow(on: display, expanded: false), let frame = rect(original) else { return false }
+        _ = AXUIElementPerformAction(original, kAXPressAction as CFString)
+        if await expanded() { return true }
+
+        // Target the agent alone, with a stable button under the event point.
+        // Do not warp the pointer or post a desktop-wide click.
+        guard !Task.isCancelled, let agent, CGPreflightPostEventAccess(),
+              !CGEventSource.buttonState(.combinedSessionState, button: .left),
+              CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskAlternate, .maskShift, .maskControl]).isEmpty,
+              let control = overflow(on: display, expanded: false), rect(control) == frame,
+              display.contains(frame), !frame.isEmpty, frame.width <= 80, frame.height <= 65,
+              abs(frame.minY - display.minY) < 12 else { return false }
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard let source = CGEventSource(stateID: .combinedSessionState),
+              let down = CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: center, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: center, mouseButton: .left) else { return false }
+        for event in [down, up] {
+            event.setIntegerValueField(.mouseEventClickState, value: 1)
+            event.postToPid(agent.processIdentifier)
+        }
+        return await expanded()
+    }
+
+    // Serialize slow AX reads off the UI thread. The snapshot holds read-only
+    // observations; each user action resolves targets again before writing.
+    private actor Reader {
+        func snapshot(_ display: CGRect) -> ItemSnapshot {
+            guard !Task.isCancelled else { return ItemSnapshot() }
+            return itemSnapshot(on: display)
+        }
+
+        func scan(_ sheet: AXUIElement) -> [AXUIElement] {
+            tree(sheet).filter { (value($0, kAXSubroleAttribute) as String?) == "AXSwitch" }
+        }
+
+        func labels(_ switches: [AXUIElement]) -> [String] { switches.map(name) }
+        func controls(_ root: AXUIElement) -> AXUIElement? { controlsSheet(in: root) }
+        func findButton(_ window: AXUIElement, names: Set<String>) -> AXUIElement? {
+            button(in: window, names: names)
+        }
+    }
+
+    private static let reader = Reader()
+
+    static func readSnapshot(on display: CGRect) async -> ItemSnapshot {
+        await reader.snapshot(display)
+    }
+
+    nonisolated static func itemSnapshot(on display: CGRect) -> ItemSnapshot {
         guard let agent, let window = bar(on: display) else { return ItemSnapshot() }
         let groups = children(window)
         let overflowControl = groups.first { (value($0, kAXIdentifierAttribute) as String?) == overflowID }
@@ -223,7 +284,10 @@ enum SystemMenuBar {
             return Item(owner: Owner(bundleID: bundleID, name: name, settingsNames: variants, itemCount: 1),
                         frame: frame, element: element, isVisible: isVisible)
         }.sorted { $0.frame.minX < $1.frame.minX }
-        return ItemSnapshot(items: items, canExpandOverflow: overflowControl != nil)
+        let expanded = overflowControl == nil && groups.contains {
+            (value($0, kAXIdentifierAttribute) as String?) == overflowID + "-expanded"
+        }
+        return ItemSnapshot(items: items, canExpandOverflow: overflowControl != nil, overflowExpanded: expanded)
     }
 
     private static func extras(_ app: NSRunningApplication) -> [AXUIElement] {
@@ -328,7 +392,7 @@ enum SystemMenuBar {
         for attempt in 0..<14 {
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: owner.bundleID)
             guard apps.count == 1, let app = apps.first else { return .unavailable }
-            let drawn = itemSnapshot(on: display).visible.filter { $0.owner.bundleID == owner.bundleID }
+            let drawn = await readSnapshot(on: display).visible.filter { $0.owner.bundleID == owner.bundleID }
             guard drawn.count == owner.itemCount, drawn.indices.contains(index) else {
                 if attempt == 4 { expandedHere = drawOverflow(on: display) }
                 try? await Task.sleep(for: .milliseconds(125))
@@ -403,7 +467,7 @@ enum SystemMenuBar {
 
     static func move(_ item: Item, past target: Item, direction: Int, display: CGRect) async -> Bool {
         guard CGPreflightPostEventAccess(), item.owner.bundleID != target.owner.bundleID else { return false }
-        let items = itemSnapshot(on: display).visible
+        let items = await readSnapshot(on: display).visible
         let sources = items.filter { $0.owner.bundleID == item.owner.bundleID }
         let targets = items.filter { $0.owner.bundleID == target.owner.bundleID }
         guard sources.count == 1, targets.count == 1, let source = sources.first, let neighbor = targets.first,
@@ -412,7 +476,7 @@ enum SystemMenuBar {
         guard await postDrag(from: CGPoint(x: source.frame.midX, y: source.frame.midY), to: point) else { return false }
         for _ in 0..<10 {
             try? await Task.sleep(for: .milliseconds(100))
-            let current = itemSnapshot(on: display).visible
+            let current = await readSnapshot(on: display).visible
             guard let a = current.firstIndex(where: { $0.owner.bundleID == source.owner.bundleID }),
                   let b = current.firstIndex(where: { $0.owner.bundleID == neighbor.owner.bundleID }) else { continue }
             if direction == -1 ? a < b : a > b { return true }
@@ -485,24 +549,34 @@ enum SystemMenuBar {
         _ allowed: Bool, for owner: Owner, closeOpenedWindow: Bool = false,
         allowSettingsNavigation: Bool = true, beforeChange: () -> Void = {}
     ) async -> VisibilityResult {
-        let front = NSWorkspace.shared.frontmostApplication
+        await withControls(closeOpenedWindow: closeOpenedWindow, allowSettingsNavigation: allowSettingsNavigation) {
+            await $0.set(allowed, for: owner, beforeChange: beforeChange)
+        }
+    }
+
+    static func withControls(closeOpenedWindow: Bool, allowSettingsNavigation: Bool,
+                             perform: (SwitchPanel) async -> VisibilityResult) async -> VisibilityResult {
+        guard AXIsProcessTrusted(), !Task.isCancelled else { return .unavailable }
         let before = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first
         let existingWindows = before.flatMap { value(process($0), kAXWindowsAttribute, as: [AXUIElement].self) }
         let canCloseWindow = closeOpenedWindow && (before == nil || (existingWindows?.isEmpty == true && before?.isActive == false))
         var ownedWindow: AXUIElement?
         var openedSheet = false
         var attemptedSheet = false
-        let existingSheet = before.flatMap { controlsSheet(in: process($0)) }
+        if !allowSettingsNavigation && !MenuBarManagementPolicy.canNavigateSettings(
+            hasExistingApp: before != nil, windowCount: existingWindows?.count,
+            isActive: before?.isActive == true, userConfirmed: false) { return .settingsInUse }
+        let existingSheet: AXUIElement?
+        if let before { existingSheet = await reader.controls(process(before)) }
+        else { existingSheet = nil }
         if existingSheet == nil, existingWindows?.contains(where: { !sheets(in: $0).isEmpty }) == true {
-            return allowSettingsNavigation ? .unavailable : .settingsInUse
+            return .settingsInUse
         }
-        let atMenuBar = existingSheet != nil || existingWindows?.contains {
-            button(in: $0, names: settingsTitles.open) != nil
-        } == true
+        var atMenuBar = existingSheet != nil
+        if !atMenuBar, let window = existingWindows?.first {
+            atMenuBar = await reader.findButton(window, names: settingsTitles.open) != nil
+        }
         if !atMenuBar {
-            guard MenuBarManagementPolicy.canNavigateSettings(hasExistingApp: before != nil,
-                windowCount: existingWindows?.count, isActive: before?.isActive == true,
-                userConfirmed: allowSettingsNavigation) else { return .settingsInUse }
             let workspace = NSWorkspace.shared
             guard let appURL = workspace.urlForApplication(withBundleIdentifier: settingsID) else { return .unavailable }
             let configuration = NSWorkspace.OpenConfiguration()
@@ -513,23 +587,27 @@ enum SystemMenuBar {
                 return .unavailable
             }
         }
-        defer {
-            if front?.bundleIdentifier != settingsID,
-               NSWorkspace.shared.frontmostApplication?.bundleIdentifier == settingsID { _ = front?.activate() }
-        }
-
+        // Never activate a previous app or dismiss a pane taken over by the user.
+        var sessionSheet: AXUIElement?
         var result = VisibilityResult.unavailable
         for _ in 0..<30 {
             if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first {
                 let ax = process(settings)
                 let windows = settingsWindows(ax)
-                if canCloseWindow, windows.count == 1 { ownedWindow = windows.first }
-                if let sheet = controlsSheet(in: ax) {
-                    result = await setSwitch(in: sheet, names: owner.settingsNames, allowed: allowed, beforeChange: beforeChange)
+                if Task.isCancelled || (!allowSettingsNavigation && (settings.isActive || windows.count > 1)) {
+                    result = .settingsInUse
+                    break
+                }
+                if canCloseWindow, windows.count == 1, ownedWindow == nil { ownedWindow = windows.first }
+                if let sheet = await reader.controls(ax) {
+                    sessionSheet = sheet
+                    let panel = SwitchPanel(settings: settings, sheet: sheet, protectFocus: !allowSettingsNavigation)
+                    result = await perform(panel)
                     break
                 }
                 if !attemptedSheet, let window = windows.first,
-                   let control = button(in: window, names: settingsTitles.open) {
+                   let control = await reader.findButton(window, names: settingsTitles.open),
+                   allowSettingsNavigation || !settings.isActive {
                     attemptedSheet = true
                     let result = AXUIElementPerformAction(control, kAXPressAction as CFString)
                     openedSheet = result == .success || result == .cannotComplete
@@ -537,15 +615,19 @@ enum SystemMenuBar {
             }
             try? await Task.sleep(for: .milliseconds(150))
         }
-        if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first {
-            if openedSheet, let sheet = controlsSheet(in: process(settings)),
-               let close = button(in: sheet, names: settingsTitles.close) {
+        if let settings = NSRunningApplication.runningApplications(withBundleIdentifier: settingsID).first,
+           !settings.isActive || allowSettingsNavigation {
+            if openedSheet, let sheet = await reader.controls(process(settings)),
+               sessionSheet.map({ CFEqual($0, sheet) }) ?? true,
+               let close = await reader.findButton(sheet, names: settingsTitles.close),
+               allowSettingsNavigation || !settings.isActive {
                 AXUIElementPerformAction(close, kAXPressAction as CFString)
             }
             if let ownedWindow {
                 for _ in 0..<8 {
                     guard !settings.isActive else { break }
                     if sheets(in: ownedWindow).isEmpty,
+                       await reader.findButton(ownedWindow, names: settingsTitles.open) != nil, !settings.isActive,
                        let close: AXUIElement = value(ownedWindow, kAXCloseButtonAttribute) {
                         AXUIElementPerformAction(close, kAXPressAction as CFString)
                         break
@@ -557,19 +639,19 @@ enum SystemMenuBar {
         return result
     }
 
-    private static func settingsWindows(_ root: AXUIElement) -> [AXUIElement] { value(root, kAXWindowsAttribute) ?? [] }
-    private static func sheets(in root: AXUIElement) -> [AXUIElement] {
+    nonisolated private static func settingsWindows(_ root: AXUIElement) -> [AXUIElement] { value(root, kAXWindowsAttribute) ?? [] }
+    nonisolated private static func sheets(in root: AXUIElement) -> [AXUIElement] {
         children(root).filter { (value($0, kAXRoleAttribute) as String?) == kAXSheetRole }
     }
 
-    private static func name(_ element: AXUIElement) -> String {
+    nonisolated private static func name(_ element: AXUIElement) -> String {
         if let title: String = value(element, kAXTitleAttribute), !title.isEmpty { return title }
         if let description: String = value(element, kAXDescriptionAttribute), !description.isEmpty { return description }
         let label: AXUIElement? = value(element, kAXTitleUIElementAttribute)
         return label.flatMap { value($0, kAXValueAttribute) as String? } ?? ""
     }
 
-    private static func controlsSheet(in root: AXUIElement) -> AXUIElement? {
+    nonisolated private static func controlsSheet(in root: AXUIElement) -> AXUIElement? {
         let matches = settingsWindows(root).flatMap { sheets(in: $0) }.filter { sheet in
             tree(sheet).contains { entry in
                 (value(entry, kAXRoleAttribute) as String?) == kAXHeadingRole
@@ -579,42 +661,203 @@ enum SystemMenuBar {
         return matches.count == 1 ? matches.first : nil
     }
 
-    private static func button(in root: AXUIElement, names: Set<String>) -> AXUIElement? {
+    nonisolated private static func button(in root: AXUIElement, names: Set<String>) -> AXUIElement? {
         let matches = tree(root).filter { element in
             (value(element, kAXRoleAttribute) as String?) == kAXButtonRole && names.contains(name(element))
         }
         return matches.count == 1 ? matches.first : nil
     }
 
-    private static func setSwitch(in sheet: AXUIElement, names: [String], allowed: Bool,
-                                  beforeChange: () -> Void) async -> VisibilityResult {
-        let switches = tree(sheet).filter { (value($0, kAXSubroleAttribute) as String?) == "AXSwitch" }
-        let labels = switches.map(name)
-        guard let index = MenuBarManagementPolicy.switchIndex(names: labels, appNames: names),
-              let current: NSNumber = value(switches[index], kAXValueAttribute) else { return .unavailable }
-        let control = switches[index]
-        if current.boolValue == allowed { return .unchanged }
-        beforeChange()
-        let result = AXUIElementPerformAction(control, kAXPressAction as CFString)
-        guard result == .success || result == .cannotComplete else { return .unavailable }
-        for _ in 0..<10 {
-            if (value(control, kAXValueAttribute) as NSNumber?)?.boolValue == allowed { return .changed }
-            try? await Task.sleep(for: .milliseconds(100))
+    @MainActor
+    final class SwitchPanel {
+        private let settings: NSRunningApplication
+        private let sheet: AXUIElement
+        private let protectFocus: Bool
+        private var switches: [AXUIElement] = []
+        private var labels: [String] = []
+
+        init(settings: NSRunningApplication, sheet: AXUIElement, protectFocus: Bool) {
+            self.settings = settings
+            self.sheet = sheet
+            self.protectFocus = protectFocus
         }
-        return .unconfirmed
+
+        private var usable: Bool {
+            !Task.isCancelled && !settings.isTerminated && (!protectFocus || !settings.isActive)
+                && settingsWindows(process(settings)).contains { window in
+                    sheets(in: window).contains { CFEqual($0, sheet) }
+                }
+        }
+
+        func set(_ allowed: Bool, for owner: Owner, beforeChange: () -> Void = {}) async -> VisibilityResult {
+            // Reuse a single sheet, but refresh detached controls and validate
+            // their labels immediately before each write.
+            for attempt in 0...1 {
+                guard usable else { return .settingsInUse }
+                if switches.isEmpty || attempt > 0 {
+                    switches = await reader.scan(sheet)
+                    labels = await reader.labels(switches)
+                }
+                guard let index = MenuBarManagementPolicy.switchIndex(names: labels, appNames: owner.settingsNames),
+                      name(switches[index]) == labels[index],
+                      let current: NSNumber = value(switches[index], kAXValueAttribute) else { continue }
+                guard usable else { return .settingsInUse }
+                if current.boolValue == allowed { return .unchanged }
+                beforeChange()
+                let control = switches[index]
+                let result = AXUIElementPerformAction(control, kAXPressAction as CFString)
+                guard result == .success || result == .cannotComplete else { return .unavailable }
+                for _ in 0..<10 {
+                    if (value(control, kAXValueAttribute) as NSNumber?)?.boolValue == allowed { return .changed }
+                    guard !Task.isCancelled else { break }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                return .unconfirmed
+            }
+            return .unavailable
+        }
     }
+}
+
+// A switch may succeed before its caller returns. Store the requested change
+// first, then checkpoint only confirmed results. A missing icon alone is never
+// proof that macOS has hidden it.
+struct MenuBarChange: Codable, Equatable, Identifiable {
+    enum Kind: String, Codable {
+        case hide, resume, pause, restore, otherVersion, resumeOther
+        var showsIcon: Bool { self == .pause || self == .restore || self == .otherVersion }
+    }
+    enum Failure: String, Codable { case interrupted, busy, unavailable, unconfirmed }
+    let owner: SystemMenuBar.Owner
+    let kind: Kind
+    var failure: Failure = .interrupted
+    // Persisted before pressing an off switch, so a crash followed by an
+    // "already on" result cannot erase the original system state.
+    var wasHidden: Bool?
+    var id: String { owner.bundleID }
+}
+
+struct MenuBarPosition: Codable, Equatable {
+    let screen: String
+    let left: String?
+    let right: String?
+    // In a batch the immediate neighbor may be absent or still launching.
+    // Store only a small set of adjacent app identifiers, never coordinates.
+    let earlier: [String]?
+    let later: [String]?
+
+    init?(screen: String, id: String, order: [String]) {
+        guard !screen.isEmpty, let i = order.firstIndex(of: id),
+              order.lastIndex(of: id) == i else { return nil }
+        self.screen = screen
+        left = i > 0 ? order[i - 1] : nil
+        right = i + 1 < order.count ? order[i + 1] : nil
+        if left == nil && right == nil { return nil }
+        earlier = Array(order[..<i].reversed().dropFirst().prefix(3))
+        later = Array(order[(i + 1)...].dropFirst().prefix(3))
+    }
+
+    enum Check: Equatable {
+        case matches, unknown, misplaced(neighbor: String, direction: Int)
+    }
+
+    func check(screen: String, id: String, order: [String]) -> Check {
+        func unique(_ key: String?) -> Int? {
+            guard let key, let index = order.firstIndex(of: key), order.lastIndex(of: key) == index else { return nil }
+            return index
+        }
+        guard screen == self.screen, let current = unique(id) else { return .unknown }
+        let lower = unique(left) ?? earlier?.compactMap { unique($0) }.first
+        let upper = unique(right) ?? later?.compactMap { unique($0) }.first
+        // Don't undo a user's reorder or guess when both anchors have gone away.
+        if let lower, let upper, lower >= upper { return .unknown }
+        if let lower, current < lower { return .misplaced(neighbor: order[lower], direction: 1) }
+        if let upper, current > upper { return .misplaced(neighbor: order[upper], direction: -1) }
+        return lower == nil && upper == nil ? .unknown : .matches
+    }
+}
+
+struct MenuBarRecord: Codable, Equatable {
+    typealias Owner = SystemMenuBar.Owner
+    var enabled = true
+    var hidden: [Owner] = []
+    var paused: [Owner] = []
+    // Optional fields preserve the pre-388 recovery journal. Neither list is
+    // exported into the other installation's shortcut preferences.
+    var pausedOther: [Owner]?
+    var visibleLocal: [Owner]?
+    var resumeOwners: [Owner] { Self.unique(paused + (pausedOther ?? [])) }
+    var pending: [MenuBarChange] = []
+    var verifying: [Owner] = []
+    var positions: [String: MenuBarPosition] = [:]
+
+    var showingSwitch: Bool {
+        enabled || !hidden.isEmpty || pending.contains { $0.kind == .pause || $0.kind == .otherVersion }
+    }
+
+    static func unique(_ owners: [Owner]) -> [Owner] {
+        var seen = Set<String>()
+        return owners.filter { !$0.bundleID.isEmpty && $0.itemCount > 0 && seen.insert($0.bundleID).inserted }
+    }
+
+    func foreign(_ owners: [Owner]) -> [Owner] {
+        // An app paused in this build can subsequently be hidden by the other.
+        // Never overwrite our paused selection when restoring it for that build.
+        let local = Set((hidden + verifying).map(\.bundleID))
+        return Self.unique(owners).filter { !local.contains($0.bundleID) }
+    }
+
+    func changes(enabling: Bool, other: [Owner]) -> [MenuBarChange] {
+        if enabling {
+            let localIDs = Set(paused.map(\.bundleID))
+            return resumeOwners.map { MenuBarChange(owner: $0, kind: localIDs.contains($0.bundleID) ? .resume : .resumeOther) }
+        }
+        let uncertain = pending.filter { !$0.kind.showsIcon && ($0.failure == .interrupted || $0.failure == .unconfirmed) }
+        let locals = Self.unique(hidden + uncertain.filter { $0.kind != .resumeOther }.map(\.owner))
+        let leftover = pending.filter { $0.kind == .otherVersion || $0.kind == .resumeOther }.map(\.owner)
+        let remaining = foreign(other + leftover).filter { peer in !locals.contains { $0.bundleID == peer.bundleID } }
+        return locals.map { MenuBarChange(owner: $0, kind: .pause) }
+            + remaining.map { MenuBarChange(owner: $0, kind: .otherVersion) }
+    }
+
+    mutating func confirmed(_ job: MenuBarChange) {
+        pending.removeAll { $0.id == job.id }
+        verifying.removeAll { $0.bundleID == job.id }
+        hidden.removeAll { $0.bundleID == job.id }
+        if job.kind != .otherVersion {
+            paused.removeAll { $0.bundleID == job.id }
+            pausedOther?.removeAll { $0.bundleID == job.id }
+            visibleLocal?.removeAll { $0.bundleID == job.id }
+        }
+        if job.kind.showsIcon {
+            if job.kind == .pause {
+                if job.wasHidden == true { paused.append(job.owner) }
+                else { visibleLocal = Self.unique((visibleLocal ?? []) + [job.owner]) }
+            }
+            if job.kind == .otherVersion && job.wasHidden == true && !paused.contains(where: { $0.bundleID == job.id }) {
+                pausedOther = Self.unique((pausedOther ?? []) + [job.owner])
+            }
+            verifying.append(job.owner)
+        } else if job.kind != .resumeOther {
+            hidden.append(job.owner)
+        }
+    }
+
 }
 
 @MainActor
 final class IslandMenuBarController: ObservableObject {
     enum Action {
-        case grant, systemSettings, showOverflow
+        case grant, systemSettings, showOverflow, setHiding(Bool)
+        case retry(MenuBarChange), verify, reposition(SystemMenuBar.Owner), acceptPosition(String)
+        case recoverOther, cancelChange(MenuBarChange)
         case hide(SystemMenuBar.Owner), show(SystemMenuBar.Owner), open(SystemMenuBar.Owner, Int)
         case move(SystemMenuBar.Item, SystemMenuBar.Item, Int)
     }
 
     struct AppRow: Identifiable {
-        let owner: SystemMenuBar.Owner
+        let item: SystemMenuBar.Item
+        var owner: SystemMenuBar.Owner { item.owner }
         let moveLeft: Action?
         let moveRight: Action?
 
@@ -627,11 +870,22 @@ final class IslandMenuBarController: ObservableObject {
         var canExpandOverflow = false
     }
 
+    private let pausedKey = "menuBarManagement.pausedApps"
+    private let enabledKey = "menuBarManagement.hidingEnabled"
+    private let recordKey = "menuBarManagement.recovery.v1"
+    @Published private(set) var record = MenuBarRecord()
+    @Published private(set) var progress: (completed: Int, total: Int)?
+    @Published private(set) var otherVersion: [SystemMenuBar.Owner] = []
+    enum Placement: Equatable { case waiting, overflow, unknown, misplaced }
+    @Published private(set) var placement: [String: Placement] = [:]
+    private var openedOverflowOn: String?
+    var hidingEnabled: Bool { record.showingSwitch }
+    var hidden: [SystemMenuBar.Owner] { record.hidden }
+    private var otherDefaults: UserDefaults?
     private let hiddenKey = "menuBarManagement.hiddenApps"
     private let revealedKey = "menuBarManagement.temporarilyShown"
     private let preferences: AppPreferences
     private let defaults: UserDefaults
-    @Published private(set) var hidden: [SystemMenuBar.Owner] = []
     @Published private(set) var temporarilyShown: Set<String> = []
     @Published private(set) var working = false
     @Published private(set) var openingShortcut: String?
@@ -640,28 +894,60 @@ final class IslandMenuBarController: ObservableObject {
 
     init(preferences: AppPreferences, defaults: UserDefaults = .standard,
          bundleIdentifier: String? = Bundle.main.bundleIdentifier,
-         developmentDefaults: () -> UserDefaults? = {
+         distributionDefaults: () -> UserDefaults? = {
+             UserDefaults(suiteName: ActivityChannelIdentity.distributionBundleIdentifier)
+         }, developmentDefaults: () -> UserDefaults? = {
              UserDefaults(suiteName: ActivityChannelIdentity.developmentBundleIdentifier)
          }) {
         self.preferences = preferences
         self.defaults = defaults
-        if let data = defaults.data(forKey: hiddenKey) {
-            hidden = (try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data)) ?? []
-        } else if defaults.object(forKey: hiddenKey) == nil,
-                  bundleIdentifier == ActivityChannelIdentity.distributionBundleIdentifier,
-                  let data = developmentDefaults()?.data(forKey: hiddenKey),
-                  let previous = try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data) {
-            hidden = previous
-            defaults.set(data, forKey: hiddenKey)
+        if bundleIdentifier == ActivityChannelIdentity.distributionBundleIdentifier {
+            otherDefaults = developmentDefaults()
+        } else if bundleIdentifier == ActivityChannelIdentity.developmentBundleIdentifier {
+            otherDefaults = distributionDefaults()
         }
-        temporarilyShown = Set(defaults.stringArray(forKey: revealedKey) ?? [])
+        if let data = defaults.data(forKey: recordKey),
+           let saved = try? JSONDecoder().decode(MenuBarRecord.self, from: data) {
+            record = saved
+        } else {
+            if defaults.object(forKey: hiddenKey) == nil,
+               bundleIdentifier == ActivityChannelIdentity.distributionBundleIdentifier,
+               let data = otherDefaults?.data(forKey: hiddenKey),
+               (try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data)) != nil {
+                defaults.set(data, forKey: hiddenKey)
+            }
+            record.hidden = owners(in: defaults, key: hiddenKey)
+            let active = Set(hidden.map(\.bundleID))
+            record.paused = owners(in: defaults, key: pausedKey).filter { !active.contains($0.bundleID) }
+            record.enabled = !hidden.isEmpty || (defaults.object(forKey: enabledKey) as? Bool ?? true)
+        }
+        temporarilyShown = Set(defaults.stringArray(forKey: revealedKey) ?? []).intersection(hidden.map(\.bundleID))
+        otherVersion = record.foreign(owners(in: otherDefaults, key: hiddenKey))
+    }
+
+    private func owners(in domain: UserDefaults?, key: String) -> [SystemMenuBar.Owner] {
+        guard let data = domain?.data(forKey: key),
+              let list = try? JSONDecoder().decode([SystemMenuBar.Owner].self, from: data) else { return [] }
+        return MenuBarRecord.unique(list)
+    }
+
+    private func persist(_ value: MenuBarRecord) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        defaults.set(data, forKey: recordKey)
+        // Older builds and the other installation read only these compatibility keys.
+        defaults.set(try? JSONEncoder().encode(value.hidden), forKey: hiddenKey)
+        defaults.set(try? JSONEncoder().encode(value.paused), forKey: pausedKey)
+        defaults.set(value.showingSwitch, forKey: enabledKey)
+        defaults.set(Array(temporarilyShown), forKey: revealedKey)
     }
 
     var hasAccess: Bool { AXIsProcessTrusted() }
 
-    func layout(on display: CGRect) -> Layout {
+    func layout(on display: CGRect) async -> Layout {
         guard #available(macOS 27.0, *), hasAccess else { return Layout() }
-        let snapshot = SystemMenuBar.itemSnapshot(on: display)
+        let snapshot = await SystemMenuBar.readSnapshot(on: display)
+        guard !working, !Task.isCancelled else { return Layout() }
+        reconcile(snapshot, screen: screenID(display))
         return Layout(
             visible: rows(from: snapshot.visible, sortable: true),
             overflow: rows(from: snapshot.overflow, sortable: false),
@@ -702,43 +988,311 @@ final class IslandMenuBarController: ObservableObject {
                       candidates[neighbor].owner.itemCount == 1 else { return nil }
                 return .move(row, candidates[neighbor], direction)
             }
-            return AppRow(owner: row.owner, moveLeft: move(-1), moveRight: move(1))
+            return AppRow(item: row, moveLeft: move(-1), moveRight: move(1))
+        }
+    }
+
+    typealias ApplyVisibility = (Bool, SystemMenuBar.Owner, () -> Void) async -> SystemMenuBar.VisibilityResult
+
+    private func screenID(_ display: CGRect) -> String {
+        let screen = NSScreen.screens.first {
+            guard let n = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
+            return CGDisplayBounds(n.uint32Value) == display
+        }
+        return screen.map(IslandScreenSelection.identifier) ?? ""
+    }
+
+    // Persist before the first AX write, including the target state. Keep the
+    // island on the old layout until every change has completed.
+    @discardableResult
+    func change(_ jobs: [MenuBarChange], enabled: Bool? = nil,
+                apply: ApplyVisibility) async -> Bool {
+        var next = record
+        if let enabled {
+            next.enabled = enabled
+            if enabled, let visible = next.visibleLocal {
+                // Keep already visible shortcuts reachable without turning
+                // their system switches off, even after a restart.
+                next.hidden = MenuBarRecord.unique(next.hidden + visible)
+                temporarilyShown.formUnion(visible.map(\.bundleID))
+                next.visibleLocal = nil
+            }
+            next.pending.removeAll()
+            watching.removeAll()
+        }
+        let ids = Set(jobs.map(\.id))
+        next.pending.removeAll { ids.contains($0.id) }
+        next.pending += jobs.map { job in
+            var started = job
+            if record.pending.contains(where: { $0.id == job.id && $0.kind == job.kind && $0.wasHidden == true }) {
+                started.wasHidden = true
+            }
+            started.failure = .interrupted
+            return started
+        }
+        persist(next)
+        defer { progress = nil }
+        for (index, job) in jobs.enumerated() {
+            guard !Task.isCancelled else { break }
+            watching[job.id] = nil
+            progress = (index, jobs.count)
+            guard let indexInJournal = next.pending.firstIndex(where: { $0.id == job.id }) else { continue }
+            let result = await apply(job.kind.showsIcon, job.owner) {
+                if job.kind.showsIcon {
+                    next.pending[indexInJournal].wasHidden = true
+                    self.persist(next)
+                }
+            }
+            if result.confirmed {
+                var completed = next.pending[indexInJournal]
+                if job.kind.showsIcon && result == .changed { completed.wasHidden = true }
+                next.confirmed(completed)
+                temporarilyShown.remove(job.id)
+            } else if let i = next.pending.firstIndex(where: { $0.id == job.id }) {
+                let uncertainHide = record.pending.contains {
+                    $0.id == job.id && !$0.kind.showsIcon && ($0.failure == .unconfirmed || $0.failure == .interrupted)
+                }
+                if result == .unconfirmed || uncertainHide { next.pending[i].failure = .unconfirmed }
+                else { next.pending[i].failure = result == .settingsInUse ? .busy : .unavailable }
+            }
+            persist(next)
+            progress = (index + 1, jobs.count)
+            await Task.yield()
+        }
+        record = next
+        return next.pending.isEmpty
+    }
+
+    private func capture(_ jobs: [MenuBarChange], snapshot: SystemMenuBar.ItemSnapshot, screen: String) {
+        guard !snapshot.overflowExpanded else { return }
+        let order = snapshot.visible.map(\.owner.bundleID)
+        for job in jobs where !job.kind.showsIcon && !hidden.contains(where: { $0.bundleID == job.id }) {
+            if let position = MenuBarPosition(screen: screen, id: job.id, order: order) {
+                record.positions[job.id] = position
+            }
+        }
+    }
+
+    func reconcile(_ snapshot: SystemMenuBar.ItemSnapshot, screen: String) {
+        // The expanded tray temporarily rearranges icons on the screen.
+        // Do not interpret its transient order as the primary menu bar.
+        guard !snapshot.overflowExpanded else { return }
+        var next = record
+        let order = snapshot.visible.map(\.owner.bundleID)
+        let present = Set(order + snapshot.overflow.map(\.owner.bundleID))
+        // Passive recovery never opens Settings, moves the pointer or changes
+        // another app's preferences. Unobserved operations require a retry.
+        for job in next.pending where job.kind.showsIcon && present.contains(job.id) {
+            next.confirmed(job)
+            temporarilyShown.remove(job.id)
+        }
+        let peer = next.foreign(owners(in: otherDefaults, key: hiddenKey))
+            .filter { !present.contains($0.bundleID) }
+        if otherVersion != peer { otherVersion = peer }
+
+        var issues: [String: Placement] = [:]
+        for owner in next.verifying {
+            let id = owner.bundleID
+            guard present.contains(id) else { issues[id] = .waiting; continue }
+            guard order.filter({ $0 == id }).count >= owner.itemCount else {
+                issues[id] = snapshot.overflow.contains { $0.owner.bundleID == id } ? .overflow : .waiting
+                continue
+            }
+            if let anchor = next.positions[id] {
+                switch anchor.check(screen: screen, id: id, order: order) {
+                case .misplaced: issues[id] = .misplaced
+                case .unknown: issues[id] = .unknown
+                case .matches: break
+                }
+            }
+        }
+        next.verifying.removeAll { issues[$0.bundleID] == nil }
+        let currentIDs = (next.hidden + next.resumeOwners + next.verifying).map(\.bundleID)
+        let tracked = Set(currentIDs + next.pending.map(\.id) + owners(in: otherDefaults, key: hiddenKey).map(\.bundleID))
+        next.positions = next.positions.filter { tracked.contains($0.key) }
+        if placement != issues { placement = issues }
+        if next != record { record = next; save() }
+    }
+
+    func checkOnLaunch() {
+        guard #available(macOS 27.0, *), hasAccess,
+              !record.pending.isEmpty || !record.verifying.isEmpty else { return }
+        let display = CGDisplayBounds(CGMainDisplayID())
+        Task { @MainActor in
+            let initial = record
+            let snapshot = await SystemMenuBar.readSnapshot(on: display)
+            guard !working, initial == record else { return }
+            reconcile(snapshot, screen: screenID(display))
+        }
+    }
+
+    private func settledSnapshot(on display: CGRect, expecting ids: Set<String>,
+                                 excluding hiddenIDs: Set<String> = []) async -> SystemMenuBar.ItemSnapshot {
+        var previous = await SystemMenuBar.readSnapshot(on: display)
+        for delay in [90, 150, 250, 400, 600] {
+            if Task.isCancelled { break }
+            try? await Task.sleep(for: .milliseconds(delay))
+            let current = await SystemMenuBar.readSnapshot(on: display)
+            let all = current.visible + current.overflow
+            let present = Set(all.map(\.owner.bundleID))
+            if ids.isSubset(of: present), hiddenIDs.isDisjoint(with: present),
+               previous.visible.map(\.frame) == current.visible.map(\.frame),
+               previous.visible.map(\.owner.bundleID) == current.visible.map(\.owner.bundleID),
+               previous.overflow.map(\.owner.bundleID) == current.overflow.map(\.owner.bundleID) {
+                return current
+            }
+            previous = current
+        }
+        return previous
+    }
+
+    private func verify(on display: CGRect, restoring ids: Set<String> = []) async {
+        let screen = screenID(display)
+        let checkIDs = Set(record.verifying.map(\.bundleID))
+        var snapshot = await settledSnapshot(on: display, expecting: checkIDs)
+        guard !Task.isCancelled, !snapshot.overflowExpanded, !screen.isEmpty, screen == screenID(display) else { return }
+        // Give macOS the first opportunity to restore its saved order. Only
+        // correct a proven inversion for an item restored by this user action.
+        for owner in record.verifying where ids.contains(owner.bundleID) {
+            guard let position = record.positions[owner.bundleID], owner.itemCount == 1,
+                  case .misplaced(let neighbor, let direction) = position.check(
+                    screen: screen, id: owner.bundleID, order: snapshot.visible.map(\.owner.bundleID)),
+                  let item = snapshot.visible.first(where: { $0.owner.bundleID == owner.bundleID }),
+                  let target = snapshot.visible.first(where: { $0.owner.bundleID == neighbor }),
+                  item.owner.itemCount == 1, target.owner.itemCount == 1 else { continue }
+            guard NSApp.isActive, !Task.isCancelled, screen == screenID(display),
+                  CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .mouseMoved) > 0.35 else { break }
+            let moved = await SystemMenuBar.move(item, past: target, direction: direction, display: display)
+            snapshot = await settledSnapshot(on: display, expecting: checkIDs)
+            if !moved || snapshot.overflowExpanded { break }
+        }
+        reconcile(snapshot, screen: screen)
+        // Never evict an unrelated icon to fit the restored ones. Use the
+        // native tray when space runs out and keep the overflow status visible.
+        guard !ids.isEmpty, !Task.isCancelled, snapshot.canExpandOverflow,
+              snapshot.overflow.contains(where: { ids.contains($0.owner.bundleID) }),
+              screen == screenID(display), await SystemMenuBar.revealOverflow(on: display) else { return }
+        openedOverflowOn = screen
+    }
+
+    private func closeOwnOverflow(on display: CGRect) async {
+        guard openedOverflowOn == screenID(display) else { return }
+        openedOverflowOn = nil
+        guard let control = SystemMenuBar.overflow(on: display, expanded: true),
+              AXUIElementPerformAction(control, kAXPressAction as CFString) == .success else { return }
+        for _ in 0..<8 {
+            try? await Task.sleep(for: .milliseconds(60))
+            if SystemMenuBar.overflow(on: display, expanded: true) == nil { break }
+        }
+    }
+
+    @discardableResult
+    func setHiding(_ enabled: Bool, apply: ApplyVisibility) async -> Bool {
+        await change(record.changes(enabling: enabled, other: otherVersion), enabled: enabled, apply: apply)
+    }
+
+    private func run(_ requested: [MenuBarChange], on display: CGRect, enabled: Bool? = nil) async {
+        var jobs = requested
+        if enabled == true { await closeOwnOverflow(on: display) }
+        if enabled != nil || jobs.contains(where: { !$0.kind.showsIcon }) {
+            let snapshot = await SystemMenuBar.readSnapshot(on: display)
+            let screen = screenID(display)
+            reconcile(snapshot, screen: screen)
+            if let enabled { jobs = record.changes(enabling: enabled, other: otherVersion) }
+            if enabled == false, let data = otherDefaults?.data(forKey: recordKey),
+               let peer = try? JSONDecoder().decode(MenuBarRecord.self, from: data) {
+                for job in jobs where job.kind == .otherVersion && record.positions[job.id] == nil {
+                    record.positions[job.id] = peer.positions[job.id]
+                }
+            }
+            capture(jobs, snapshot: snapshot, screen: screen)
+        }
+        if jobs.isEmpty {
+            _ = await change([], enabled: enabled) { _, _, _ in .unavailable }
+            return
+        }
+        // Resolve both kinds of duplicate before touching any system switch.
+        // Two bundle IDs can have the same localized control label.
+        let ownersByName = Dictionary(grouping: jobs.flatMap { job in
+            Set(job.owner.settingsNames).map { ($0, job.id) }
+        }, by: { $0.0 })
+        progress = (0, jobs.count)
+        var performed = false
+        let result = await SystemMenuBar.withControls(closeOpenedWindow: true, allowSettingsNavigation: false) { controls in
+            performed = true
+            let apply: ApplyVisibility = { allowed, owner, beforeChange in
+                var target = owner
+                target.settingsNames = owner.settingsNames.filter { ownersByName[$0]?.count == 1 }
+                guard !target.settingsNames.isEmpty else { return .unavailable }
+                return await controls.set(allowed, for: target, beforeChange: beforeChange)
+            }
+            if let enabled { await self.setHiding(enabled, apply: apply) }
+            else { await self.change(jobs, apply: apply) }
+            return .unchanged
+        }
+        if !performed { await change(jobs, enabled: enabled) { _, _, _ in result } }
+        let failed = Set(record.pending.map(\.id))
+        let concealed = Set(jobs.filter { !$0.kind.showsIcon && !failed.contains($0.id) }.map(\.id))
+        if !concealed.isEmpty {
+            // macOS updates switches before removing their AX elements. Do not
+            // publish a layout with overlapping frames from the outgoing tray.
+            let settled = await settledSnapshot(on: display, expecting: [], excluding: concealed)
+            reconcile(settled, screen: screenID(display))
+        }
+        if !record.verifying.isEmpty {
+            await verify(on: display, restoring: Set(jobs.filter { $0.kind.showsIcon }.map(\.id)))
         }
     }
 
     private func execute(_ action: Action, display: CGRect) async {
         switch action {
+        case .setHiding(let enabled):
+            await run([], on: display, enabled: enabled)
+        case .retry(let job):
+            guard record.pending.contains(job) else { return }
+            await run([job], on: display)
+        case .cancelChange(let job):
+            guard record.pending.contains(job) else { return }
+            record.pending.removeAll { $0.id == job.id }
+            if job.kind == .pause { record.enabled = !record.hidden.isEmpty }
+            save()
+        case .recoverOther:
+            await run(otherVersion.map { MenuBarChange(owner: $0, kind: .otherVersion) }, on: display)
+        case .verify:
+            await verify(on: display)
+        case .acceptPosition(let id):
+            record.verifying.removeAll { $0.bundleID == id }
+            record.positions[id] = nil
+            placement[id] = nil
+            save()
+        case .reposition(let owner):
+            // Explicit retry after automatic placement could not complete.
+            await closeOwnOverflow(on: display)
+            let snapshot = await SystemMenuBar.readSnapshot(on: display)
+            guard let position = record.positions[owner.bundleID],
+                  case .misplaced(let neighbor, let direction) = position.check(screen: screenID(display),
+                    id: owner.bundleID, order: snapshot.visible.map(\.owner.bundleID)),
+                  let item = snapshot.visible.first(where: { $0.owner.bundleID == owner.bundleID }),
+                  let target = snapshot.visible.first(where: { $0.owner.bundleID == neighbor }) else {
+                return reconcile(snapshot, screen: screenID(display))
+            }
+            _ = await SystemMenuBar.move(item, past: target, direction: direction, display: display)
+            await verify(on: display)
         case .grant:
             await openAccessibilitySettings(requestAccess: true)
         case .systemSettings:
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!)
         case .showOverflow:
-            guard SystemMenuBar.drawOverflow(on: display) else { return reportFailure() }
-        case .hide(let requested):
-            let existing = hidden.first { $0.bundleID == requested.bundleID }
-            let owner: SystemMenuBar.Owner
-            if let existing { owner = existing }
-            else {
-                let snapshot = SystemMenuBar.itemSnapshot(on: display)
-                owner = (snapshot.visible + snapshot.overflow).first { $0.owner.bundleID == requested.bundleID }?.owner ?? requested
-            }
-            let result = await SystemMenuBar.setAllowed(false, for: owner) { self.rememberHidden(owner) }
-            if result == .unavailable, existing == nil {
-                hidden.removeAll { $0.bundleID == owner.bundleID }
-                save()
-            }
-            guard result.confirmed else { return reportFailure() }
-            rememberHidden(owner)
-            temporarilyShown.remove(owner.bundleID)
-            watching.removeValue(forKey: owner.bundleID)
-            save()
+            guard SystemMenuBar.overflow(on: display, expanded: true) == nil else { return }
+            guard await SystemMenuBar.revealOverflow(on: display) else { return reportFailure() }
+            openedOverflowOn = screenID(display)
+        case .hide(let owner):
+            guard hidingEnabled else { return }
+            await run([MenuBarChange(owner: owner, kind: .hide)], on: display)
         case .show(let owner):
-            guard await SystemMenuBar.setAllowed(true, for: owner).confirmed else { return reportFailure() }
-            hidden.removeAll { $0.bundleID == owner.bundleID }
-            temporarilyShown.remove(owner.bundleID)
-            watching.removeValue(forKey: owner.bundleID)
-            save()
+            await run([MenuBarChange(owner: owner, kind: .restore)], on: display)
         case .open(let owner, let index):
+            guard hidingEnabled, hidden.contains(where: { $0.bundleID == owner.bundleID }) else { return }
             guard hasAccess else { return reportMissingMenuAccess() }
             let opening = await SystemMenuBar.openShortcut(startIfNeeded: {
                 await SystemMenuBar.startShortcutTarget(bundleID: owner.bundleID)
@@ -778,7 +1332,7 @@ final class IslandMenuBarController: ObservableObject {
             }
             guard result.confirmed else { return reportFailure() }
             if result == .unchanged, !temporarilyShown.contains(owner.bundleID) {
-                hidden.removeAll { $0.bundleID == owner.bundleID }
+                record.hidden.removeAll { $0.bundleID == owner.bundleID }
                 save()
             }
             let press = await SystemMenuBar.pressOriginal(owner: owner, index: index, display: display)
@@ -840,16 +1394,7 @@ final class IslandMenuBarController: ObservableObject {
         return result
     }
 
-    private func rememberHidden(_ owner: SystemMenuBar.Owner) {
-        guard !hidden.contains(where: { $0.bundleID == owner.bundleID }) else { return }
-        hidden.append(owner)
-        save()
-    }
-
-    private func save() {
-        defaults.set(try? JSONEncoder().encode(hidden), forKey: hiddenKey)
-        defaults.set(Array(temporarilyShown), forKey: revealedKey)
-    }
+    private func save() { persist(record) }
 
     private func reportMissingMenuAccess() {
         if menuAccessPrompt?.isVisible != true {

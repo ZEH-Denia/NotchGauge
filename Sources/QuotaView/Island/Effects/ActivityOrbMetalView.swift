@@ -1108,6 +1108,9 @@ final class IslandActivityOrbHost: NSView {
     private let orb: ActivitySelectableOrbView
     private var configuredState: CodexActivityVisualState
     private var requestedPlayback = false
+    private var rendering = false
+    private var asleep = false
+    private var orderObservation: NSKeyValueObservation?
     private var cardPhase: IslandCardCompletionPhase?
     private var settleWork: DispatchWorkItem?
     private(set) var playbackActive = false
@@ -1154,7 +1157,38 @@ final class IslandActivityOrbHost: NSView {
     }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        orderObservation = nil
+        let center = NotificationCenter.default
+        let workspace = NSWorkspace.shared.notificationCenter
+        center.removeObserver(self)
+        workspace.removeObserver(self)
+        asleep = false
+        if let window {
+            orderObservation = window.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.synchronizePlayback() }
+            }
+            for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+                         NSWindow.didDeminiaturizeNotification] {
+                center.addObserver(self, selector: #selector(visibilityChanged), name: name, object: window)
+            }
+            for name in [NSApplication.didHideNotification, NSApplication.didUnhideNotification] {
+                center.addObserver(self, selector: #selector(visibilityChanged), name: name, object: NSApp)
+            }
+            for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+                         NSWorkspace.activeSpaceDidChangeNotification] {
+                workspace.addObserver(self, selector: #selector(visibilityChanged), name: name, object: NSWorkspace.shared)
+            }
+        }
         needsLayout = true
+        synchronizePlayback()
+    }
+
+    override func viewDidHide() { super.viewDidHide(); synchronizePlayback() }
+    override func viewDidUnhide() { super.viewDidUnhide(); synchronizePlayback() }
+
+    @objc private func visibilityChanged(_ note: Notification) {
+        if note.name == NSWorkspace.screensDidSleepNotification { asleep = true }
+        if note.name == NSWorkspace.screensDidWakeNotification { asleep = false }
         synchronizePlayback()
     }
     override func viewDidChangeBackingProperties() {
@@ -1197,9 +1231,16 @@ final class IslandActivityOrbHost: NSView {
             settleWork?.cancel()
             settleWork = nil
         }
-        guard playbackActive != active else { return }
+        // Card timing is independent of window ordering. An ordered-out
+        // panel retains its content view, even during a space transition.
         playbackActive = active
-        orb.setPlaybackEnabled(playbackActive)
+        let next = active && !asleep && !isHiddenOrHasHiddenAncestor
+            && window?.isVisible == true && window?.isMiniaturized == false
+            && window?.isOnActiveSpace == true && !NSApp.isHidden
+        guard rendering != next else { return }
+        rendering = next
+        orb.setPlaybackEnabled(next)
+        if next { orb.needsDisplay = true }
     }
     func stop() { requestedPlayback = false; synchronizePlayback() }
 }

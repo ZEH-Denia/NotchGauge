@@ -287,7 +287,9 @@ struct IslandTaskCard: View {
                                 color: .white, visible: effectVisible && hovered, reduceMotion: reduceMotion)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).accessibilityHint(task.title)
                             if let metadata, !metadata.modelTitle.isEmpty, !metadata.usesExtraLine {
-                                Text(metadata.modelTitle).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                Text(metadata.modelTitle).lineLimit(1).truncationMode(.middle)
+                                    .frame(width: min(cardWidth * 0.34, metadata.modelWidth), alignment: .trailing)
+                                    .help(metadata.fullModelTitle)
                                     .accessibilityHint(metadata.fullModelTitle)
                                 // Model titles already contain "·"; a hairline separates the duration group.
                                 if task.cardOptions.duration {
@@ -295,7 +297,7 @@ struct IslandTaskCard: View {
                                 }
                             }
                             if let metadata, task.cardOptions.duration {
-                                Text(metadata.durationTitle).monospacedDigit().fixedSize()
+                                Text(metadata.durationTitle).monospacedDigit().fixedSize().foregroundStyle(IslandBoardStyle.secondary)
                             }
                             if !showsArchiveButton {
                                 if IslandProviderIcon.settingsMark(for: task.provider) != nil {
@@ -303,7 +305,7 @@ struct IslandTaskCard: View {
                                 } else { Text(task.provider.displayName).foregroundStyle(IslandBoardStyle.muted) }
                             }
                         }.frame(height: IslandVibeLayout.textRowHeight)
-                            .padding(.trailing, showsArchiveButton ? 28 : 0)
+                            .padding(.trailing, showsArchiveButton ? IslandVibeLayout.taskActionSize + IslandVibeLayout.taskActionOpticalInset : 0)
                             .font(.system(size: IslandVibeLayout.metadataFont, weight: .medium))
                             .foregroundStyle(IslandBoardStyle.muted)
                             .alignmentGuide(.islandTaskHeader) { $0[VerticalAlignment.center] }
@@ -344,9 +346,9 @@ struct IslandTaskCard: View {
                     }
                 }.frame(height: IslandVibeLayout.rowHeight - IslandVibeLayout.contentInset * 2)
                 if let metadata, metadata.usesExtraLine {
-                    Text(metadata.modelTitle).font(.system(size: 10, weight: .semibold))
+                    Text(metadata.modelTitle).font(.system(size: IslandVibeLayout.metadataFont, weight: .medium))
                         .foregroundStyle(IslandBoardStyle.muted).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading).accessibilityHint(metadata.fullModelTitle)
+                        .frame(maxWidth: .infinity, alignment: .trailing).accessibilityHint(metadata.fullModelTitle)
                 }
             }.frame(width: max(0, cardWidth - IslandVibeLayout.contentInset * 2))
                 .padding(IslandVibeLayout.contentInset).frame(height: primaryContentHeight)

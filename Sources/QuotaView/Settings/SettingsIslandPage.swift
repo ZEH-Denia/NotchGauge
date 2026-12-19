@@ -23,7 +23,6 @@ extension SettingsView {
     }
     var islandSettings: some View {
         VStack(alignment: .leading, spacing: SettingsLayoutMetrics.sectionSpacing) {
-            islandMaterialSettings
             settingsSection(copy.text("布局与显示", "Layout and display")) {
                 NativeSettingsCard {
                     islandWidthSettings
@@ -31,10 +30,15 @@ extension SettingsView {
                     expansionSpeedSettings
                     NativeSettingsDivider()
                     preferenceToggle(copy.text("悬停展开", "Open on hover"),
-                        subtitle: copy.text("关闭后，点击灵动岛即可展开。", "When off, click the island to open it."),
+                        subtitle: preferences.islandOpenOnHover ? nil : copy.text("关闭后，点击灵动岛即可展开。", "When off, click the island to open it."),
                         symbol: "cursorarrow",
                         isOn: $preferences.islandOpenOnHover)
-                    NativeSettingsDivider()
+                }
+            }
+            islandMaterialSettings
+            expandedSectionOrderSettings
+            DisclosureGroup(isExpanded: $advancedIslandSettings) {
+                NativeSettingsCard {
                     preferenceToggle(copy.text("收起态同步显示文字", "Show compact text together"),
                         subtitle: copy.text("任务进行中显示，完成后按设定时间隐藏。", "Show during tasks and hide after the selected time."),
                         symbol: "text.aligncenter",
@@ -73,8 +77,12 @@ extension SettingsView {
                         }
                     }
                 }
+            } label: {
+                Text(copy.text("高级设置", "Advanced Settings"))
+                    .font(SettingsLayoutMetrics.titleFont)
             }
-            expandedSectionOrderSettings
+            .padding(.horizontal, SettingsLayoutMetrics.cardInset)
+            .settingsAnchor(copy.text("高级设置", "Advanced Settings"))
         }
     }
 
@@ -123,7 +131,7 @@ extension SettingsView {
 
     private var islandWidthSettings: some View {
         NativeSettingsRow(title: copy.text("灵动岛宽度", "Island width"),
-            subtitle: copy.text("收起与展开宽度联动，数值为展开宽度。", "Compact and expanded widths scale together. The value is the expanded width."),
+            subtitle: copy.text("收起与展开宽度联动。", "Compact and expanded widths scale together."),
             symbol: "arrow.left.and.right") {
             HStack(spacing: 12) {
                 Slider(value: islandWidthSelection, in: islandWidthRange, step: 8)
@@ -147,7 +155,7 @@ extension SettingsView {
                 NativeSettingsDivider()
                 islandMaterialOption(.classic,
                     title: copy.text("经典纯色", "Classic solid"),
-                    subtitle: copy.text("关闭背景、卡片与按钮的玻璃材质。遇到卡顿时可切换至此。", "Turn off glass on the background, cards and buttons. Choose this if glass feels slow."),
+                    subtitle: copy.text("使用纯色背景与卡片。", "Use solid backgrounds and cards."),
                     symbol: "rectangle.fill")
                 NativeSettingsDivider()
                 islandMaterialOption(.minimal,

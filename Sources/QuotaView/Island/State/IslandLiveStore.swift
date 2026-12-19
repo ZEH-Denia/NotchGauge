@@ -866,22 +866,36 @@ final class IslandLiveStore {
         onChange?()
     }
     func receiveToken(_ update: CodexActivityTokenUsageUpdate) {
+        if applyToken(update) { onChange?() }
+    }
+
+    // The native message and cumulative ledger can carry the same sample.
+    // Preserve the ledger input; only invalidate the island for a new value.
+    private func applyToken(_ update: CodexActivityTokenUsageUpdate) -> Bool {
         guard let i = tasks.firstIndex(where: { $0.key == update.sessionHash }),
               tasks[i].turnKey == nil || tasks[i].turnKey == update.turnHash,
               update.cumulativeTotalTokens >= 0,
-              tasks[i].turnKey != nil || update.occurredAt >= (tasks[i].startedAt ?? .distantPast) else { return }
+              tasks[i].turnKey != nil || update.occurredAt >= (tasks[i].startedAt ?? .distantPast) else { return false }
         // The first Hook observation can be much later than the actual turn
         // start. Its exact turn ID admits older same-turn cumulative display,
         // while monotonic totals prevent replay from moving the count backwards.
+        var changed = false
         if let rate = update.outputRate,
            rate.occurredAt > (tasks[i].outputRate?.occurredAt ?? .distantPast) {
             tasks[i].outputRate = rate
             tasks[i].averageOutputRate = update.averageOutputRate
+            changed = true
         }
-        if let turnTotal = update.directTurnTotalTokens, turnTotal >= 0, tasks[i].turnKey == update.turnHash {
-            tasks[i].turnTokens = max(tasks[i].turnTokens ?? 0, turnTotal)
+        if let turnTotal = update.directTurnTotalTokens, turnTotal >= 0, tasks[i].turnKey == update.turnHash,
+           turnTotal > (tasks[i].turnTokens ?? -1) {
+            tasks[i].turnTokens = turnTotal
+            changed = true
         }
-        tasks[i].tokens = max(tasks[i].tokens ?? 0, update.cumulativeTotalTokens); onChange?()
+        if update.cumulativeTotalTokens > (tasks[i].tokens ?? -1) {
+            tasks[i].tokens = update.cumulativeTotalTokens
+            changed = true
+        }
+        return changed
     }
     func receiveOutputRate(session: String, turn: String, latest: CodexOutputRateSample?, average: CodexOutputRateSample?) {
         guard let latest, let i = tasks.firstIndex(where: { $0.key == session && $0.turnKey == turn }),
@@ -1110,10 +1124,12 @@ final class IslandLiveStore {
         tasks[i].requestIndex = (tasks[i].requestIndex + 1) % tasks[i].requests.count; onChange?()
     }
     func receive(_ data: Data, at now: Date = Date()) {
-        guard data.count <= 1_048_576, let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let method = m["method"] as? String, !method.contains("reasoning"),
+        guard let message = CodexAppServerActivityNotificationDecoder.Message(data: data) else { return }
+        let m = message.fields
+        guard let method = m["method"] as? String, !method.contains("reasoning"),
               let p = m["params"] as? [String: Any] else { return }
         let scope = (m["_notchGaugeConnectionEpoch"] as? NSNumber)?.uint64Value ?? UInt64(connectionEpoch)
+        let scopeChanged = m["_notchGaugeConnectionEpoch"] != nil && nativeConnectionEpoch != scope
         if m["_notchGaugeConnectionEpoch"] != nil {
             if let latest = nativeConnectionEpoch, scope < latest { return }
             if nativeConnectionEpoch != scope {
@@ -1161,8 +1177,9 @@ final class IslandLiveStore {
         guard let i = index(key, admit: admit) else { return }
         if let turnKey, priorTurnKeys[key]?.contains(turnKey) == true { return }
         if let turnKey, tasks[i].turnKey != nil, tasks[i].turnKey != turnKey, method != "turn/started" { return }
+        let threadChanged = tasks[i].threadID != tid
         tasks[i].threadID = tid
-        if let meta = metadata[key] { applyMetadata(meta, at: i) }
+        let metadataChanged = metadata[key].map { applyMetadata($0, at: i) } ?? false
         if serverRequest {
             guard var wire = try? IslandCodexApprovalRequest(data: data) else { return }
             if wire.kind == .nativeOnly && !["mcpServer/elicitation/request"].contains(method) { return }
@@ -1212,9 +1229,15 @@ final class IslandLiveStore {
             }
         case "thread/status/changed": applyFlags(p["status"] as? [String: Any], at: i, epoch: scope, observedAt: now)
         case "thread/tokenUsage/updated":
-            if let usage = CodexAppServerActivityNotificationDecoder.decodeTokenUsage(data: data, now: now) { receiveToken(usage) }
+            // Apply all fields before the single synchronous refresh. Keep the
+            // original recency used for bounded trace eviction even on replay.
+            let changed = CodexAppServerActivityNotificationDecoder.decodeTokenUsage(message: message, now: now)
+                .map { applyToken($0) } ?? false
+            tasks[i].updatedAt = now
+            if changed || scopeChanged || threadChanged || metadataChanged { onChange?() }
+            return
         case "turn/plan/updated":
-            if !tasks[i].terminal, let event = CodexAppServerActivityNotificationDecoder.decode(data: data, now: now) {
+            if !tasks[i].terminal, let event = CodexAppServerActivityNotificationDecoder.decode(message: message, now: now) {
                 tasks[i].progress = event.planProgress?.approximateFraction
             }
         case "serverRequest/resolved":
@@ -1293,12 +1316,22 @@ final class IslandLiveStore {
         itemContexts = itemContexts.filter { !$0.key.hasPrefix(key + ":") }
         itemContextOrder.removeAll { itemContexts[$0] == nil }
     }
-    private func applyMetadata(_ data: [String: Any], at i: Int) {
-        if let name = nonempty(data["name"]) { applyTitle(name, source: .explicitName, at: i) }
-        else { applyTitle(nonempty(data["title"]), source: .threadTitle, at: i) }
-        if let model = nonempty(data["model"]), tasks[i].modelTurnKey == nil || tasks[i].modelTurnKey != tasks[i].turnKey { tasks[i].model = model }
+    @discardableResult
+    private func applyMetadata(_ data: [String: Any], at i: Int) -> Bool {
+        var changed: Bool
+        if let name = nonempty(data["name"]) { changed = applyTitle(name, source: .explicitName, at: i) }
+        else { changed = applyTitle(nonempty(data["title"]), source: .threadTitle, at: i) }
+        if let model = nonempty(data["model"]), tasks[i].modelTurnKey == nil || tasks[i].modelTurnKey != tasks[i].turnKey,
+           tasks[i].model != model {
+            tasks[i].model = model
+            changed = true
+        }
         if let effort = nonempty(data["reasoningEffort"]) ?? nonempty(data["effort"]),
-           tasks[i].effortTurnKey == nil || tasks[i].effortTurnKey != tasks[i].turnKey { tasks[i].effort = effort }
+           tasks[i].effortTurnKey == nil || tasks[i].effortTurnKey != tasks[i].turnKey, tasks[i].effort != effort {
+            tasks[i].effort = effort
+            changed = true
+        }
+        return changed
     }
     private func applyFlags(_ status: [String: Any]?, at i: Int, epoch: UInt64, observedAt: Date) {
         guard !tasks[i].terminal, let status, status["type"] as? String == "active" else { return }

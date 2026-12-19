@@ -36,16 +36,11 @@ enum CodexActivityTokenUsageFormatter {
         _ value: Double,
         suffix: String
     ) -> String {
-        let rounded = (value * 10).rounded() / 10
-        if rounded.rounded() == rounded {
-            return "\(Int64(rounded))\(suffix)"
-        }
-        return String(
-            format: "%.1f%@",
-            locale: Locale(identifier: "en_US_POSIX"),
-            rounded,
-            suffix
-        )
+        // Keep the original Double rounding, then print the POSIX decimal
+        // directly. Even Int64.max in billions needs at most 11 digits.
+        let tenths = Int64((value * 10).rounded())
+        let (whole, fraction) = tenths.quotientAndRemainder(dividingBy: 10)
+        return fraction == 0 ? "\(whole)\(suffix)" : "\(whole).\(fraction)\(suffix)"
     }
 }
 

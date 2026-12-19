@@ -85,6 +85,7 @@ private struct IslandLiveUsagePage: View, Equatable {
         let options: IslandUsageOptions
         let english, privacy, playback, hidesTicket, refreshing: Bool
         let width, maximumHeight: CGFloat
+        let detailDuration: Double
         let claude: IslandClaudeUsage?
         let antigravity: AntigravityUsage?
         let quotas: [IslandAgentProvider: AgentQuotaState]
@@ -105,6 +106,7 @@ private struct IslandLiveUsagePage: View, Equatable {
             playback: !state.compact && state.showsUsage && state.playback && !state.showsReset && !state.resetTransitionInFlight,
             hidesTicket: state.resetTransitionInFlight, refreshing: state.isRefreshingUsage,
             width: state.expandedWidth - IslandVibeLayout.listInset * 2, maximumHeight: state.maximumPageHeight,
+            detailDuration: state.expansionSpeed.detailDuration,
             claude: display?.claudeUsage, antigravity: display?.antigravityUsage, quotas: display?.agentQuotas ?? [:],
             now: state.floatingUsageClock.now, provider: state.usageProvider)
     }
@@ -123,6 +125,7 @@ private struct IslandLiveUsagePage: View, Equatable {
             onRetry: inputs.refreshing ? nil : { Task { await state.refreshUsage() } },
             insights: state.usageInsights, now: inputs.now,
             provider: Binding(get: { state.usageProvider }, set: { state.chooseUsageProvider($0) }))
+            .environment(\.islandDetailDuration, inputs.detailDuration)
     }
 }
 
@@ -276,7 +279,10 @@ struct IslandBoardView: View {
                     }.lineLimit(1)
                 } trailing: {
                     Text(footer.status).lineLimit(1).truncationMode(.tail)
-                        .modifier(IslandFooterLabel())
+                        .monospacedDigit()
+                        .fontWeight(footer.emphasis == nil ? .regular : .semibold)
+                        .foregroundStyle(footer.emphasis ?? .secondary)
+                        .help(footer.status)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
                         .accessibilityHint(footer.status)
                     IslandUtilityActions(state: state)
@@ -347,7 +353,7 @@ struct IslandBoardView: View {
                 .frame(width: state.expandedWidth, height: min(state.usageHeight, state.maximumPageHeight), alignment: .top)
                 .environment(\.islandGlassActive, !state.compact && !state.showsReset)
                 .opacity(state.showsReset ? 0 : 1)
-                .animation(state.reduceMotion ? nil : .easeOut(duration: 0.22), value: state.showsReset)
+                .animation(state.reduceMotion ? nil : .easeOut(duration: state.expansionSpeed.crossfadeDuration), value: state.showsReset)
                 .allowsHitTesting(!state.showsReset && !state.resetTransitionInFlight)
                 .accessibilityHidden(state.showsReset)
             Group {
@@ -367,7 +373,7 @@ struct IslandBoardView: View {
                         .accessibilityHidden(!state.showsReset)
                         .transition(.opacity)
                 }
-            }.animation(state.reduceMotion ? nil : .easeOut(duration: 0.24), value: state.showsReset)
+            }.animation(state.reduceMotion ? nil : .easeOut(duration: state.expansionSpeed.crossfadeDuration), value: state.showsReset)
         }.frame(width: state.expandedWidth, height: min(max(state.usageHeight, state.resetHeight), state.maximumPageHeight), alignment: .top)
             .overlayPreferenceValue(IslandResetTicketAnchors.self) { anchors in
                 GeometryReader { proxy in
@@ -680,11 +686,16 @@ struct IslandBoardView: View {
                             origin: origin + cardHeight + IslandVibeLayout.rowSpacing,
                             height: state.detailHeight))
                         .transaction { $0.animation = nil }
-                        .transition(IslandPageReveal.insertion(travel: -3))
+                        .transition(.modifier(active: IslandPageReveal(visibility: 0, travel: -3),
+                                              identity: IslandPageReveal(visibility: 1, travel: -3)))
                 }
             }
-            .animation(open && state.playback && !state.showsUsage ? .linear(duration: 0.16) : nil, value: open)
-            .frame(height: open ? layout.detailHeight : 0)
+            .allowsHitTesting(open)
+            .accessibilityHidden(!open)
+            .frame(height: open ? layout.detailHeight : 0, alignment: .top)
+            .clipped()
+            .animation(state.playback && !state.showsUsage && resident
+                ? .linear(duration: state.expansionSpeed.detailDuration) : nil, value: open)
         }.frame(height: height + (open ? layout.detailHeight + IslandVibeLayout.rowSpacing : 0))
     }
     private func detailView(_ task: CodexMultitaskRenderTask) -> some View {

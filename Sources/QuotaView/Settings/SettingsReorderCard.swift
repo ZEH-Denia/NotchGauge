@@ -86,6 +86,7 @@ struct SettingsReorderCard<Item: Hashable & RawRepresentable, Row: View>: View w
     let move: (Item, Item) -> Void
     let hint: String
     let title: (Item) -> String
+    var movable: (Item) -> Bool = { _ in true }
     @ViewBuilder let content: (Item) -> Row
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -132,7 +133,20 @@ struct SettingsReorderCard<Item: Hashable & RawRepresentable, Row: View>: View w
         .onDisappear(perform: clearDrag)
     }
 
-    private func row(_ item: Item) -> some View {
+    @ViewBuilder private func row(_ item: Item) -> some View {
+        if movable(item) {
+            draggableRow(item)
+        } else {
+            HStack(spacing: 8) {
+                Color.clear.frame(width: 22, height: SettingsLayoutMetrics.rowMinHeight).accessibilityHidden(true)
+                content(item)
+            }
+            .padding(.leading, SettingsLayoutMetrics.iconInset)
+            .padding(.trailing, SettingsLayoutMetrics.cardInset)
+        }
+    }
+
+    private func draggableRow(_ item: Item) -> some View {
         HStack(spacing: 8) {
             dragHandle(item)
             content(item)

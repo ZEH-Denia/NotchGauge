@@ -92,12 +92,14 @@ struct SettingsView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var navigation = SettingsNavigationHistory()
-    @FocusState private var focusedPage: IslandSettingsPage?
+    @FocusState private var focusedResult: SettingsResult?
     @State private var proxyDraft = ProxyConfiguration.default
     @State private var proxySaveFailure: ProxyConnectionFailure?
     @State private var codexConnectionDetailsExpanded = false
     @State private var showsQuitConfirmation = false
     @State private var searchText = ""
+    @State private var searchJump: SettingsJump?
+    @State var advancedIslandSettings = false
     @State private var confirmingRestore = false
     @FocusState private var searchFocused: Bool
     @State private var scrolledDestination: SettingsDestination?
@@ -120,6 +122,9 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+        }
+        .onChange(of: navigation.current) { _, page in
+            if searchJump?.destination != page { searchJump = nil }
         }
         .onReceive(SettingsLink.shared.$requestedAgent.compactMap { $0 }.receive(on: RunLoop.main)) { agent in
             searchText = ""
@@ -181,14 +186,21 @@ struct SettingsView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 6)
             ScrollView {
+                let results = searchResults
                 VStack(spacing: 20) {
-                    if filteredPages.isEmpty {
+                    if results.isEmpty {
                         Text(copy.text("没有匹配的设置", "No matching settings"))
                             .font(.callout).foregroundStyle(.secondary)
                     }
-                    ForEach(Array(Self.navigationGroups.enumerated()), id: \.offset) { index, group in
+                    if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        ForEach(Array(Self.navigationGroups.enumerated()), id: \.offset) { _, group in
+                            VStack(spacing: 4) {
+                                ForEach(group) { page in settingsNavigationItem(.init(page: page)) }
+                            }
+                        }
+                    } else {
                         VStack(spacing: 4) {
-                            ForEach(group.filter { filteredPages.contains($0) }) { page in settingsNavigationItem(page) }
+                            ForEach(results, id: \.self) { result in settingsNavigationItem(result) }
                         }
                     }
                 }.padding(.horizontal, 10).padding(.bottom, 16)
@@ -207,19 +219,23 @@ struct SettingsView: View {
         }
     }
 
-    private func settingsNavigationItem(_ page: IslandSettingsPage) -> some View {
-        let selected = navigation.current.page == page
-        return Button { openSearchResult(page) } label: {
+    private func settingsNavigationItem(_ result: SettingsResult) -> some View {
+        let page = result.page, entry = result.entry
+        let selected = navigation.current.page == page && entry == nil
+        return Button { openSearchResult(page, entry: entry) } label: {
             HStack(spacing: 10) {
                 SettingsSidebarIcon(symbol: page.symbol, color: Color(nsColor: page.color), size: 20)
-                Text(page.title(copy))
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? Color.white : Color.primary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry?.title(copy) ?? page.title(copy))
+                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .lineLimit(entry == nil ? 1 : 2)
+                    if entry != nil { Text(page.title(copy)).font(.caption).foregroundStyle(.secondary) }
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .frame(height: 32)
+            .frame(minHeight: entry == nil ? 32 : 48)
             .background {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.accentColor)
@@ -229,19 +245,20 @@ struct SettingsView: View {
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
-        .focused($focusedPage, equals: page)
-        .help(page.title(copy))
-        .accessibilityLabel(page.title(copy))
+        .focused($focusedResult, equals: result)
+        .help(entry?.title(copy) ?? page.title(copy))
+        .accessibilityLabel(entry.map { $0.title(copy) + " · " + page.title(copy) } ?? page.title(copy))
         .accessibilityValue(selected ? copy.text("已选择", "Selected") : "")
-        .onKeyPress(.downArrow) { navigateSettings(from: page, offset: 1) }
-        .onKeyPress(.upArrow) { navigateSettings(from: page, offset: -1) }
+        .onKeyPress(.downArrow) { navigateSettings(from: result, offset: 1) }
+        .onKeyPress(.upArrow) { navigateSettings(from: result, offset: -1) }
     }
 
-    private func navigateSettings(from page: IslandSettingsPage, offset: Int) -> KeyPress.Result {
-        let pages = filteredPages
-        guard let index = pages.firstIndex(of: page) else { return .ignored }
-        let next = pages[max(0, min(pages.count - 1, index + offset))]
-        navigation.visit(.page(next)); focusedPage = next
+    private func navigateSettings(from result: SettingsResult, offset: Int) -> KeyPress.Result {
+        let results = searchResults
+        guard let index = results.firstIndex(of: result) else { return .ignored }
+        let next = results[max(0, min(results.count - 1, index + offset))]
+        if searchText.isEmpty { navigation.visit(.page(next.page)) }
+        focusedResult = next
         return .handled
     }
 
@@ -265,38 +282,49 @@ struct SettingsView: View {
 
     private func scrollingSettings(for page: IslandSettingsPage) -> some View {
         let destination = navigation.current
-        return ScrollView {
-            Group {
-                if page == .island {
-                    LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                        Section {
-                            settingsContent(for: page)
-                        } header: {
-                            islandStageVisual
-                                .environment(\.colorScheme, .dark)
-                                .frame(maxWidth: SettingsWindowMetrics.contentMaxWidth)
-                                .frame(height: 210)
-                                .padding(.horizontal, SettingsWindowMetrics.contentInset)
-                                .padding(.top, SettingsLayoutMetrics.pageTopInset)
-                                .padding(.bottom, SettingsLayoutMetrics.previewBottomInset)
-                                .frame(maxWidth: .infinity)
-                                .background(SettingsPalette.canvas)
-                                .overlay(alignment: .bottom) {
-                                    if scrolledDestination == destination {
-                                        Divider().allowsHitTesting(false).accessibilityHidden(true)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                Group {
+                    if page == .island {
+                        LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                            Section {
+                                settingsContent(for: page)
+                            } header: {
+                                islandStageVisual
+                                    .environment(\.colorScheme, .dark)
+                                    .frame(maxWidth: SettingsWindowMetrics.contentMaxWidth)
+                                    .frame(height: 210)
+                                    .padding(.horizontal, SettingsWindowMetrics.contentInset)
+                                    .padding(.top, SettingsLayoutMetrics.pageTopInset)
+                                    .padding(.bottom, SettingsLayoutMetrics.previewBottomInset)
+                                    .frame(maxWidth: .infinity)
+                                    .background(SettingsPalette.canvas)
+                                    .overlay(alignment: .bottom) {
+                                        if scrolledDestination == destination {
+                                            Divider().allowsHitTesting(false).accessibilityHidden(true)
+                                        }
                                     }
-                                }
+                            }
                         }
+                    } else {
+                        settingsContent(for: page)
                     }
-                } else {
-                    settingsContent(for: page)
+                }
+                .onGeometryChange(for: Bool.self) { content in
+                    content.frame(in: .scrollView(axis: .vertical)).minY < -0.5
+                } action: { scrolled in
+                    guard navigation.current == destination else { return }
+                    scrolledDestination = scrolled ? destination : nil
                 }
             }
-            .onGeometryChange(for: Bool.self) { content in
-                content.frame(in: .scrollView(axis: .vertical)).minY < -0.5
-            } action: { scrolled in
-                guard navigation.current == destination else { return }
-                scrolledDestination = scrolled ? destination : nil
+            .environment(\.settingsSearchTitle, searchJump?.destination == destination ? searchJump?.title : nil)
+            .task(id: searchJump?.id) {
+                guard let jump = searchJump, jump.destination == destination else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(jump.title, anchor: UnitPoint(x: 0.5, y: page == .island ? 0.76 : 0.5))
+                do { try await Task.sleep(for: .milliseconds(1600)) } catch { return }
+                if searchJump?.id == jump.id { searchJump = nil }
             }
         }
     }
@@ -517,10 +545,133 @@ final class SettingsLink: ObservableObject {
     @Published var requestedAgent: IslandAgentProvider?
 }
 
+struct SettingsSearchEntry: Hashable {
+    let chinese: String
+    let english: String
+    let advanced: Bool
+
+    init(_ chinese: String, _ english: String, advanced: Bool = false) {
+        self.chinese = chinese
+        self.english = english
+        self.advanced = advanced
+    }
+
+    func title(_ copy: AppCopy) -> String { copy.named(chinese, english) }
+}
+
+private struct SettingsResult: Hashable {
+    let page: IslandSettingsPage
+    var entry: SettingsSearchEntry? = nil
+}
+
+private struct SettingsJump {
+    let id = UUID()
+    let destination: SettingsDestination
+    let title: String
+}
+
 extension IslandSettingsPage {
+    func matchingRows(_ query: String, copy: AppCopy) -> [SettingsSearchEntry] {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        guard !terms.isEmpty else { return [] }
+        return searchEntries(copy).filter { entry in
+            let labels = [entry.chinese, entry.english, entry.title(copy)]
+            return terms.allSatisfy { term in labels.contains { $0.localizedStandardContains(String(term)) } }
+        }
+    }
+
+    private func searchEntries(_ copy: AppCopy) -> [SettingsSearchEntry] {
+        switch self {
+        case .general:
+            return [
+                .init("场景", "Scene"),
+                .init("外观", "Appearance"),
+                .init("语言", "Language"),
+                .init("灵动岛显示位置", "Island display"),
+                .init("跟随活动窗口", "Follow active window"),
+                .init("跟随鼠标所在屏幕", "Follow pointer display"),
+                .init("固定屏幕", "Fixed display"),
+                .init("交互与隐私", "Behavior and privacy"),
+                .init("隐私模式", "Privacy mode"),
+                .init("任务提醒", "Task alerts"),
+                .init("自动弹出", "Automatic popups"),
+                .init("仅待确认时弹出", "Only for pending requests"),
+                .init("停留时间", "Stay open for"),
+                .init("临时勿扰", "Do Not Disturb"),
+                .init("全局快捷键", "Global shortcuts"),
+            ] + IslandShortcutAction.allCases.map { .init($0.title(copy: copy), $0.title(copy: AppCopy(language: .english))) }
+        case .island:
+            return [
+                .init("灵动岛宽度", "Island width"),
+                .init("展开速度", "Expansion speed"),
+                .init("悬停展开", "Open on hover"),
+                .init("液态玻璃", "Liquid Glass"),
+                .init("经典纯色", "Classic solid"),
+                .init("极简", "Minimal"),
+                .init("玻璃程度", "Glass amount"),
+                .init("任务特效", "Task effects"),
+                .init("展开区块顺序", "Expanded section order"),
+                .init("高级设置", "Advanced Settings"),
+                .init("收起态同步显示文字", "Show compact text together", advanced: true),
+                .init("完成后保留时间", "Keep completed tasks for", advanced: true),
+                .init("悬浮用量胶囊", "Floating usage capsule", advanced: true),
+                .init("仅音乐 App", "Music apps only", advanced: true),
+                .init("系统调节提示", "System adjustment feedback", advanced: true),
+                .init("替换系统调节提示", "Replace system adjustment feedback", advanced: true),
+            ]
+        case .menuBar:
+            return [
+                .init("隐藏菜单栏图标", "Hide Menu Bar Icons"),
+            ]
+        case .cards:
+            return [
+                .init("信息密度", "Information density"),
+                .init("速率", "Output rate"),
+                .init("任务 Token", "Task tokens"),
+                .init("任务耗时", "Task duration"),
+                .init("模型显示", "Model display"),
+            ]
+        case .usage:
+            return [
+                .init("额度来源", "Quota source"),
+                .init("固定来源", "Fixed source"),
+                .init("额度预测", "Quota forecast"),
+                .init("低额与恢复提醒", "Low quota and recovery alerts"),
+                .init("剩余额度阈值", "Remaining quota threshold"),
+                .init("近 30 天成本估算", "30-day cost estimate"),
+                .init("Token 活动", "Token activity"),
+                .init("禁用重置卡使用", "Disable reset credit use"),
+            ]
+        case .connections:
+            return [
+                .init("连接 Codex", "Connect Codex"),
+                .init("数据目录", "Data directory"),
+                .init("任务事件连接", "Task event connection"),
+                .init("选择题回答", "Question replies"),
+            ]
+        case .proxy:
+            return [
+                .init("自定义代理", "Custom proxy"),
+                .init("协议", "Protocol"),
+                .init("服务器地址", "Server address"),
+                .init("端口", "Port"),
+            ]
+        case .about:
+            return [
+                .init("软件更新", "Software updates"),
+                .init("检查频率", "Check frequency"),
+                .init("检查日", "Day of the week"),
+                .init("检查时间", "Check time"),
+                .init("自动下载并安装更新", "Automatically download and install updates"),
+                .init("更新与公告", "Updates & announcements"),
+            ]
+        }
+    }
+
     func matches(_ query: String, copy: AppCopy) -> Bool {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return true }
+        if !matchingRows(term, copy: copy).isEmpty { return true }
         let keywords: String = switch self {
         case .general: "场景 专注 演示 节能 通知 提醒 自动弹出 隐私 勿扰 快捷键 显示器 屏幕 语言 外观 scene focus presentation energy notifications alerts quiet privacy shortcuts display language appearance"
         case .island: "玻璃 极简 动画 动效 特效 宽度 音乐 顺序 亮度 音量 胶囊 悬停 速度 保留 glass minimal animation motion effect music media volume brightness order hover speed width"
@@ -538,13 +689,35 @@ extension IslandSettingsPage {
 }
 
 extension SettingsView {
-    private var filteredPages: [IslandSettingsPage] {
-        IslandSettingsPage.allCases.filter { $0.matches(searchText, copy: copy) }
+    private var searchResults: [SettingsResult] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pages = Self.navigationGroups.flatMap { $0 }
+        guard !query.isEmpty else { return pages.map { .init(page: $0) } }
+        var exact: [SettingsResult] = [], matches: [SettingsResult] = [], fallback: [SettingsResult] = []
+        for page in pages {
+            let entries = page.matchingRows(query, copy: copy)
+            if entries.isEmpty, page.matches(query, copy: copy) {
+                fallback.append(.init(page: page))
+            }
+            for entry in entries {
+                let result = SettingsResult(page: page, entry: entry)
+                if [entry.chinese, entry.english, entry.title(copy)].contains(where: { $0.localizedCaseInsensitiveCompare(query) == .orderedSame }) {
+                    exact.append(result)
+                } else { matches.append(result) }
+            }
+        }
+        return exact + matches + fallback
     }
 
-    private func openSearchResult(_ page: IslandSettingsPage) {
+    private func openSearchResult(_ page: IslandSettingsPage, entry: SettingsSearchEntry? = nil) {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if page == .connections, !query.isEmpty,
+        searchJump = nil
+        if let result = entry {
+            if result.advanced { advancedIslandSettings = true }
+            let destination: SettingsDestination = page == .connections ? .agent(.codex) : .page(page)
+            navigation.visit(destination)
+            searchJump = SettingsJump(destination: destination, title: searchAnchor(result))
+        } else if page == .connections, !query.isEmpty,
            let agent = IslandAgentProvider.allCases.first(where: { $0.displayName.localizedStandardContains(query) }) {
             navigation.visit(.agent(agent))
         } else {
@@ -552,7 +725,44 @@ extension SettingsView {
         }
         searchText = ""
         searchFocused = false
-        focusedPage = page
+        focusedResult = .init(page: page)
+    }
+
+    // Reveal the controlling setting when a dependent option is unavailable.
+    // Search must never enable a permission, a service or an update schedule.
+    private func searchAnchor(_ item: SettingsSearchEntry) -> String {
+        switch item.english {
+        case "Glass amount" where preferences.islandMaterial != .liquidGlass:
+            return copy.text("液态玻璃", "Liquid Glass")
+        case "Task effects" where preferences.islandMaterial == .minimal:
+            return copy.text("极简", "Minimal")
+        case "Replace system adjustment feedback" where !preferences.islandSystemLevelFeedbackEnabled:
+            return copy.text("系统调节提示", "System adjustment feedback")
+        case "Fixed display" where preferences.islandFollowsFocus || preferences.islandFollowsPointer:
+            return copy.text("灵动岛显示位置", "Island display")
+        case "Only for pending requests", "Stay open for":
+            if !preferences.codexActivityAutomaticPopupEnabled { return copy.text("自动弹出", "Automatic popups") }
+            if item.english == "Stay open for" && (IslandAttentionController.shared.requestsOnly || IslandAttentionController.shared.focusOnly ||
+                IslandAttentionController.shared.popups.isDisjoint(with: [.newTask, .completion])) {
+                return copy.text("仅待确认时弹出", "Only for pending requests")
+            }
+        case "Fixed source" where IslandUsagePreferences.shared.source != .fixed:
+            return copy.text("额度来源", "Quota source")
+        case "Remaining quota threshold" where !IslandUsagePreferences.shared.alertsEnabled:
+            return copy.text("低额与恢复提醒", "Low quota and recovery alerts")
+        case "Question replies" where !activityRuntime.canConfigureSharedAnswers && !activityRuntime.canUseNativeQuestionInput:
+            return copy.text("任务事件连接", "Task event connection")
+        case "Day of the week", "Check time", "Check frequency", "Automatically download and install updates":
+            if updateController.availability != .available { return copy.text("软件更新", "Software updates") }
+            let frequency = updateController.schedule.frequency
+            if (item.english == "Day of the week" && frequency != .weekly)
+                || (item.english == "Check time" && frequency != .daily && frequency != .weekly)
+                || (item.english == "Automatically download and install updates" && frequency == .manual) {
+                return copy.text("检查频率", "Check frequency")
+            }
+        default: break
+        }
+        return item.title(copy)
     }
 
     private var settingsSearchField: some View {
@@ -561,7 +771,7 @@ extension SettingsView {
             TextField(copy.text("搜索设置", "Search settings"), text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
-                .onSubmit { if let page = filteredPages.first { openSearchResult(page) } }
+                .onSubmit { if let result = searchResults.first { openSearchResult(result.page, entry: result.entry) } }
                 .onExitCommand { searchText = ""; searchFocused = false }
             if !searchText.isEmpty {
                 Button { searchText = ""; searchFocused = true } label: {

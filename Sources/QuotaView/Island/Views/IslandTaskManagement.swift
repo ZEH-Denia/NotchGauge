@@ -5,18 +5,23 @@ import NotchGaugeCore
 extension IslandBoardState {
     // Pass value snapshots to the menu so its native label updates when tasks
     // arrive after the first render, even before the user changes the grouping.
-    var taskFooter: (count: String, status: String) {
+    var taskFooter: (count: String, status: String, emphasis: Color?) {
         let visible = visibleTasks
         let count = visible.count == 1 ? text("1 个会话", "1 session")
             : text("\(visible.count) 个会话", "\(visible.count) sessions")
-        if tasks.isEmpty { return (count, summary) }
-        if visible.isEmpty { return (count, text("全部折叠", "All collapsed")) }
-        let status = CodexActivityVisualState.allCases.compactMap { visual -> String? in
-            let matching = visible.filter { $0.renderState.visualState == visual }
-            guard let first = matching.first else { return nil }
+        if tasks.isEmpty { return (count, summary, nil) }
+        if visible.isEmpty { return (count, text("全部折叠", "All collapsed"), nil) }
+        let grouped = Dictionary(grouping: visible, by: \.renderState.visualState)
+        let priority: [CodexActivityVisualState] = [.awaitingConfirmation, .error, .unavailable, .disconnectedCodex]
+        let order = priority + CodexActivityVisualState.allCases.filter { !priority.contains($0) }
+        let status = order.compactMap { visual -> String? in
+            guard let matching = grouped[visual], let first = matching.first else { return nil }
             return "\(matching.count) \(first.renderState.statusTitle)"
         }.joined(separator: " · ")
-        return (count, status)
+        let emphasis = priority.first(where: { grouped[$0] != nil }).map { state in
+            state == .awaitingConfirmation ? IslandBoardStyle.attention : IslandBoardStyle.failure
+        }
+        return (count, status, emphasis)
     }
 
     fileprivate var canManageTasks: Bool {

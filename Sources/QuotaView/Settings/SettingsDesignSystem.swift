@@ -23,7 +23,33 @@ enum SettingsLayoutMetrics {
     static let previewBottomInset: CGFloat = 28
 }
 
+extension EnvironmentValues {
+    @Entry var settingsSearchTitle: String? = nil
+}
+
+private struct SettingsAnchor: ViewModifier {
+    let title: String
+    @Environment(\.settingsSearchTitle) private var target
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.background {
+            if target == title {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.accentColor.opacity(0.12))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 1))
+                    .transition(.opacity)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: target == title)
+        .id(title)
+    }
+}
+
 extension View {
+    func settingsAnchor(_ title: String) -> some View { modifier(SettingsAnchor(title: title)) }
+
     func settingsSection<Content: View>(
         _ title: String,
         @ViewBuilder content: () -> Content
@@ -34,6 +60,7 @@ extension View {
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.leading, SettingsLayoutMetrics.cardInset)
+                .settingsAnchor(title)
             VStack(alignment: .leading, spacing: SettingsLayoutMetrics.itemSpacing, content: content)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -467,6 +494,7 @@ struct SettingsChoiceRow<Choices: View>: View {
                 .frame(width: SettingsLayoutMetrics.choiceWidth)
         }
         .settingsRowInsets()
+        .settingsAnchor(title)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
     }
@@ -571,6 +599,7 @@ struct NativeSettingsRow<Control: View>: View {
         } control: {
             control()
         }
+        .settingsAnchor(title)
     }
 }
 

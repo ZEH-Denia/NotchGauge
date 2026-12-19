@@ -579,7 +579,7 @@ final class IslandNotchSurface: NSView {
             contourDuration = remaining > 0 ? remaining : nil
         }
         if animated && state.resetTransitionInFlight {
-            contourDuration = AppPreferences.IslandExpansionSpeed.medium.duration
+            contourDuration = speed
         }
         let fadingExpandedContent = animated && lastCompact == false && state.compact
         if fadingExpandedContent {
@@ -890,7 +890,7 @@ final class IslandBoardController {
         shortcutObservation = controller.$openingShortcut.removeDuplicates().sink { [weak state] id in
             state?.openingShortcut = id
         }
-        hiddenMenuBarObservation = controller.$hidden.removeDuplicates().sink { [weak state] owners in
+        hiddenMenuBarObservation = controller.$record.map(\.hidden).removeDuplicates().sink { [weak state] owners in
             state?.updateHiddenMenuBarItems(owners)
         }
     }

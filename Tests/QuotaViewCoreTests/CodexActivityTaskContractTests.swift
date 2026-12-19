@@ -236,6 +236,69 @@ final class CodexActivityTaskContractTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(CodexRolloutEntry(jsonLine(start()))).timestamp)
     }
 
+    func testUTF8PartialThenTruncateAndRotateWithoutReusingOffsets() async throws {
+        let root = try fixtureDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("sessions/user.jsonl")
+        var bytes = try rollout([start()])
+        bytes.append(Data("\n{bad json}\n".utf8))
+        var fields = token(123)
+        fields["ignored"] = "未完"
+        let line = try jsonLine(fields)
+        let split = try XCTUnwrap(line.range(of: Data("未".utf8))).lowerBound + 1
+        bytes.append(line.prefix(split))
+        try bytes.write(to: url)
+        let client = CodexLocalRolloutActivityClient(configuration: .init(isEnabled: true,
+            codexHomeURL: root, pollIntervalSeconds: 30))
+        let received = ContractRecordSink()
+        let started = expectation(description: "first complete record only")
+        let appended = expectation(description: "one live update")
+        let truncated = expectation(description: "start after truncation")
+        let rotated = expectation(description: "second inode at the same path")
+        await client.start(handler: { record, _ in
+            await received.append(record)
+            switch record.update {
+            case .activity(let event):
+                switch event.turnHash {
+                case CodexActivityPrivacy.hashIdentifier("one"): started.fulfill()
+                case CodexActivityPrivacy.hashIdentifier("two"): truncated.fulfill()
+                case CodexActivityPrivacy.hashIdentifier("new"): rotated.fulfill()
+                default: XCTFail("unexpected lifecycle")
+                }
+            case .tokenUsage(let value):
+                XCTAssertEqual(value.cumulativeTotalTokens, 123)
+                appended.fulfill()
+            default: break
+            }
+        }, connectionStateHandler: { _ in })
+        await fulfillment(of: [started], timeout: 3)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: line.suffix(from: split))
+        try handle.close()
+        await client.recheck()
+        await fulfillment(of: [appended], timeout: 3)
+        func replacement(_ turn: String) throws -> Data {
+            try rollout([["type":"event_msg", "payload":["type":"task_started", "turn_id":turn]]])
+        }
+        let old = try FileHandle(forWritingTo: url)
+        try old.truncate(atOffset: 0)
+        try old.write(contentsOf: replacement("two"))
+        try old.close()
+        await client.recheck()
+        await fulfillment(of: [truncated], timeout: 3)
+        try replacement("new").write(to: url, options: .atomic)
+        await client.recheck()
+        await fulfillment(of: [rotated], timeout: 3)
+        await client.recheck()
+        await client.stop()
+        let events = await received.records.compactMap { record -> String? in
+            if case .activity(let event) = record.update { return event.turnHash }
+            return nil
+        }
+        XCTAssertEqual(events, ["one","two","new"].map(CodexActivityPrivacy.hashIdentifier))
+    }
+
     func testChunkedBootstrapJoinsSplitRecordAndKeepsPartialTail() async throws {
         let root = try fixtureDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

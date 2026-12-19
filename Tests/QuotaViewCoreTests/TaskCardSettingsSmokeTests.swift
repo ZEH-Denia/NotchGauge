@@ -108,6 +108,26 @@ extension TaskCardSettingsSmokeTests {
         XCTAssertEqual(prefs.selectedCardPreset, .standard)
     }
 
+    @MainActor func testSearchFindsLocalizedRowsAndDistinguishesAdvancedSettings() throws {
+        for language in AppPreferences.Language.allCases {
+            let copy = AppCopy(language: language)
+            let title = copy.text("隐藏菜单栏图标", "Hide Menu Bar Icons")
+            XCTAssertTrue(IslandSettingsPage.menuBar.matches(title, copy: copy))
+            XCTAssertEqual(IslandSettingsPage.menuBar.matchingRows("隐藏菜单栏图标", copy: copy).first?.title(copy), title)
+            XCTAssertEqual(IslandSettingsPage.menuBar.matchingRows("  hide  MENU bar icons ", copy: copy).count, 1)
+            XCTAssertTrue(IslandSettingsPage.island.matchingRows("仅音乐 App", copy: copy).first?.advanced == true)
+            XCTAssertTrue(IslandSettingsPage.island.matchingRows("展开速度", copy: copy).first?.advanced == false)
+            XCTAssertTrue(IslandSettingsPage.usage.matchingRows("额度预测", copy: copy).count == 1)
+            XCTAssertTrue(IslandSettingsPage.menuBar.matchingRows(" ", copy: copy).isEmpty)
+        }
+    }
+
+    func testShortTransitionsFollowSpeedAndStayShorterThanExpansion() {
+        let speeds: [AppPreferences.IslandExpansionSpeed] = [.fast, .medium, .slow]
+        XCTAssertEqual(speeds.map(\.detailDuration), speeds.map(\.detailDuration).sorted())
+        XCTAssertTrue(speeds.allSatisfy { $0.detailDuration > 0 && $0.detailDuration < $0.duration && $0.crossfadeDuration < $0.duration })
+    }
+
     @MainActor func testSearchSupportsBilingualKeywordsAndAgents() {
         let copy = AppCopy(language: .simplifiedChinese)
         for (term, page): (String, IslandSettingsPage) in [
