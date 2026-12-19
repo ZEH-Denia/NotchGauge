@@ -5,6 +5,95 @@ import XCTest
 @testable import NotchGaugeCore
 
 final class PerformanceOptimizationSmokeTests: XCTestCase {
+    func testCompactTokenTextMatchesOriginalRoundingAndLocale() {
+        func original(_ count: Int64) -> String {
+            let n = max(0, count)
+            for (scale, unit): (Int64, String) in [(1_000_000_000,"B"),(1_000_000,"M"),(1_000,"K")] where n >= scale {
+                let rounded = (Double(n) / Double(scale) * 10).rounded() / 10
+                if rounded.rounded() == rounded { return "\(Int64(rounded))\(unit)" }
+                return String(format: "%.1f%@", locale: Locale(identifier:"en_US_POSIX"), rounded, unit)
+            }
+            return String(n)
+        }
+        var values: [Int64] = [.min, -1, 0, 1, 999, .max]
+        for scale: Int64 in [1_000, 1_000_000, 1_000_000_000] {
+            for base: Int64 in [1, 9, 10, 99, 100, 999] {
+                for digit: Int64 in 0..<10 {
+                    let midpoint = base * scale + (digit * 2 + 1) * (scale / 20)
+                    values += [midpoint - 1, midpoint, midpoint + 1]
+                }
+                values += [base * scale - 1, base * scale, base * scale + 1]
+            }
+        }
+        for value in values {
+            XCTAssertEqual(CodexActivityTokenUsageFormatter.string(for:value),original(value), "count \(value)")
+        }
+    }
+
+    @MainActor
+    func testCumulativeAndPublicTokenCopiesRefreshOnceWithoutLosingTransitions() throws {
+        let model = IslandLiveStore()
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        func payload(_ method: String, _ fields: [String:Any], epoch: Int = 1) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["method": method, "_notchGaugeConnectionEpoch": epoch,
+                "params": fields.merging(["threadId":"one","turnId":"a"]) { v,_ in v }])
+        }
+        model.receive(try payload("turn/started", ["turn":["id":"a"]]), at: now)
+        let fields = ["tokenUsage":["total":["totalTokens":30],"last":["totalTokens":2]]]
+        let data = try payload("thread/tokenUsage/updated", fields)
+        var updates = 0
+        model.onChange = { updates += 1 }
+        model.receive(data, at: now)
+        let update = try XCTUnwrap(CodexAppServerActivityNotificationDecoder.decodeTokenUsage(data:data,now:now))
+        model.receiveToken(update)
+        model.receive(data, at: now)
+        XCTAssertEqual(updates,1)
+        XCTAssertEqual(model.tasks.first?.tokens,30)
+        model.receiveToken(.init(sessionHash:update.sessionHash,turnHash:update.turnHash,cumulativeTotalTokens:29,
+                                 lastReportedTotalTokens:2,occurredAt:now.addingTimeInterval(-1)))
+        XCTAssertEqual(updates,1)
+        model.receiveToken(.init(sessionHash:update.sessionHash,turnHash:update.turnHash,cumulativeTotalTokens:30,
+                                 lastReportedTotalTokens:2,directTurnTotalTokens:10,occurredAt:now))
+        XCTAssertEqual(updates,2)
+        XCTAssertEqual(model.tasks.first?.turnTokens,10)
+        model.receive(try payload("thread/tokenUsage/updated", fields, epoch: 2), at: now)
+        XCTAssertEqual(updates,3)
+        model.receive(try payload("turn/completed", ["turn":["id":"a","status":"completed"]], epoch:2), at:now)
+        XCTAssertEqual(updates,4)
+        XCTAssertEqual(model.tasks.first?.status,.completed)
+    }
+
+    func testParsedMessageRetainsLimitsAndTokenValidation() throws {
+        typealias Decoder = CodexAppServerActivityNotificationDecoder
+        XCTAssertNil(Decoder.Message(data: Data(repeating:32,count:Decoder.maximumMessageBytes+1)))
+        XCTAssertNil(Decoder.Message(data: Data("{".utf8)))
+        XCTAssertNil(Decoder.Message(data: Data("[]".utf8)))
+        for n: Any in [true, 1.5, -1, 200] as [Any] {
+            let bytes = try JSONSerialization.data(withJSONObject: ["method":"thread/tokenUsage/updated",
+                "params":["threadId":"example","turnId":"t","tokenUsage":["total":["totalTokens":n],"last":["totalTokens":2]]]])
+            let message = try XCTUnwrap(Decoder.Message(data:bytes))
+            XCTAssertEqual(Decoder.decodeTokenUsage(message:message)?.cumulativeTotalTokens, n is Int && n as? Int == 200 ? 200 : nil)
+            XCTAssertNil(Decoder.decode(message:message))
+        }
+    }
+
+    @MainActor
+    func testOrbDefersRenderingInUnorderedWindowAndDetachedView() {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect:NSRect(x:0,y:0,width:48,height:48),styleMask:.borderless,backing:.buffered,defer:false)
+        let host = IslandActivityOrbHost(state:.working)
+        window.contentView = host
+        host.configure(state:.working,playback:true)
+        XCTAssertTrue(host.playbackActive)
+        XCTAssertFalse(host.isRendering)
+        host.isHidden = true
+        host.configure(state:.thinking,playback:true)
+        XCTAssertFalse(host.isRendering)
+        window.contentView = nil
+        XCTAssertFalse(host.playbackActive)
+        XCTAssertFalse(host.isRendering)
+    }
+
     func testHeaderCacheBenchmarkWith24UnchangedCandidates() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("qv-header-bench-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

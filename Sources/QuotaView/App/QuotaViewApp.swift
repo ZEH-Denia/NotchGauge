@@ -74,6 +74,7 @@ final class NotchGaugeAppDelegate: NSObject, NSApplicationDelegate {
         activityRuntime.onOpenSettings = { [weak settings] in settings?.openSettings() }
         if #available(macOS 27.0, *) {
             activityRuntime.liveIsland.board.bindMenuBar(menuBarController)
+            menuBarController.checkOnLaunch()
         }
         store.start()
         activityRuntime.start()

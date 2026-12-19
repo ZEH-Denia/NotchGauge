@@ -965,7 +965,12 @@ struct IslandUsageBento: View {
 
 // A provider switch reveals only the new values. Keep the source controls,
 // media, layout measurement and chart identity stable across live updates.
+extension EnvironmentValues {
+    @Entry var islandDetailDuration = AppPreferences.IslandExpansionSpeed.medium.detailDuration
+}
+
 private struct IslandProviderReveal: ViewModifier {
+    @Environment(\.islandDetailDuration) private var duration
     let provider: IslandAgentProvider
     let enabled: Bool
 
@@ -976,7 +981,7 @@ private struct IslandProviderReveal: ViewModifier {
                 .offset(y: animate ? CGFloat(1 - phase) * 6 : 0)
         } keyframes: { _ in
             MoveKeyframe(animate ? 0.5 : 1)
-            CubicKeyframe(1, duration: animate ? 0.16 : 0)
+            CubicKeyframe(1, duration: animate ? duration : 0)
         }
     }
 }

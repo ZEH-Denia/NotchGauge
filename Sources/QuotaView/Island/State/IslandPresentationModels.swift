@@ -88,9 +88,11 @@ struct IslandSessionMetadata: Equatable {
         default: return primary
         }
     }
-    var usesExtraLine: Bool {
-        (modelTitle as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 10, weight: .semibold)]).width > 190
+    private var modelFont: NSFont { .systemFont(ofSize: IslandVibeLayout.metadataFont, weight: .medium) }
+    var modelWidth: CGFloat {
+        ceil((modelTitle as NSString).size(withAttributes: [.font: modelFont]).width) + 1
     }
+    var usesExtraLine: Bool { modelWidth > 190 }
     // Child activity occupies one bounded third row inside the same card.
     // Admitting more children changes horizontal content, never the row height.
     var subagentGroupHeight: CGFloat { subagents.isEmpty ? 0 : IslandVibeLayout.subagentRowHeight }
@@ -100,7 +102,7 @@ struct IslandSessionMetadata: Equatable {
     func primaryContentHeight(width: CGFloat) -> CGFloat {
         guard usesExtraLine else { return IslandVibeLayout.rowHeight }
         let rect = (modelTitle as NSString).boundingRect(with: .init(width: max(80, width - IslandVibeLayout.contentInset * 2), height: 10000),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: NSFont.systemFont(ofSize: 10, weight: .semibold)])
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: modelFont])
         return IslandVibeLayout.rowHeight + ceil(rect.height) + IslandVibeLayout.lineGap
     }
     var durationTitle: String {

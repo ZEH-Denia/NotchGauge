@@ -31,6 +31,10 @@ final class AppPreferences: ObservableObject {
             }
         }
 
+        // Keep small gestures responsive while following the selected page speed.
+        var detailDuration: Double { min(0.24, max(0.12, duration * 0.48)) }
+        var crossfadeDuration: Double { min(0.28, duration * 0.62) }
+
         func title(_ copy: AppCopy) -> String {
             switch self {
             case .fast: copy.text("快", "Fast")

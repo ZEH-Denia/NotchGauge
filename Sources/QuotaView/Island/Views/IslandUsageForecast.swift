@@ -23,6 +23,9 @@ struct IslandUsageForecast: View {
     let now: Date
     let copy: AppCopy
     @ObservedObject var preferences: IslandUsagePreferences
+    @State private var showsDetails = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandDetailDuration) private var duration
     private let secondary = Color(white: 0.84)
 
     var body: some View {
@@ -30,6 +33,17 @@ struct IslandUsageForecast: View {
             ForEach(source.windows.indices, id: \.self) { index in
                 if index > 0 { Divider() }
                 row(source.windows[index])
+            }
+            if preferences.forecastEnabled {
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: duration)) { showsDetails.toggle() }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
+                        Text(showsDetails ? copy.text("收起预测详情", "Hide forecast details")
+                                          : copy.text("展开预测详情", "Show forecast details"))
+                    }.padding(.vertical, 3).contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(secondary)
             }
         }
         .font(.system(size: 11)).monospacedDigit()
@@ -77,9 +91,11 @@ struct IslandUsageForecast: View {
                     pair(copy.text("今日用量 \(used)", "Used today \(used)") + "  ·  " + limit,
                          copy.text("剩余 \(change)", "Remaining \(change)"), accent: .white)
                     budgetBar(daily.progress, color: color)
-                    // A fast trend can put the reset at risk even with room in today's budget.
-                    let balanceColor = pace == .atRisk && daily.balance > 0 ? Color.white : color
-                    pair(balanceText(daily), outlook(result), accent: balanceColor)
+                    if showsDetails || pace == .atRisk || result.state == .exhausted {
+                        // A fast trend can put the reset at risk even with room in today's budget.
+                        let balanceColor = pace == .atRisk && daily.balance > 0 ? Color.white : color
+                        pair(balanceText(daily), outlook(result), accent: balanceColor)
+                    }
                 } else {
                     Text(outlook(result)).foregroundStyle(secondary)
                 }
@@ -87,7 +103,10 @@ struct IslandUsageForecast: View {
                 Text(copy.text("无法核对账号或当前窗口，提醒已暂停。", "Alerts paused until the account and window can be verified."))
                     .foregroundStyle(secondary)
             }
-            if preferences.alertsEnabled, let previous {
+            if showsDetails && preferences.forecastEnabled {
+                Text(hint).foregroundStyle(secondary)
+            }
+            if preferences.alertsEnabled, let previous, showsDetails || !preferences.forecastEnabled {
                 let status = previous.kind == .low ? copy.text("已提醒额度偏低", "Low quota alert")
                     : copy.text("已提醒额度恢复", "Recovery alert")
                 Text(status + " · " + previous.observedAt.formatted(date: .abbreviated, time: .shortened))

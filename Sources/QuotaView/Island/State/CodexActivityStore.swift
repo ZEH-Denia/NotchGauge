@@ -518,8 +518,9 @@ final class CodexActivityStore: ObservableObject {
         guard run == nativeGeneration, data.count <= CodexAppServerActivityNotificationDecoder.maximumMessageBytes,
               closedNativePublicEpoch.map({ epoch > $0 }) ?? true,
               nativePublicEpoch.map({ epoch >= $0 }) ?? true,
-              var envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let method = envelope["method"] as? String, !method.contains("reasoning"), !method.contains("hook/"),
+              let message = CodexAppServerActivityNotificationDecoder.Message(data: data) else { return }
+        var envelope = message.fields
+        guard let method = envelope["method"] as? String, !method.contains("reasoning"), !method.contains("hook/"),
               var params = envelope["params"] as? [String: Any],
               let threadID = params["threadId"] as? String ?? (params["thread"] as? [String: Any])?["id"] as? String,
               !threadID.isEmpty else { return }
@@ -544,12 +545,12 @@ final class CodexActivityStore: ObservableObject {
         let kind = resolveSessionKind(incomingKind, session: session)
         if kind == .internalTask { return }
         if kind == .memoryConsolidation {
-            await receiveMemoryPublicLifecycle(data, method: method, params: params,
+            await receiveMemoryPublicLifecycle(message, method: method, params: params,
                 status: status, session: session, epoch: epoch, generation: run, at: now)
             return
         }
         if kind == .subagent {
-            await receiveSubagentPublicMessage(data, envelope: envelope, method: method, params: params,
+            await receiveSubagentPublicMessage(message, method: method, params: params,
                 status: status, session: session, epoch: epoch, generation: run, at: now)
             return
         }
@@ -566,7 +567,7 @@ final class CodexActivityStore: ObservableObject {
                 await receiveClassified(.init(source: .liveSocket, activity: start), generation: run,
                                         selectionEvidenceAt: date, confirmedCurrentTurn: true)
             }
-        } else if let event = CodexAppServerActivityNotificationDecoder.decode(data: data, now: now) {
+        } else if let event = CodexAppServerActivityNotificationDecoder.decode(message: message, now: now) {
             await receiveClassified(.init(source: .liveSocket, activity: event.classified(as: kind)), generation: run)
         } else if let id = turnID, !id.isEmpty,
                   ((envelope["id"] != nil && ["item/commandExecution/requestApproval", "item/fileChange/requestApproval",
@@ -645,7 +646,7 @@ final class CodexActivityStore: ObservableObject {
         if let forwarded = try? JSONSerialization.data(withJSONObject: envelope, options: [.sortedKeys]) {
             publicMessageDidReceive?(forwarded)
         }
-        if let update = CodexAppServerActivityNotificationDecoder.decodeTokenUsage(data: data, now: now) {
+        if let update = CodexAppServerActivityNotificationDecoder.decodeTokenUsage(message: message, now: now) {
             receiveNativeToken(update, generation: run)
         }
         if method == "thread/snapshot", turnID != nil {
@@ -1395,9 +1396,10 @@ final class CodexActivityStore: ObservableObject {
         return true // Accepted observation; no user request/owner callback was issued.
     }
 
-    private func receiveSubagentPublicMessage(_ data: Data, envelope: [String: Any], method: String,
+    private func receiveSubagentPublicMessage(_ message: CodexAppServerActivityNotificationDecoder.Message, method: String,
             params: [String: Any], status: [String: Any]?, session: String,
             epoch: UInt64, generation run: UInt64, at now: Date) async {
+        let envelope = message.fields
         let allowed = ["thread/started", "thread/snapshot", "thread/status/changed", "turn/started", "turn/completed",
             "item/started", "item/completed", "item/agentMessage/delta", "item/commandExecution/outputDelta"]
         guard envelope["id"] == nil, allowed.contains(method), subagents.identity(for: session) != nil else { return }
@@ -1422,7 +1424,7 @@ final class CodexActivityStore: ObservableObject {
                 turnCompletionStatus: completion,
                 occurredAt: Self.publicEventDate(current?["completedAtMs"], fallback: now))
             await receiveClassified(.init(source: .liveSocket, activity: ended), generation: run)
-        } else if let event = CodexAppServerActivityNotificationDecoder.decode(data: data, now: now) {
+        } else if let event = CodexAppServerActivityNotificationDecoder.decode(message: message, now: now) {
             await receiveClassified(.init(source: .liveSocket, activity: event.classified(as: .subagent)), generation: run)
         }
         guard run == nativeGeneration, nativePublicEpoch == epoch,
@@ -1436,7 +1438,7 @@ final class CodexActivityStore: ObservableObject {
         }
     }
 
-    private func receiveMemoryPublicLifecycle(_ data: Data, method: String, params: [String: Any],
+    private func receiveMemoryPublicLifecycle(_ message: CodexAppServerActivityNotificationDecoder.Message, method: String, params: [String: Any],
         status: [String: Any]?, session: String, epoch: UInt64, generation run: UInt64, at now: Date) async {
         guard run == nativeGeneration, nativePublicEpoch == epoch,
               closedNativePublicEpoch.map({ epoch > $0 }) ?? true else { return }
@@ -1466,7 +1468,7 @@ final class CodexActivityStore: ObservableObject {
                     occurredAt: Self.publicEventDate(current["completedAtMs"], fallback: now))
                 await receiveClassified(.init(source: .liveSocket, activity: ended), generation: run)
             }
-        } else if let event = CodexAppServerActivityNotificationDecoder.decode(data: data, now: now) {
+        } else if let event = CodexAppServerActivityNotificationDecoder.decode(message: message, now: now) {
             await receiveClassified(.init(source: .liveSocket,
                 activity: event.classified(as: .memoryConsolidation)), generation: run)
         }

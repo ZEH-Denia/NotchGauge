@@ -13,7 +13,7 @@ NotchGauge is independently maintained by ZEH-Denia and developed from [Duoasaâ€
 - Group tasks by project, pin sessions and choose a quiet period. Recent completion history is optional and stored locally.
 - Compare observed usage with a suggested daily budget and see whether your quota is likely to last until reset. Estimates depend on verified readings and the selected agent.
 - Use media controls and see volume, display brightness and keyboard backlight changes in the notch. The packaged app includes MediaRemoteAdapter for track information and playback controls.
-- Hide, restore and reorder menu bar items from the notch or Settings. Menu bar management requires macOS 27 or later.
+- Use Settings â†’ Menu Bar to hide, restore or reorder icons. Pause hiding to show them together, then turn it back on to restore the previous selection. Menu bar management requires macOS 27 or later.
 
 ## Install on macOS
 

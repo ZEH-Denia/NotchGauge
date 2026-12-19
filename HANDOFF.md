@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.1.11 发布候选
+
+1.1.11（390）整合菜单栏图标恢复、设置搜索、任务和用量界面及 Swift 性能优化。稳定版回滚入口为 v1.1.7（e4bd542）。[菜单栏说明](docs/specs/menu-bar-management.md) · [界面规则](docs/design/QUOTAVIEW_UI_RULES.md)
+
 ## NotchGauge 1.1.7 正式版
 
 2026-12-14，DSH 和 Magpie 独立接入已发布至 GitHub Latest 与 Sparkle，并在本机安装正式版。正式版和开发版保留独立偏好。回滚入口为 `v1.1.6`。[发布资产与核验记录](VERSION_HISTORY.md#notchgauge-117)

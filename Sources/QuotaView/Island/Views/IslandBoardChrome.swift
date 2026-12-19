@@ -465,7 +465,7 @@ struct IslandQuotaRing: View {
 struct IslandUtilityActions: View {
     @ObservedObject var state: IslandBoardState
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             Button {
                 Task { await state.refreshUsage() }
             } label: {
@@ -486,10 +486,28 @@ struct IslandUtilityActions: View {
             .contextMenu { IslandQuickMenu(state: state) }
         }
         .font(IslandChromeMetrics.font)
-        .buttonStyle(IslandUtilityButtonStyle(adaptsToBackdrop: true))
+        .buttonStyle(IslandGroupedButtonStyle())
+        .padding(.horizontal, 2)
+        .islandControlPanelGlass()
         .fixedSize(horizontal: true, vertical: false)
     }
 }
+
+private struct IslandGroupedButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Circle().fill(.primary.opacity(configuration.isPressed ? 0.18 : hovered && enabled ? 0.10 : 0)))
+            .opacity(enabled ? 1 : 0.55)
+            .islandPressFeedback(configuration.isPressed, reduceMotion: reduceMotion)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+            .onHover { hovered = $0 }
+    }
+}
+
 struct IslandUtilityButtonStyle: ButtonStyle {
     var clearSurface = true
     var adaptsToBackdrop = false

@@ -3,6 +3,18 @@ import Foundation
 public enum CodexAppServerActivityNotificationDecoder {
     public static let maximumMessageBytes = 1_048_576
 
+    /// A size-checked, single-message parse. Keep the original fields separate
+    /// from any enriched copy forwarded to the UI. Never cache across epochs.
+    public struct Message {
+        public let fields: [String: Any]
+
+        public init?(data: Data) {
+            guard data.count <= maximumMessageBytes,
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            fields = object
+        }
+    }
+
     public static func decodeTokenUsage(
         line: String,
         now: Date = Date()
@@ -15,10 +27,16 @@ public enum CodexAppServerActivityNotificationDecoder {
         data: Data,
         now: Date = Date()
     ) -> CodexActivityTokenUsageUpdate? {
-        guard data.count <= maximumMessageBytes,
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let envelope = object as? [String: Any],
-              envelope["id"] == nil,
+        guard let message = Message(data: data) else { return nil }
+        return decodeTokenUsage(message: message, now: now)
+    }
+
+    public static func decodeTokenUsage(message: Message, now: Date = Date()) -> CodexActivityTokenUsageUpdate? {
+        return decodeTokenUsage(envelope: message.fields, now: now)
+    }
+
+    static func decodeTokenUsage(envelope: [String: Any], now: Date = Date()) -> CodexActivityTokenUsageUpdate? {
+        guard envelope["id"] == nil,
               envelope["method"] as? String
                 == "thread/tokenUsage/updated",
               let params = envelope["params"] as? [String: Any],
@@ -66,10 +84,16 @@ public enum CodexAppServerActivityNotificationDecoder {
         data: Data,
         now: Date = Date()
     ) -> CodexActivityEvent? {
-        guard data.count <= maximumMessageBytes,
-              let object = try? JSONSerialization.jsonObject(with: data),
-              let envelope = object as? [String: Any],
-              envelope["id"] == nil,
+        guard let message = Message(data: data) else { return nil }
+        return decode(message: message, now: now)
+    }
+
+    public static func decode(message: Message, now: Date = Date()) -> CodexActivityEvent? {
+        return decode(envelope: message.fields, now: now)
+    }
+
+    static func decode(envelope: [String: Any], now: Date = Date()) -> CodexActivityEvent? {
+        guard envelope["id"] == nil,
               let method = envelope["method"] as? String,
               let params = envelope["params"] as? [String: Any],
               let threadID = params["threadId"] as? String,
@@ -82,8 +106,6 @@ public enum CodexAppServerActivityNotificationDecoder {
             from: envelope["emittedAtMs"] ?? params["emittedAtMs"],
             fallback: now
         )
-        let sessionHash = CodexActivityPrivacy.hashIdentifier(threadID)
-
         switch method {
         case "item/started", "item/completed":
             guard let turnID = params["turnId"] as? String, !turnID.isEmpty,
@@ -94,7 +116,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             let isStart = method == "item/started"
             return CodexActivityEvent(
                 event: isStart ? .preCompact : .postCompact,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 turnHash: CodexActivityPrivacy.hashIdentifier(turnID),
                 source: .appServer,
                 compactionItemHash: CodexActivityPrivacy.hashIdentifier(itemID),
@@ -108,7 +130,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             guard let turnID = turnID(from: params) else { return nil }
             return CodexActivityEvent(
                 event: .userPromptSubmit,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 turnHash: CodexActivityPrivacy.hashIdentifier(turnID),
                 source: .appServer,
                 occurredAt: eventDate(from: params["startedAtMs"]
@@ -126,7 +148,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             }
             return CodexActivityEvent(
                 event: .preToolUse,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 turnHash: CodexActivityPrivacy.hashIdentifier(turnID),
                 toolCategory: .localTool,
                 planProgress: progress,
@@ -148,7 +170,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             }
             return CodexActivityEvent(
                 event: status == .interrupted ? .interrupt : .stop,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 turnHash: CodexActivityPrivacy.hashIdentifier(turnID),
                 source: .appServer,
                 turnCompletionStatus: status,
@@ -172,7 +194,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             }
             return CodexActivityEvent(
                 event: .permissionRequest,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 source: .appServer,
                 waitReason: waitReason,
                 occurredAt: occurredAt
@@ -192,7 +214,7 @@ public enum CodexAppServerActivityNotificationDecoder {
             }
             return CodexActivityEvent(
                 event: .postToolUse,
-                sessionHash: sessionHash,
+                sessionHash: CodexActivityPrivacy.hashIdentifier(threadID),
                 turnHash: turnHash,
                 toolCategory: .goal,
                 source: .appServer,

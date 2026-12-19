@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.1.11 发布候选
+
+[菜单栏管理](menu-bar-management.md)支持暂停隐藏和恢复系统图标状态。[界面规则](../design/QUOTAVIEW_UI_RULES.md)涵盖按设置项搜索、任务状态和预测详情。Swift 优化减少隐藏窗口绘制、重复事件刷新与格式化。当前状态见[开发交接](../../HANDOFF.md)。
+
 ## NotchGauge 1.1.7 正式版
 
 DSH 和 Magpie 各有独立的接入开关、排序、用量来源和刷新状态。选择 DSH 后任务页左上角显示官方余额。Magpie 仅展示实读额度，不参与预测。签名开发包自动嵌入音乐组件。[开发交接](../../HANDOFF.md#notchgauge-117-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-117)

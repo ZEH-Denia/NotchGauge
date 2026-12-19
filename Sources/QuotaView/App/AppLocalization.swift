@@ -27,6 +27,7 @@ struct LocalizedCopy: Equatable, ExpressibleByStringLiteral, ExpressibleByString
     }
     func render(_ translated: String? = nil) -> String {
         let format = translated ?? template
+        guard !arguments.isEmpty else { return format }
         let regex = AppLocalization.placeholderPattern
         let matches = regex.matches(in: format, range: NSRange(format.startIndex..., in: format))
         var result = "", position = format.startIndex
@@ -65,11 +66,17 @@ enum AppLocalization {
     }()
 
     static func text(chinese: LocalizedCopy, english: LocalizedCopy, language: String) -> String {
-        let parts = language.replacingOccurrences(of: "_", with: "-").lowercased().split(separator: "-")
+        // AppPreferences already supplies canonical tags for the UI.
         let identifier: String
-        if parts.first == "zh" {
-            identifier = !parts.contains("hans") && (parts.contains("hant") || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")) ? "zh-Hant" : "zh-Hans"
-        } else { identifier = parts.first.map(String.init) ?? "en" }
+        switch language {
+        case "zh-Hans", "zh-Hant", "en", "ja", "ko", "es":
+            identifier = language
+        default:
+            let parts = language.replacingOccurrences(of: "_", with: "-").lowercased().split(separator: "-")
+            if parts.first == "zh" {
+                identifier = !parts.contains("hans") && (parts.contains("hant") || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")) ? "zh-Hant" : "zh-Hans"
+            } else { identifier = parts.first.map(String.init) ?? "en" }
+        }
         switch identifier {
         case "zh-Hans": return chinese.render()
         case "zh-Hant":

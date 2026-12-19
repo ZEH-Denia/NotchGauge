@@ -1005,14 +1005,16 @@ public actor CodexSharedAppServerActivityClient {
            let params = message["params"] as? [String: Any], let threadID = params["threadId"] as? String {
             scheduleCurrentThreadSnapshot(threadID: threadID)
         }
-        if let event = CodexAppServerActivityNotificationDecoder.decode(data: data),
+        let withinNotificationLimit = data.count <= CodexAppServerActivityNotificationDecoder.maximumMessageBytes
+        if withinNotificationLimit, let event = CodexAppServerActivityNotificationDecoder.decode(envelope: message),
            let kind = threadKinds[event.sessionHash], kind != .internalTask,
            (scopedPublicMessageHandler == nil || kind == .memoryConsolidation),
            let activityNotificationHandler {
             await activityNotificationHandler(event.classified(as: kind))
         }
-        if scopedPublicMessageHandler == nil, let tokenUsage = CodexAppServerActivityNotificationDecoder
-            .decodeTokenUsage(data: data),
+        if withinNotificationLimit, scopedPublicMessageHandler == nil,
+           let tokenUsage = CodexAppServerActivityNotificationDecoder
+            .decodeTokenUsage(envelope: message),
            let kind = threadKinds[tokenUsage.sessionHash], kind == .user,
            let tokenUsageNotificationHandler
         {

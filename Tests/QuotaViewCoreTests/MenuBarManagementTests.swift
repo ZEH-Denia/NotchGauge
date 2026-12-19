@@ -8,6 +8,261 @@ final class MenuBarManagementTests: XCTestCase {
     private let hiddenAppsKey = "menuBarManagement.hiddenApps"
     private let shownAppsKey = "menuBarManagement.temporarilyShown"
 
+    private func fixture(_ name: String) -> SystemMenuBar.Owner {
+        .init(bundleID: "test." + name, name: name, settingsNames: [name], itemCount: 1)
+    }
+
+    func testRelativeOrderDoesNotGuessAcrossDisplaysOrRearrangedNeighbors() throws {
+        let position = try XCTUnwrap(MenuBarPosition(screen: "A", id: "x", order: ["a", "x", "b"]))
+        XCTAssertEqual(position.check(screen: "A", id: "x", order: ["a", "x", "b"]), .matches)
+        XCTAssertEqual(position.check(screen: "A", id: "x", order: ["x", "a", "b"]),
+                       .misplaced(neighbor: "a", direction: 1))
+        XCTAssertEqual(position.check(screen: "A", id: "x", order: ["b", "x"]),
+                       .misplaced(neighbor: "b", direction: -1))
+        XCTAssertEqual(position.check(screen: "B", id: "x", order: ["x", "a", "b"]), .unknown)
+        XCTAssertEqual(position.check(screen: "A", id: "x", order: ["x", "b", "a"]), .unknown)
+        XCTAssertNil(MenuBarPosition(screen: "A", id: "x", order: ["x", "x"]))
+    }
+
+    func testMissingImmediateNeighborUsesSameScreenFallback() throws {
+        let anchor = try XCTUnwrap(MenuBarPosition(screen: "A", id: "target", order: ["a", "b", "target", "c", "d"]))
+        XCTAssertEqual(anchor.check(screen: "A", id: "target", order: ["target", "a", "d"]),
+                       .misplaced(neighbor: "a", direction: 1))
+        XCTAssertEqual(anchor.check(screen: "A", id: "target", order: ["a", "target", "d"]), .matches)
+        XCTAssertEqual(anchor.check(screen: "A", id: "target", order: ["d", "target", "a"]), .unknown)
+        XCTAssertEqual(anchor.check(screen: "B", id: "target", order: ["a", "target", "d"]), .unknown)
+        let legacy = try JSONDecoder().decode(MenuBarPosition.self, from: Data(#"{"screen":"A","right":"d"}"#.utf8))
+        XCTAssertEqual(legacy.check(screen: "A", id: "target", order: ["target", "d"]), .matches)
+    }
+
+    @MainActor
+    func testEightAppRoundTripPreservesThreeVisibleAndRestoresFiveHidden() async throws {
+        let key = "NotchGaugeTests.roundtrip." + UUID().uuidString
+        let local = try XCTUnwrap(UserDefaults(suiteName: key))
+        let peer = try XCTUnwrap(UserDefaults(suiteName: key + ".peer"))
+        defer {
+            local.removePersistentDomain(forName: key)
+            peer.removePersistentDomain(forName: key + ".peer")
+        }
+        let apps = (0..<8).map { fixture("App\($0)") }
+        local.set(try JSONEncoder().encode(Array(apps[0..<3])), forKey: hiddenAppsKey)
+        let original = try JSONEncoder().encode(Array(apps[1..<8]))
+        peer.set(original, forKey: hiddenAppsKey)
+        func load() -> IslandMenuBarController {
+            .init(preferences: AppPreferences(defaults: local), defaults: local,
+                  bundleIdentifier: ActivityChannelIdentity.developmentBundleIdentifier, distributionDefaults: { peer })
+        }
+        let controller = load()
+        let previous = Set(apps.prefix(5).map(\.bundleID))
+        var hidden = previous
+        _ = await controller.setHiding(false) { show, owner, checkpoint in
+            XCTAssertTrue(show)
+            guard hidden.contains(owner.bundleID) else { return .unchanged }
+            checkpoint()
+            hidden.remove(owner.bundleID)
+            return .changed
+        }
+        XCTAssertTrue(hidden.isEmpty)
+        let resumed = load()
+        XCTAssertEqual(Set(resumed.record.resumeOwners.map(\.bundleID)), previous)
+        _ = await resumed.setHiding(true) { show, owner, _ in
+            XCTAssertFalse(show)
+            XCTAssertTrue(hidden.insert(owner.bundleID).inserted)
+            return .changed
+        }
+        XCTAssertEqual(hidden, previous)
+        XCTAssertEqual(load().hidden, Array(apps.prefix(3)))
+        XCTAssertEqual(peer.data(forKey: hiddenAppsKey), original)
+        XCTAssertTrue(load().record.resumeOwners.isEmpty)
+    }
+
+    @MainActor
+    func testUnconfirmedPeerWriteSurvivesRestartAndDoesNotMistakeTrayForOrder() async throws {
+        let key = "NotchGaugeTests.peerInterrupt." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        func load() -> IslandMenuBarController {
+            .init(preferences: AppPreferences(defaults: defaults), defaults: defaults, bundleIdentifier: nil)
+        }
+        let owner = fixture("Peer")
+        let job = MenuBarChange(owner: owner, kind: .otherVersion)
+        _ = await load().change([job], enabled: false) { _, _, checkpoint in
+            checkpoint()
+            XCTAssertEqual(load().record.pending.first?.wasHidden, true)
+            return .unconfirmed
+        }
+        let restored = load()
+        let item = SystemMenuBar.Item(owner: owner, frame: .zero, element: AXUIElementCreateSystemWide(), isVisible: false)
+        restored.reconcile(.init(items: [item]), screen: "A")
+        XCTAssertEqual(restored.record.resumeOwners, [owner])
+        restored.reconcile(.init(overflowExpanded: true), screen: "A")
+        XCTAssertEqual(restored.placement[owner.bundleID], .overflow)
+        _ = await restored.setHiding(true) { _, _, _ in .settingsInUse }
+        let retry = load()
+        XCTAssertEqual(retry.record.pending.first?.kind, .resumeOther)
+        _ = await retry.change(retry.record.pending) { _, _, _ in .changed }
+        XCTAssertTrue(load().hidden.isEmpty)
+        XCTAssertTrue(load().record.resumeOwners.isEmpty)
+    }
+
+    func testASecondVersionCanHideAnAlreadyPausedAppWithoutChangingLocalSelection() {
+        let local = fixture("Local")
+        var record = MenuBarRecord(enabled: false, paused: [local])
+        let peer = record.foreign([local, local])
+        XCTAssertEqual(peer, [local])
+        record.confirmed(.init(owner: local, kind: .otherVersion))
+        XCTAssertEqual(record.paused, [local])
+        XCTAssertTrue(record.hidden.isEmpty)
+        XCTAssertTrue(record.foreign([local]).isEmpty, "Don't repeat an already-confirmed switch while waiting for an icon")
+    }
+
+    @MainActor
+    func testMissingAppIsNotReportedAsRestoredUntilAnIconIsObserved() async throws {
+        let key = "NotchGaugeTests.verify." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let owner = fixture("Later")
+        defaults.set(try JSONEncoder().encode([owner]), forKey: hiddenAppsKey)
+        let controller = IslandMenuBarController(preferences: AppPreferences(defaults: defaults), defaults: defaults, bundleIdentifier: nil)
+        _ = await controller.setHiding(false) { _, _, _ in .changed }
+        controller.reconcile(.init(), screen: "A")
+        XCTAssertEqual(controller.placement[owner.bundleID], .waiting)
+        XCTAssertEqual(controller.record.verifying, [owner])
+        let item = SystemMenuBar.Item(owner: owner, frame: .zero,
+                                      element: AXUIElementCreateSystemWide(), isVisible: true)
+        controller.reconcile(.init(items: [item]), screen: "A")
+        XCTAssertTrue(controller.placement.isEmpty)
+        XCTAssertTrue(controller.record.verifying.isEmpty)
+        XCTAssertEqual(controller.record.paused, [owner])
+    }
+
+    @MainActor
+    func testPeerRestoresAndRehidesAcrossRestartWithoutChangingEitherSelection() async throws {
+        let key = "NotchGaugeTests.peer." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        let peer = try XCTUnwrap(UserDefaults(suiteName: key + ".stable"))
+        defer {
+            defaults.removePersistentDomain(forName: key)
+            peer.removePersistentDomain(forName: key + ".stable")
+        }
+        let one = fixture("One"), two = fixture("Two")
+        let original = try JSONEncoder().encode([one, two, two])
+        peer.set(original, forKey: hiddenAppsKey)
+        defaults.set(try JSONEncoder().encode([one]), forKey: hiddenAppsKey)
+        let controller = IslandMenuBarController(preferences: AppPreferences(defaults: defaults),
+            defaults: defaults, bundleIdentifier: ActivityChannelIdentity.developmentBundleIdentifier,
+            distributionDefaults: { peer })
+        XCTAssertEqual(controller.otherVersion, [two])
+        var seen: [String] = []
+        _ = await controller.setHiding(false) { allowed, owner, _ in
+            XCTAssertTrue(allowed)
+            XCTAssertEqual(controller.hidden, [one])
+            seen.append(owner.name)
+            return .changed
+        }
+        XCTAssertEqual(seen, ["One", "Two"])
+        XCTAssertEqual(controller.record.paused, [one])
+        XCTAssertEqual(peer.data(forKey: hiddenAppsKey), original)
+        XCTAssertEqual(controller.record.resumeOwners, [one, two])
+        let restarted = IslandMenuBarController(preferences: AppPreferences(defaults: defaults),
+            defaults: defaults, bundleIdentifier: ActivityChannelIdentity.developmentBundleIdentifier,
+            distributionDefaults: { peer })
+        seen.removeAll()
+        _ = await restarted.setHiding(true) { allowed, owner, _ in
+            XCTAssertFalse(allowed)
+            seen.append(owner.name)
+            return .changed
+        }
+        XCTAssertEqual(seen, ["One", "Two"])
+        XCTAssertEqual(restarted.hidden, [one])
+        XCTAssertTrue(restarted.record.resumeOwners.isEmpty)
+        XCTAssertEqual(peer.data(forKey: hiddenAppsKey), original)
+    }
+
+    @MainActor
+    func testCrashCheckpointAndPassiveReconciliationOnlyAcceptObservedRestores() async throws {
+        let key = "NotchGaugeTests.crash." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: key))
+        defer { defaults.removePersistentDomain(forName: key) }
+        let one = fixture("One"), two = fixture("Two")
+        defaults.set(try JSONEncoder().encode([one, two]), forKey: hiddenAppsKey)
+        func load() -> IslandMenuBarController {
+            .init(preferences: AppPreferences(defaults: defaults), defaults: defaults, bundleIdentifier: nil)
+        }
+        let controller = load()
+        _ = await controller.setHiding(false) { _, owner, _ in
+            if owner == one { return .changed }
+            let atCrash = load()
+            XCTAssertEqual(atCrash.record.pending.map(\.owner), [two])
+            XCTAssertEqual(atCrash.record.paused, [one])
+            XCTAssertEqual(controller.progress?.completed, 1)
+            return .settingsInUse
+        }
+        let recovered = load()
+        XCTAssertEqual(recovered.record.pending.first?.failure, .busy)
+        recovered.reconcile(.init(), screen: "A")
+        XCTAssertTrue(recovered.hidingEnabled)
+        let item = SystemMenuBar.Item(owner: two, frame: .zero,
+                                      element: AXUIElementCreateSystemWide(), isVisible: false)
+        recovered.reconcile(.init(items: [item]), screen: "A")
+        XCTAssertFalse(recovered.hidingEnabled)
+        XCTAssertEqual(recovered.placement[two.bundleID], .overflow)
+        XCTAssertTrue(load().record.pending.isEmpty)
+        _ = await recovered.setHiding(true) { _, owner, _ in
+            XCTAssertEqual(owner, one)
+            return .unconfirmed
+        }
+        XCTAssertEqual(recovered.temporarilyShown, [two.bundleID])
+        XCTAssertEqual(recovered.record.pending.count, 1)
+        XCTAssertEqual(load().record.changes(enabling: false, other: []).count, 2)
+    }
+
+    @MainActor
+    func testHidingSwitchRestoresAllAndRetriesOnlyUnconfirmedApps() async throws {
+        let domain = "NotchGaugeTests.menuBar.toggle." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let owners = ["One", "Two", "Three"].map {
+            SystemMenuBar.Owner(bundleID: "example." + $0, name: $0, settingsNames: [$0], itemCount: 2)
+        }
+        defaults.set(try JSONEncoder().encode(owners), forKey: hiddenAppsKey)
+        defaults.set([owners[0].bundleID], forKey: shownAppsKey)
+        func loadController() -> IslandMenuBarController {
+            IslandMenuBarController(preferences: AppPreferences(defaults: defaults), defaults: defaults)
+        }
+        var controller = loadController()
+        XCTAssertTrue(controller.hidingEnabled)
+        var calls: [String] = []
+        let first = await controller.setHiding(false) { allowed, owner, _ in
+            XCTAssertTrue(allowed)
+            calls.append(owner.name)
+            return owner == owners[1] ? .unconfirmed : .unchanged
+        }
+        XCTAssertFalse(first)
+        XCTAssertEqual(calls, ["One", "Two", "Three"])
+        XCTAssertTrue(controller.hidingEnabled)
+        XCTAssertEqual(controller.hidden, [owners[1]])
+        XCTAssertTrue(controller.temporarilyShown.isEmpty)
+        controller = loadController()
+        let retry = await controller.setHiding(false) { allowed, owner, _ in
+            XCTAssertTrue(allowed)
+            XCTAssertEqual(owner, owners[1])
+            return .changed
+        }
+        XCTAssertTrue(retry)
+        controller = loadController()
+        XCTAssertFalse(controller.hidingEnabled)
+        XCTAssertTrue(controller.hidden.isEmpty)
+        let resumed = await controller.setHiding(true) { allowed, _, _ in
+            XCTAssertFalse(allowed)
+            return .changed
+        }
+        XCTAssertTrue(resumed)
+        controller = loadController()
+        XCTAssertTrue(controller.hidingEnabled)
+        XCTAssertEqual(controller.hidden.map(\.name).sorted(), ["One", "Three", "Two"])
+    }
+
     @MainActor
     func testFirstShortcutClickStartsOnceAndWaitsForTheMenuBarItem() async {
         var events: [String] = []
