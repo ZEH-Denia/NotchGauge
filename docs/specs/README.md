@@ -1,8 +1,8 @@
 # QuotaView SDD 注册表
 
-## NotchGauge 1.1.11 发布候选
+## NotchGauge 1.1.11 正式版
 
-[菜单栏管理](menu-bar-management.md)支持暂停隐藏和恢复系统图标状态。[界面规则](../design/QUOTAVIEW_UI_RULES.md)涵盖按设置项搜索、任务状态和预测详情。Swift 优化减少隐藏窗口绘制、重复事件刷新与格式化。当前状态见[开发交接](../../HANDOFF.md)。
+[菜单栏管理](menu-bar-management.md)支持暂停隐藏和恢复系统图标状态。[界面规则](../design/QUOTAVIEW_UI_RULES.md)涵盖按设置项搜索、任务状态和预测详情。Swift 优化减少隐藏窗口绘制、重复事件刷新与格式化。[开发交接](../../HANDOFF.md#notchgauge-1111-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-1111)。
 
 ## NotchGauge 1.1.7 正式版
 

@@ -16,9 +16,22 @@ Universal ZIP 为 29,482,812 字节，SHA-256 为 `ddad44609d894c58ac21e4502afb5
 
 | 平台 | 稳定版 | 回滚入口 |
 |---|---|---|
-| NotchGauge macOS | [1.1.7](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.7)，内部 385，2026-12-14 发布 | [1.1.6](#notchgauge-116) |
+| NotchGauge macOS | [1.1.11](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.11)，内部 390，2026-12-19 发布 | [1.1.7](#notchgauge-117) |
 | macOS | [0.9.9 Build 2](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.2)，内部 284，2026-11-28 发布（UTC） | [0.9.9 Build 1](https://github.com/Duoasa/QuotaView/releases/tag/v0.9.9-build.1)，内部 281 |
 | Windows | [0.8.3-win.13](https://github.com/Duoasa/QuotaView/releases/tag/v0.8.3-win.13)，使用独立签名 appcast | [Windows 首个正式版与回滚记录](docs/archive/2026-11-26/VERSION_HISTORY.md#windows-083-win首个正式版--windows-回滚基线) |
+
+### NotchGauge 1.1.11
+
+| 项目 | 发布证据 |
+|---|---|
+| 版本 | [GitHub Release](https://github.com/ZEH-Denia/NotchGauge/releases/tag/v1.1.11)，标签 `v1.1.11`，内部 390，[源码提交](https://github.com/ZEH-Denia/NotchGauge/commit/8168fc82bf633ba9f57e72fd8009f4e01378fa81) `8168fc82bf633ba9f57e72fd8009f4e01378fa81`，2026-12-19 18:36（北京时间）发布。 |
+| 改动 | 菜单栏暂停隐藏和恢复、按项搜索设置、任务与预测详情、Swift 状态刷新和隐藏窗口渲染优化。 |
+| 安装包 | [NotchGauge-v1.1.11-adhoc.dmg](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.11/NotchGauge-v1.1.11-adhoc.dmg)，32,774,378 字节，SHA-256 `91f723bfa6ba788cb1ec47b2705159f66cc93946cd8999a86d4354ae3a78072d` |
+| 校验文件 | [NotchGauge-v1.1.11-adhoc.dmg.sha256](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.11/NotchGauge-v1.1.11-adhoc.dmg.sha256)，95 字节，SHA-256 `855bc0262cc0431dcbc1f0b542e6e4bba3ed15793f0f8559f12b8cd64aab74d9` |
+| 更新清单 | [appcast.xml](https://github.com/ZEH-Denia/NotchGauge/releases/download/v1.1.11/appcast.xml)，1,340 字节，SHA-256 `234cfe15d462758ff835335a35465aca20e618cabd7aec6b3a6877e78ce6d426` |
+| 验证 | 本机 1,055 项通过、14 项按条件跳过、0 失败。另有 44 项原生问题合约用例通过。[PR #12](https://github.com/ZEH-Denia/NotchGauge/pull/12) · [PR CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/50475533505) · [主线 CI](https://github.com/ZEH-Denia/NotchGauge/actions/runs/50476060691) · [主线隐私检查](https://github.com/ZEH-Denia/NotchGauge/actions/runs/50476060678)。 |
+| 签名和渠道 | 临时签名，未公证，无 Staple 票据。测试机未启用 Gatekeeper 强制评估，不能据此确认默认安全策略下的首次打开。正式包已隔离启动，草稿与公开回下载均与原件一致。Sparkle 清单和 DMG 均通过 EdDSA 验签，385 检出 390，390 已是最新。未在用户环境试装或执行无人值守替换。 |
+| 兼容性 | macOS 14 起，arm64 和 x86_64。菜单栏管理需要 macOS 27 或更新版本，可见位置受系统空间限制。回滚至 [1.1.7](#notchgauge-117)。 |
 
 ### NotchGauge 1.1.7
 
