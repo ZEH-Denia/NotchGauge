@@ -22,14 +22,19 @@ extension SettingsView {
                     }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            NativeSettingsDivider()
-            preferenceToggle(copy.text("速率", "Output rate"), symbol: "speedometer", isOn: $preferences.cardShowsOutputRate)
-            NativeSettingsDivider()
-            preferenceToggle(copy.text("任务 Token", "Task tokens"), symbol: "number", isOn: $preferences.cardShowsTokens)
-            NativeSettingsDivider()
-            preferenceToggle(copy.text("任务耗时", "Task duration"), symbol: "timer", isOn: $preferences.cardShowsDuration)
-            NativeSettingsDivider()
-            preferenceToggle(copy.text("模型显示", "Model display"), symbol: "cpu", isOn: $preferences.cardShowsModel)
+        }
+        DisclosureGroup(isExpanded: $cardFieldsExpanded) {
+            NativeSettingsCard {
+                preferenceToggle(copy.text("速率", "Output rate"), symbol: "speedometer", isOn: $preferences.cardShowsOutputRate)
+                NativeSettingsDivider()
+                preferenceToggle(copy.text("任务 Token", "Task tokens"), symbol: "number", isOn: $preferences.cardShowsTokens)
+                NativeSettingsDivider()
+                preferenceToggle(copy.text("任务耗时", "Task duration"), symbol: "timer", isOn: $preferences.cardShowsDuration)
+                NativeSettingsDivider()
+                preferenceToggle(copy.text("模型显示", "Model display"), symbol: "cpu", isOn: $preferences.cardShowsModel)
+            }
+        } label: {
+            Text(copy.text("自定义字段", "Customize fields")).font(.headline)
         }
     }
 }

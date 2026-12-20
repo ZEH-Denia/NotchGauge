@@ -110,7 +110,7 @@ private struct IslandHiddenMenuBarButton: View {
                 if let icon = item.icon { Image(nsImage: icon).resizable().scaledToFit() }
                 else { Image(systemName: "app").font(.system(size: IslandHiddenMenuBarLayout.iconSize)) }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.islandInk(.white))
             .frame(width: IslandHiddenMenuBarLayout.iconSize, height: IslandHiddenMenuBarLayout.iconSize)
             .frame(width: IslandHiddenMenuBarLayout.buttonSize, height: IslandHiddenMenuBarLayout.buttonSize)
             .contentShape(Capsule())

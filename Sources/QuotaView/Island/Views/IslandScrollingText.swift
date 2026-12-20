@@ -147,6 +147,20 @@ final class IslandScrollingTextHost: NSView {
     override func viewDidHide() { super.viewDidHide(); needsLayout = true; layoutSubtreeIfNeeded() }
     override func viewDidUnhide() { super.viewDidUnhide(); needsLayout = true; layoutSubtreeIfNeeded() }
 
+    // The operation text scrolls inside an AppKit layer, independent of SwiftUI shadows.
+    func setOperationShadow(_ enabled: Bool) {
+        let opacity: Float = enabled ? 1 : 0
+        guard textLayer.shadowOpacity != opacity else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in [textLayer as CALayer, repeatedTextLayer, richTextLayer] {
+            layer.shadowOpacity = opacity
+            layer.shadowRadius = 1.25
+            layer.shadowOffset = CGSize(width: 0, height: -0.75)
+        }
+        CATransaction.commit()
+    }
+
     func configure(text: String, font: NSFont, color: NSColor, visible: Bool, reduceMotion: Bool, shimmer: Bool) {
         guard self.text != text || self.font != font || self.color != color.withAlphaComponent(1)
             || attributedText != nil || self.visible != visible || self.reduceMotion != reduceMotion || shimmering != shimmer else { return }
@@ -224,7 +238,9 @@ final class IslandScrollingTextHost: NSView {
         textLayer.string = renderedText
         textLayer.truncationMode = scrolling ? .none : .end
         textLayer.contentsScale = key.scale
-        let rich = attributedText != nil
+        // CATextLayer can omit an entire truncated CJK line. Reuse the
+        // Core Text ellipsis path while stationary, keeping marquee layers intact.
+        let rich = attributedText != nil || (!scrolling && !key.shimmer && measured > bounds.width)
         textLayer.isHidden = rich
         repeatedTextLayer.frame = textFrame.offsetBy(dx: loopDistance, dy: 0)
         repeatedTextLayer.string = textLayer.string
@@ -311,7 +327,13 @@ final class IslandScrollingTextHost: NSView {
         let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: [
             .font: font, .foregroundColor: tokenColor as? NSColor ?? .white
         ]))
-        return CTLineCreateTruncatedLine(line, Double(width), .end, token)
+        let truncated = CTLineCreateTruncatedLine(line, Double(width), .end, token)
+        // Font fallback can put the last glyph past the requested width.
+        if attributedText == nil, let truncated,
+           CTLineGetTypographicBounds(truncated, nil, nil, nil) > Double(width) {
+            return CTLineCreateTruncatedLine(line, Double(max(0, width - font.pointSize)), .end, token) ?? token
+        }
+        return truncated
     }
 
     private func updateInlineImages(line: CTLine?, loopDistance: CGFloat, scale: CGFloat, scrolling: Bool,
@@ -364,9 +386,13 @@ struct IslandScrollingText: NSViewRepresentable {
     let visible: Bool
     let reduceMotion: Bool
     var shimmer = false
+    var whiteInk = false
     func makeNSView(context: Context) -> IslandScrollingTextHost { .init(frame: .zero) }
     func updateNSView(_ view: IslandScrollingTextHost, context: Context) {
-        view.configure(text: text, font: font, color: color, visible: visible, reduceMotion: reduceMotion, shimmer: shimmer)
+        view.setOperationShadow(whiteInk)
+        let ink = whiteInk ? ColorScheme.dark : context.environment.islandAdaptiveInk
+        let black = ink == .light
+        view.configure(text: text, font: font, color: black ? .black : (ink == .dark ? .white : color), visible: visible, reduceMotion: reduceMotion, shimmer: shimmer && !black)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: IslandScrollingTextHost, context: Context) -> CGSize? {
         CGSize(width: max(0, proposal.width ?? IslandScrollingTextHost.width(of: text, font: font)),
@@ -383,7 +409,13 @@ struct IslandAttributedScrollingText: NSViewRepresentable {
     var streamIdentity: String? = nil
     func makeNSView(context: Context) -> IslandScrollingTextHost { .init(frame: .zero) }
     func updateNSView(_ view: IslandScrollingTextHost, context: Context) {
-        view.configure(attributedText: text, font: font, visible: visible, reduceMotion: reduceMotion, streamIdentity: streamIdentity)
+        let styled: NSAttributedString
+        if let ink = context.environment.islandAdaptiveInk {
+            let copy = NSMutableAttributedString(attributedString: text)
+            copy.addAttribute(.foregroundColor, value: ink == .light ? NSColor.black : NSColor.white, range: NSRange(location: 0, length: copy.length))
+            styled = copy
+        } else { styled = text }
+        view.configure(attributedText: styled, font: font, visible: visible, reduceMotion: reduceMotion, streamIdentity: streamIdentity)
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: IslandScrollingTextHost, context: Context) -> CGSize? {
         CGSize(width: max(0, proposal.width ?? IslandScrollingTextHost.width(of: text)),

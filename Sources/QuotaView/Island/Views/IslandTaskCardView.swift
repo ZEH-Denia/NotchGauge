@@ -72,10 +72,26 @@ private struct IslandQuantumProgress: NSViewRepresentable {
     static func dismantleNSView(_ view: IslandQuantumProgressHost, coordinator: ()) { view.stop() }
 }
 
+enum IslandOperationContrast {
+    static func usesWhiteInk(_ state: CodexActivityVisualState, selected: Bool, scheme: ColorScheme?) -> Bool {
+        guard let scheme, [.working, .thinking, .compactingContext].contains(state) else { return false }
+        // Only the selected task has a dark progress effect over the glass.
+        return selected || scheme == .dark
+    }
+}
+
+private extension View {
+    func runningCardText(_ active: Bool, fallback: Color) -> some View {
+        foregroundStyle(active ? Color.white : fallback)
+            .shadow(color: active ? .black : .clear, radius: 1.25, y: 0.75)
+    }
+}
+
 private struct IslandOperationLine: View {
     let renderState: CodexActivityRenderState
     let visible: Bool
     let reduceMotion: Bool
+    let whiteInk: Bool
     var body: some View {
         let completed = renderState.visualState == .completed
         let running = [.working, .thinking, .compactingContext].contains(renderState.visualState)
@@ -85,15 +101,15 @@ private struct IslandOperationLine: View {
             IslandScrollingText(text: copy.status,
                 font: .systemFont(ofSize: IslandVibeLayout.operationFont, weight: .medium),
                 color: NSColor(IslandBoardStyle.statusColor(renderState.visualState)),
-                visible: visible, reduceMotion: reduceMotion, shimmer: running)
+                visible: visible, reduceMotion: reduceMotion, shimmer: running && !whiteInk, whiteInk: whiteInk)
                 .fixedSize()
             if !copy.detail.isEmpty {
                 Text("·").font(.system(size: IslandVibeLayout.operationFont))
-                    .foregroundStyle(IslandBoardStyle.muted).fixedSize()
+                    .runningCardText(whiteInk, fallback: IslandBoardStyle.muted).fixedSize()
                 IslandScrollingText(text: copy.detail,
                     font: .systemFont(ofSize: IslandVibeLayout.operationFont, weight: .medium),
                     color: IslandTextPalette.detail,
-                    visible: visible, reduceMotion: reduceMotion, shimmer: running)
+                    visible: visible, reduceMotion: reduceMotion, shimmer: running && !whiteInk, whiteInk: whiteInk)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
         }.accessibilityHint("\(copy.status) · \(copy.detail)")
@@ -143,7 +159,7 @@ struct IslandSubagentStrip: View {
             HStack(spacing: 6) {
                 IslandTaskProviderIcon(provider: children.first?.provider ?? .codex, size: 14)
                     .accessibilityHidden(true)
-                (Text(copy.islandSubagentGroupName(children.first?.provider ?? .codex) + " (") + Text("\(children.count)").foregroundColor(.white) + Text(")"))
+                (Text(copy.islandSubagentGroupName(children.first?.provider ?? .codex) + " (") + Text("\(children.count)").foregroundColor(Color.islandInk(.white)) + Text(")"))
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(IslandBoardStyle.muted)
             }.fixedSize(horizontal: true, vertical: false)
             IslandAttributedScrollingText(text: Self.activityText(children), font: .systemFont(ofSize: 11),
@@ -188,6 +204,10 @@ extension VerticalAlignment {
 
 // Shared presentation: list rows add selection, approval headers are read-only.
 struct IslandTaskCard: View {
+    @Environment(\.islandAdaptiveInk) private var adaptiveInk
+    private var whiteCardInk: Bool {
+        IslandOperationContrast.usesWhiteInk(task.renderState.visualState, selected: selected, scheme: adaptiveInk)
+    }
     @Environment(\.appLanguage) private var appLanguage
     var progressEffect: AppPreferences.CodexActivityProgressEffect = .dropField
     @Environment(\.islandMinimal) private var minimal
@@ -284,10 +304,11 @@ struct IslandTaskCard: View {
                             }
                             IslandScrollingText(text: task.title,
                                 font: .systemFont(ofSize: IslandVibeLayout.titleFont, weight: .bold),
-                                color: .white, visible: effectVisible && hovered, reduceMotion: reduceMotion)
+                                color: .white, visible: effectVisible && hovered, reduceMotion: reduceMotion, whiteInk: whiteCardInk)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).accessibilityHint(task.title)
                             if let metadata, !metadata.modelTitle.isEmpty, !metadata.usesExtraLine {
                                 Text(metadata.modelTitle).lineLimit(1).truncationMode(.middle)
+                                    .runningCardText(whiteCardInk, fallback: IslandBoardStyle.muted)
                                     .frame(width: min(cardWidth * 0.34, metadata.modelWidth), alignment: .trailing)
                                     .help(metadata.fullModelTitle)
                                     .accessibilityHint(metadata.fullModelTitle)
@@ -297,12 +318,13 @@ struct IslandTaskCard: View {
                                 }
                             }
                             if let metadata, task.cardOptions.duration {
-                                Text(metadata.durationTitle).monospacedDigit().fixedSize().foregroundStyle(IslandBoardStyle.secondary)
+                                Text(metadata.durationTitle).monospacedDigit().fixedSize()
+                                    .runningCardText(whiteCardInk, fallback: IslandBoardStyle.secondary)
                             }
                             if !showsArchiveButton {
                                 if IslandProviderIcon.settingsMark(for: task.provider) != nil {
                                     IslandTaskProviderIcon(provider: task.provider)
-                                } else { Text(task.provider.displayName).foregroundStyle(IslandBoardStyle.muted) }
+                                } else { Text(task.provider.displayName).runningCardText(whiteCardInk, fallback: IslandBoardStyle.muted) }
                             }
                         }.frame(height: IslandVibeLayout.textRowHeight)
                             .padding(.trailing, showsArchiveButton ? IslandVibeLayout.taskActionSize + IslandVibeLayout.taskActionOpticalInset : 0)
@@ -310,13 +332,14 @@ struct IslandTaskCard: View {
                             .foregroundStyle(IslandBoardStyle.muted)
                             .alignmentGuide(.islandTaskHeader) { $0[VerticalAlignment.center] }
                         HStack(spacing: 8) {
-                            IslandOperationLine(renderState: task.renderState, visible: effectVisible && hovered, reduceMotion: reduceMotion)
+                            IslandOperationLine(renderState: task.renderState, visible: effectVisible && hovered,
+                                                reduceMotion: reduceMotion, whiteInk: whiteCardInk)
                                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                                 .clipped()
                             if let pendingSince {
                                 IslandAttentionElapsed(since: pendingSince, language: appLanguage ?? (english ? .english : .simplifiedChinese))
                                     .font(.system(size: IslandVibeLayout.operationFont, weight: .medium))
-                                    .foregroundStyle(IslandBoardStyle.confirmationHighlight)
+                                    .foregroundStyle(Color.islandInk(IslandBoardStyle.confirmationHighlight))
                                     .lineLimit(1).monospacedDigit().fixedSize()
                             } else if task.outputRate != nil || task.cardOptions.tokens {
                                 // Pending requests take precedence over optional statistics.
@@ -338,7 +361,7 @@ struct IslandTaskCard: View {
                                     }
                                 }
                                 .font(.system(size: IslandVibeLayout.metadataFont, weight: .medium)).monospacedDigit()
-                                .foregroundStyle(hovered ? Color.white.opacity(0.94) : IslandBoardStyle.muted)
+                                .runningCardText(whiteCardInk, fallback: hovered ? Color.islandInk(.white.opacity(0.94)) : IslandBoardStyle.muted)
                                 .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                                 .padding(.trailing, showsArchiveButton ? IslandVibeLayout.taskActionOpticalInset : 0)
                             }
@@ -347,7 +370,8 @@ struct IslandTaskCard: View {
                 }.frame(height: IslandVibeLayout.rowHeight - IslandVibeLayout.contentInset * 2)
                 if let metadata, metadata.usesExtraLine {
                     Text(metadata.modelTitle).font(.system(size: IslandVibeLayout.metadataFont, weight: .medium))
-                        .foregroundStyle(IslandBoardStyle.muted).fixedSize(horizontal: false, vertical: true)
+                        .runningCardText(whiteCardInk, fallback: IslandBoardStyle.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .trailing).accessibilityHint(metadata.fullModelTitle)
                 }
             }.frame(width: max(0, cardWidth - IslandVibeLayout.contentInset * 2))
@@ -392,7 +416,7 @@ struct IslandTaskArchiveButton: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 14, height: 14)
-                        .foregroundStyle(.white.opacity(hovered ? 1 : 0.55))
+                        .foregroundStyle(Color.islandInk(.white.opacity(hovered ? 1 : 0.55)))
                 } else {
                     IslandTaskProviderIcon(provider: provider).accessibilityHidden(true)
                 }

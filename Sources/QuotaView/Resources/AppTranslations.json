@@ -1,4 +1,99 @@
 {
+  "Manage directories": {
+    "ja": "ディレクトリを管理",
+    "ko": "디렉터리 관리",
+    "es": "Gestionar directorios"
+  },
+  "Recheck the connection or add a configuration directory.": {
+    "ja": "接続を再確認するか、設定ディレクトリを追加します。",
+    "ko": "연결을 다시 확인하거나 설정 디렉터리를 추가합니다.",
+    "es": "Vuelve a comprobar la conexión o añade un directorio de configuración."
+  },
+  "Customize fields": {
+    "ja": "表示項目をカスタマイズ",
+    "ko": "표시 항목 사용자화",
+    "es": "Personalizar campos"
+  },
+  "Move right for clearer glass or left for a darker tint.": {
+    "ja": "右に動かすと透明度が上がり、左に動かすと暗くなります。",
+    "ko": "오른쪽으로 밀면 더 투명해지고 왼쪽으로 밀면 더 어두워집니다.",
+    "es": "Desliza a la derecha para aumentar la transparencia o a la izquierda para oscurecer."
+  },
+  "Darker": {
+    "ja": "暗く",
+    "ko": "어둡게",
+    "es": "Oscuro"
+  },
+  "Clear": {
+    "ja": "透明",
+    "ko": "투명하게",
+    "es": "Claro"
+  },
+  "Expand to preview and select a task effect.": {
+    "ja": "展開してタスクのエフェクトをプレビューし、選択します。",
+    "ko": "펼쳐서 작업 효과를 미리 보고 선택합니다.",
+    "es": "Despliega para previsualizar y elegir un efecto de tarea."
+  },
+  "Choose language, display, privacy, alerts and shortcuts": {
+    "ja": "言語、画面、プライバシー、通知、ショートカットを設定",
+    "ko": "언어, 화면, 개인정보 보호, 알림 및 단축키 설정",
+    "es": "Configura idioma, pantalla, privacidad, avisos y atajos"
+  },
+  "Preview layout, materials and task effects": {
+    "ja": "レイアウト、素材、タスクのエフェクトをプレビュー",
+    "ko": "레이아웃, 재질 및 작업 효과 미리 보기",
+    "es": "Previsualiza el diseño, los materiales y los efectos"
+  },
+  "Drag to reorder icons or restore hidden icons": {
+    "ja": "ドラッグしてアイコンを並べ替えたり、非表示のアイコンを復元したりできます",
+    "ko": "아이콘을 끌어 순서를 바꾸거나 숨긴 아이콘 복원",
+    "es": "Arrastra para ordenar los iconos o recupera los ocultos"
+  },
+  "Choose a preset, then customize card fields": {
+    "ja": "プリセットを選び、カードの表示項目を調整",
+    "ko": "프리셋을 선택한 후 카드 표시 항목 설정",
+    "es": "Elige un ajuste y personaliza los campos de la tarjeta"
+  },
+  "Choose quota source, threshold and modules": {
+    "ja": "利用枠の取得元、しきい値、モジュールを選択",
+    "ko": "할당량 소스, 임곗값 및 모듈 선택",
+    "es": "Elige la fuente de cuota, el umbral y los módulos"
+  },
+  "Select an agent to manage access and usage tracking": {
+    "ja": "エージェントを選んでアクセスと使用状況の追跡を管理",
+    "ko": "에이전트를 선택해 접근 권한과 사용량 추적 관리",
+    "es": "Selecciona un agente para gestionar el acceso y el seguimiento de uso"
+  },
+  "Test the usage proxy, then save to apply": {
+    "ja": "使用状況取得用のプロキシをテストし、保存して適用",
+    "ko": "사용량 조회 프록시를 테스트한 후 저장하여 적용",
+    "es": "Prueba el proxy de uso y guarda para aplicar los cambios"
+  },
+  "View version, check for updates and set a schedule": {
+    "ja": "バージョンとアップデートを確認し、確認頻度を設定",
+    "ko": "버전 및 업데이트 확인과 일정 설정",
+    "es": "Consulta la versión y programa la búsqueda de actualizaciones"
+  },
+  "System & behavior": {
+    "ja": "システムと操作",
+    "ko": "시스템 및 동작",
+    "es": "Sistema y comportamiento"
+  },
+  "Island & content": {
+    "ja": "アイランドとコンテンツ",
+    "ko": "아일랜드 및 콘텐츠",
+    "es": "Isla y contenido"
+  },
+  "Connections & network": {
+    "ja": "接続とネットワーク",
+    "ko": "연결 및 네트워크",
+    "es": "Conexiones y red"
+  },
+  "App information": {
+    "ja": "アプリ情報",
+    "ko": "앱 정보",
+    "es": "Información de la app"
+  },
   "Expansion speed": {
     "ja": "展開速度",
     "ko": "펼치기 속도",

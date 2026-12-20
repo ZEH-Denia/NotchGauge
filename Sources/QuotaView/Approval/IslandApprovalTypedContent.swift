@@ -38,11 +38,11 @@ enum IslandApprovalLayout: String, CaseIterable {
 
 // Shared with measured layout; all text uses opaque neutral colors.
 enum IslandApprovalAppearance {
-    static let surface = Color(white: 0.055)
-    static let raised = Color(white: 0.085)
+    static let surface = Color.islandContrast(light: .white.withAlphaComponent(0.24), dark: Color(white: 0.055))
+    static let raised = Color.islandContrast(light: .white.withAlphaComponent(0.38), dark: Color(white: 0.085))
     static let border = Color(white: 0.13)
-    static let secondary = Color(white: 0.84)
-    static let muted = Color(white: 0.67)
+    static let secondary = Color.islandInk(Color(white: 0.84))
+    static let muted = Color.islandInk(Color(white: 0.67))
     static let radius: CGFloat = IslandVibeLayout.rowRadius
 }
 
@@ -85,7 +85,7 @@ struct IslandApprovalInput: View {
                 if secret { SecureField(placeholder, text: $value, prompt: Text(placeholder).foregroundStyle(IslandApprovalAppearance.muted)) }
                 else { TextField(placeholder, text: $value, prompt: Text(placeholder).foregroundStyle(IslandApprovalAppearance.muted)) }
             }.textFieldStyle(.plain).focused($focused).accessibilityLabel(placeholder)
-        }.font(.system(size: 12)).foregroundStyle(.white).padding(.horizontal, 12)
+        }.font(.system(size: 12)).foregroundStyle(Color.islandInk(.white)).padding(.horizontal, 12)
             .frame(height: IslandApprovalMetrics.inputHeight)
             .background(selected == nil ? IslandApprovalAppearance.surface : IslandApprovalAppearance.raised,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -266,7 +266,7 @@ struct IslandApprovalTypedContent<Controls: View>: View {
     }
     private func heading(_ title: String, trailing: String = "") -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.islandInk(.white))
             Spacer(minLength: 8)
             if !trailing.isEmpty { Text(trailing).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1) }
             if let url = conversationURL {
@@ -305,13 +305,13 @@ struct IslandApprovalTypedContent<Controls: View>: View {
             Group {
                 if showsCompleteCode || request.isDSH || request.isAntigravity || request.devinProvider != nil {
                     ScrollView(.vertical) {
-                        Text(value).font(.system(size: 11, design: .monospaced)).foregroundStyle(.white).lineSpacing(2)
+                        Text(value).font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.islandInk(.white)).lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                     }.scrollIndicators(.visible)
                 } else {
                     Text(IslandApprovalCodePreview.text(value))
-                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(.white).lineSpacing(2)
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(Color.islandInk(.white)).lineSpacing(2)
                         .lineLimit(IslandApprovalCodePreview.maximumLines).truncationMode(.tail)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .textSelection(.enabled)
@@ -345,9 +345,9 @@ struct IslandApprovalTypedContent<Controls: View>: View {
     private func destination(icon: String, name: String, subtitle: String, badge: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon).font(.system(size: 18, weight: .regular)).foregroundStyle(secondary)
-                .frame(width: 40, height: 40).background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 40, height: 40).background(Color.islandContrast(light: .white.withAlphaComponent(0.42), dark: Color(white: 0.11)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 5) {
-                Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineSpacing(2)
+                Text(name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.islandInk(.white)).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     .frame(height: IslandTaskTextMetrics.height(name, size: 14, semibold: true, width: width - 180), alignment: .topLeading)
                 Text(subtitle).font(.system(size: 11)).foregroundStyle(muted).lineSpacing(2)
@@ -355,7 +355,7 @@ struct IslandApprovalTypedContent<Controls: View>: View {
                     .frame(height: IslandTaskTextMetrics.height(subtitle, width: width - 180), alignment: .topLeading)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Text(badge).font(.system(size: 10, weight: .medium)).foregroundStyle(secondary)
-                .frame(width: 88).padding(.vertical, 5).background(Color(white: 0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .frame(width: 88).padding(.vertical, 5).background(Color.islandContrast(light: .white.withAlphaComponent(0.42), dark: Color(white: 0.11)), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
         }.padding(.horizontal, 14).frame(maxWidth: .infinity)
             .frame(height: IslandApprovalTypedMetrics.destinationHeight(name: name, subtitle: subtitle, width: width))
             .background(IslandApprovalAppearance.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -364,9 +364,9 @@ struct IslandApprovalTypedContent<Controls: View>: View {
     private func step(_ number: Int, title: String, subtitle: String, complete: Bool) -> some View {
         HStack(spacing: 10) {
             Image(systemName: complete ? "checkmark.circle.fill" : "\(number).circle")
-                .font(.system(size: 20, weight: .light)).foregroundStyle(complete ? Color.white : secondary)
+                .font(.system(size: 20, weight: .light)).foregroundStyle(complete ? Color.islandInk(.white) : secondary)
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.islandInk(.white))
                 Text(subtitle).font(.system(size: 10)).foregroundStyle(muted)
             }
             Spacer(minLength: 0)
@@ -377,7 +377,7 @@ struct IslandApprovalTypedContent<Controls: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "square.stack.3d.up").foregroundStyle(muted)
-                Text(request.contextItem?["tool"].text ?? "").foregroundStyle(.white)
+                Text(request.contextItem?["tool"].text ?? "").foregroundStyle(Color.islandInk(.white))
                 Spacer()
                 Text(text("工具参数", "Arguments")).foregroundStyle(muted)
             }.font(.system(size: 11, design: .monospaced)).padding(.horizontal, 12).frame(height: 36)
@@ -385,7 +385,7 @@ struct IslandApprovalTypedContent<Controls: View>: View {
             ForEach(Array(IslandApprovalTypedMetrics.arguments(request).enumerated()), id: \.offset) { _, argument in
                 HStack(alignment: .top, spacing: 16) {
                     Text(argument.0).foregroundStyle(muted).frame(width: 112, alignment: .leading)
-                    Text(argument.1).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(argument.1).foregroundStyle(Color.islandInk(.white)).frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.system(size: 11, design: .monospaced)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 10)
                     .frame(height: max(IslandApprovalTypedMetrics.text(argument.0, width: 112, code: true),
@@ -402,7 +402,7 @@ struct IslandApprovalTypedContent<Controls: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.text").foregroundStyle(muted)
-                    Text((change["path"].text as NSString).lastPathComponent).foregroundStyle(.white)
+                    Text((change["path"].text as NSString).lastPathComponent).foregroundStyle(Color.islandInk(.white))
                     Spacer()
                     Text("+\(addedCount)  −\(removedCount)").foregroundStyle(secondary).monospaced()
                 }.font(.system(size: 11, weight: .medium)).frame(height: 20)
@@ -416,14 +416,14 @@ struct IslandApprovalTypedContent<Controls: View>: View {
                 HStack(alignment: .top, spacing: 8) {
                     Text(added ? "+" : removed ? "−" : " ").foregroundStyle(secondary).frame(width: 10)
                     Text(added || removed ? String(line.dropFirst()) : line)
-                        .foregroundStyle(line.hasPrefix("@@") || removed ? secondary : Color.white)
+                        .foregroundStyle(line.hasPrefix("@@") || removed ? secondary : Color.islandInk(.white))
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.font(.system(size: 11, design: .monospaced)).lineSpacing(2)
                     .padding(.horizontal, 12).padding(.vertical, 2)
                     .frame(minHeight: IslandApprovalTypedMetrics.text(line, width: width - 42, code: true) + 4)
-                    .background(added ? Color(red: 0.045, green: 0.10, blue: 0.065)
-                        : removed ? Color(red: 0.11, green: 0.06, blue: 0.06) : Color.clear)
+                    .background(added ? Color.islandContrast(light: .systemGreen.withAlphaComponent(0.16), dark: Color(red: 0.045, green: 0.10, blue: 0.065))
+                        : removed ? Color.islandContrast(light: .systemRed.withAlphaComponent(0.16), dark: Color(red: 0.11, green: 0.06, blue: 0.06)) : Color.clear)
             }
         }.padding(.bottom, 8)
             .islandGlass(IslandVibeLayout.rowShape, tint: .black.opacity(0.28), solidTint: IslandApprovalAppearance.surface)
@@ -462,6 +462,7 @@ struct IslandApprovalActionStyle: ButtonStyle {
                     ? (lightGlass ? Color.black : .white).opacity(0.45)
                     : IslandApprovalAppearance.muted
             }
+            if colorScheme == .light { return .black }
             if destructive && emphasized { return subtleDestructive ? .primary : .white }
             if primary && !destructive { return Color(white: 0.10) }
             return lightGlass ? Color.black.opacity(0.86) : .white

@@ -26,7 +26,7 @@ struct IslandUsageForecast: View {
     @State private var showsDetails = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandDetailDuration) private var duration
-    private let secondary = Color(white: 0.84)
+    private let secondary = Color.islandInk(Color(white: 0.84))
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -73,11 +73,11 @@ struct IslandUsageForecast: View {
                 Spacer(minLength: 4)
                 if preferences.alertsEnabled, source.isCurrent, window.resetsAt.map({ $0 > date }) == true,
                    source.accountKey != nil, window.remainingPercent <= preferences.threshold {
-                    Text(copy.text("额度偏低", "Low quota")).foregroundStyle(.orange)
+                    Text(copy.text("额度偏低", "Low quota")).foregroundStyle(Color.islandInk(.orange))
                 }
                 if let pace {
                     status(pace, exhausted: result.state == .exhausted)
-                        .fontWeight(.semibold).foregroundStyle(color)
+                        .fontWeight(.semibold).foregroundStyle(Color.islandInk(color))
                 }
             }
             if preferences.forecastEnabled {
@@ -119,7 +119,7 @@ struct IslandUsageForecast: View {
     }
 
     private func pair(_ leading: String, _ trailing: String, accent: Color) -> some View {
-        let left = Text(leading).foregroundStyle(accent).fontWeight(.medium)
+        let left = Text(leading).foregroundStyle(Color.islandInk(accent)).fontWeight(.medium)
         let right = Text(trailing).foregroundStyle(secondary)
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline) {

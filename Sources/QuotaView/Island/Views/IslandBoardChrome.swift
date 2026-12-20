@@ -156,7 +156,7 @@ struct IslandGlassAppearanceContext: ViewModifier {
     }
 }
 
-/// Apply only to exposed glass chrome. The black gradient and cards stay dark.
+/// Apply the scoped glass appearance to exposed controls.
 struct IslandGlassColorScheme: ViewModifier {
     @Environment(\.islandGlassColorScheme) private var scheme
     func body(content: Content) -> some View { content.environment(\.colorScheme, scheme) }
@@ -184,39 +184,38 @@ struct IslandGlassSurface<Outline: InsettableShape>: ViewModifier {
     @Environment(\.islandMinimal) private var minimal
     @Environment(\.self) private var environment
     private var usesSolidFill: Bool { reduceTransparency || !liquidGlassEnabled }
-    private var separatesDarkTint: Bool {
-        guard #available(macOS 27.0, *) else { return false }
-        let color = tint.resolve(in: environment)
-        // macOS 27 composites near-black native tints as an opaque-looking
-        // material. Keep light controls and semantic accent tints unchanged.
-        return color.opacity > 0 && max(color.red, color.green, color.blue) <= 0.2
-    }
     @available(macOS 26.0, *)
     private var material: Glass {
         guard active && !usesSolidFill else { return .identity }
-        let glass: Glass = clearSurface ? .clear : .regular
-        // Clear glass avoids regular's pale backing under our separate dark
-        // fill. The fill supplies the charcoal tone and limited backdrop color.
-        return separatesDarkTint ? .clear : glass.tint(tint)
+        // Discard charcoal backings, preserving selection and action colors.
+        let color = tint.resolve(in: environment)
+        if max(color.red, color.green, color.blue) <= 0.2 { return .clear }
+        return Glass.clear.tint(tint)
     }
     @ViewBuilder func body(content: Content) -> some View {
         if #available(macOS 26.0, *) {
             // Keep the content/anchor identity when a page becomes hidden.
             // Identity disables the material without replacing the card subtree.
             content
-                .background {
-                    if active && !usesSolidFill && separatesDarkTint {
-                        // Retain the original fill strength, independently of
-                        // native tint compositing, without dimming text/icons.
-                        outline.fill(tint).allowsHitTesting(false)
-                    }
-                }
                 .glassEffect(material, in: outline)
                 .background {
                     if active && usesSolidFill { outline.fill(solidTint) }
                 }
                 .overlay {
-                    if active && usesSolidFill {
+                    if active && !usesSolidFill {
+                        // Keep the center clear. Catch light only along the rim.
+                        outline.strokeBorder(
+                            LinearGradient(stops: [
+                                .init(color: .white.opacity(0.68), location: 0),
+                                .init(color: .white.opacity(0.16), location: 0.29),
+                                .init(color: .clear, location: 0.46),
+                                .init(color: .black.opacity(0.13), location: 0.72),
+                                .init(color: .white.opacity(0.50), location: 1)
+                            ], startPoint: .topLeading, endPoint: .bottomTrailing),
+                            lineWidth: 0.75
+                        )
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    } else if active {
                         outline.strokeBorder(.white.opacity(reduceTransparency ? 0.30 : (minimal ? 0.035 : 0.12)), lineWidth: 0.5).allowsHitTesting(false)
                     }
                 }
@@ -225,7 +224,7 @@ struct IslandGlassSurface<Outline: InsettableShape>: ViewModifier {
                 if active {
                     if usesSolidFill { outline.fill(solidTint) }
                     else if clearSurface { outline.fill(.ultraThinMaterial) }
-                    else { outline.fill(.regularMaterial).overlay(outline.fill(solidTint.opacity(0.85))) }
+                    else { outline.fill(.ultraThinMaterial).overlay(outline.fill(tint.opacity(0.12))) }
                 }
             }
             .overlay {
@@ -246,11 +245,11 @@ extension View {
     func islandControlPanelGlass() -> some View {
         let fill = Color(white: 0.075)
         return islandGlass(RoundedRectangle(cornerRadius: 14, style: .continuous),
-            tint: fill.opacity(0.75), solidTint: fill)
+            tint: .clear, solidTint: fill)
     }
 }
 
-// Regular glass adapts its own labels to the backdrop behind each capsule.
+// Footer controls share the clear material of the board.
 struct IslandFooterLabel: ViewModifier {
     @Environment(\.islandGlassActive) private var active
     @Environment(\.islandLiquidGlassEnabled) private var liquidGlassEnabled
@@ -259,8 +258,8 @@ struct IslandFooterLabel: ViewModifier {
     func body(content: Content) -> some View {
         let label = content.padding(.horizontal, IslandChromeMetrics.labelInset)
         if #available(macOS 26.0, *), liquidGlassEnabled && !reduceTransparency {
-            label.frame(height: IslandChromeMetrics.buttonSize)
-                .glassEffect(active ? .regular : .identity, in: Capsule())
+            label.foregroundStyle(Color.islandInk(.white)).frame(height: IslandChromeMetrics.buttonSize)
+                .glassEffect(active ? .clear : .identity, in: Capsule())
         } else {
             label.modifier(IslandGlassForeground())
         }
@@ -393,9 +392,114 @@ enum IslandProviderIcon {
     }
 }
 
+// Estimate the area behind the island from the local desktop image only.
+struct IslandWallpaperRegion: Equatable {
+    let screen: CGRect
+    let centerX: CGFloat
+    let size: CGSize
+    let shade: Double
+
+    func crop(image: CGSize) -> CGRect {
+        guard screen.width > 0, screen.height > 0 else { return .zero }
+        let scale = min(image.width / screen.width, image.height / screen.height)
+        let center = image.width / 2 + (centerX - screen.midX) * scale
+        return CGRect(x: center - size.width * scale / 2, y: (image.height - screen.height * scale) / 2,
+                      width: size.width * scale, height: size.height * scale)
+            .integral.intersection(CGRect(origin: .zero, size: image))
+    }
+
+    static func prefersBlack(red: Double, green: Double, blue: Double) -> Bool {
+        func linear(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+        let y = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05)
+    }
+}
+
+actor IslandWallpaperInk {
+    static let shared = IslandWallpaperInk()
+    private var cached: (url: URL, date: Date?, image: CGImage)?
+
+    func prefersBlack(url: URL, region: IslandWallpaperRegion) -> Bool? {
+        guard url.isFileURL else { return nil }
+        let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        if cached?.url != url || cached?.date != date {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: 160
+                  ] as CFDictionary) else { return nil }
+            cached = (url, date, image)
+        }
+        guard let image = cached?.image,
+              let crop = image.cropping(to: region.crop(image: CGSize(width: image.width, height: image.height))),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: 12, height: 8, bitsPerComponent: 8, bytesPerRow: 48,
+                                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = ctx.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        ctx.interpolationQuality = .high
+        ctx.draw(crop, in: CGRect(x: 0, y: 0, width: 12, height: 8))
+        var bright = 0
+        for i in 0..<96 {
+            let factor = (1 - region.shade * (Double(i / 12) + 0.5) / 8) / 255
+            if IslandWallpaperRegion.prefersBlack(red: Double(data[i*4]) * factor,
+                green: Double(data[i*4+1]) * factor, blue: Double(data[i*4+2]) * factor) { bright += 1 }
+        }
+        return bright >= 48
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var islandAdaptiveInk: ColorScheme? = nil
+}
+
+struct IslandBoardInk: ViewModifier {
+    let expandedGlass: Bool
+    var region: IslandWallpaperRegion? = nil
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ObservedObject private var system = IslandSystemAppearance.shared
+    @State private var black: Bool?
+
+    func body(content: Content) -> some View {
+        let active = expandedGlass && !reduceTransparency
+        let light = active && (black ?? (system.colorScheme == .light))
+        let scheme: ColorScheme = light ? .light : .dark
+        content.foregroundStyle(light ? Color.black : .white)
+            .environment(\.colorScheme, scheme)
+            .environment(\.islandGlassColorScheme, scheme)
+            .environment(\.islandAdaptiveInk, active ? scheme : nil)
+            .task(id: active ? region : nil) {
+                guard active, let region else { return }
+                while !Task.isCancelled {
+                    let screen = NSScreen.screens.first { $0.frame == region.screen }
+                    var next: Bool?
+                    if let screen, let url = NSWorkspace.shared.desktopImageURL(for: screen) {
+                        next = await IslandWallpaperInk.shared.prefersBlack(url: url, region: region)
+                    }
+                    guard !Task.isCancelled else { return }
+                    if next != black { black = next }
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                }
+            }
+    }
+}
+
+extension Color {
+    static func islandInk(_ dark: Color) -> Color {
+        islandContrast(light: .black, dark: dark)
+    }
+
+    static func islandContrast(light: NSColor, dark: Color) -> Color {
+        let fallback = NSColor(dark)
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua ? light : fallback
+        })
+    }
+}
+
 enum IslandBoardStyle {
-    static let secondary = Color(nsColor: IslandTextPalette.secondary)
-    static let muted = Color(nsColor: IslandTextPalette.muted)
+    static let secondary = Color.islandInk(Color(nsColor: IslandTextPalette.secondary))
+    static let muted = Color.islandInk(Color(nsColor: IslandTextPalette.muted))
     static let attention = Color(nsColor: CodexActivityIslandConfirmationReminderContract.approvalColor)
     static let confirmationHighlight = attention
     static let failure = Color(nsColor: .init(srgbRed: 0.95, green: 0.43, blue: 0.42, alpha: 1))
@@ -522,7 +626,8 @@ struct IslandUtilityButtonStyle: ButtonStyle {
         Group {
             if #available(macOS 26.0, *), adaptsToBackdrop && liquidGlassEnabled && !reduceTransparency {
                 configuration.label
-                    .glassEffect(glassActive ? .regular : .identity, in: Capsule())
+                    .foregroundStyle(Color.islandInk(.white))
+                    .glassEffect(glassActive ? .clear : .identity, in: Capsule())
             } else {
                 let ink: Color = colorScheme == .light ? .black : .white
                 let glassTint: Color = clearSurface ? .white.opacity(colorScheme == .light ? 0.22 : 0.04) : .black.opacity(0.28)

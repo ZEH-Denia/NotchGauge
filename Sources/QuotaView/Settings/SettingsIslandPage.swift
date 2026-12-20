@@ -164,13 +164,13 @@ extension SettingsView {
                     symbol: "minus.rectangle")
                 if preferences.islandMaterial == .liquidGlass {
                     NativeSettingsDivider()
-                    NativeSettingsRow(title: copy.text("玻璃程度", "Glass amount"), symbol: "slider.horizontal.3") {
+                    NativeSettingsRow(title: copy.text("玻璃程度", "Glass amount"), subtitle: copy.text("向右调高通透度，向左加深底色。", "Move right for clearer glass or left for a darker tint."), symbol: "slider.horizontal.3") {
                         HStack(spacing: 8) {
-                            Text(copy.text("黑色", "Black"))
+                            Text(copy.text("偏暗", "Darker"))
                             Slider(value: $preferences.islandGlassDegree, in: 0.2...0.8)
                                 .accessibilityLabel(copy.text("玻璃程度", "Glass amount"))
-                                .accessibilityValue(copy.text("黑色区域 \(Int(((1 - preferences.islandGlassDegree) * 100).rounded()))%", "Black area \(Int(((1 - preferences.islandGlassDegree) * 100).rounded()))%"))
-                            Text(copy.text("玻璃", "Glass"))
+                                .accessibilityValue(Text(((preferences.islandGlassDegree - 0.2) / 0.6).formatted(.percent.precision(.fractionLength(0)))))
+                            Text(copy.text("通透", "Clear"))
                         }
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(width: SettingsLayoutMetrics.choiceWidth)
@@ -178,18 +178,31 @@ extension SettingsView {
                 }
                 if preferences.islandMaterial != .minimal {
                     NativeSettingsDivider()
-                    SettingsChoiceRow(title: copy.text("任务特效", "Task effects"), symbol: "sparkles") {
-                        ForEach(AppPreferences.CodexActivityProgressEffect.allCases) { effect in
-                            let selected = preferences.codexActivityProgressEffect == effect
-                            Button { preferences.codexActivityProgressEffect = effect } label: {
-                                Text(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                    DisclosureGroup(isExpanded: $effectChoicesExpanded) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(AppPreferences.CodexActivityProgressEffect.allCases) { effect in
+                                let selected = preferences.codexActivityProgressEffect == effect
+                                Button { preferences.codexActivityProgressEffect = effect } label: {
+                                    Text(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                                }
+                                .buttonStyle(SettingsEffectOptionStyle(effect: effect, selected: selected))
+                                .accessibilityLabel(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
+                                .accessibilityValue(selected ? copy.text("已选择", "Selected") : copy.text("未选择", "Not selected"))
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
-                            .buttonStyle(SettingsEffectOptionStyle(effect: effect, selected: selected))
-                            .accessibilityLabel(copy.named(effect.displayName.simplifiedChinese, effect.displayName.english))
-                            .accessibilityValue(selected ? copy.text("已选择", "Selected") : copy.text("未选择", "Not selected"))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                        .frame(width: SettingsLayoutMetrics.choiceWidth)
+                    } label: {
+                        let name = preferences.codexActivityProgressEffect.displayName
+                        HStack {
+                            Text(copy.text("任务特效", "Task effects"))
+                            Spacer()
+                            Text(copy.named(name.simplifiedChinese, name.english)).foregroundStyle(.secondary)
                         }
                     }
+                    .padding(12)
+                    .settingsAnchor(copy.text("任务特效", "Task effects"))
+                    .help(copy.text("展开预览并选择任务特效。", "Expand to preview and select a task effect."))
                 }
             }
             if #unavailable(macOS 26.0) {

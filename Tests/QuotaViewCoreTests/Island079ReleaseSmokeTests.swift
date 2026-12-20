@@ -673,22 +673,70 @@ final class Island079ReleaseSmokeTests: XCTestCase {
     }
 
     @MainActor
-    func testGlassBandStaysBehindTheOpaquePlateauAndMatchesBothBottomArcs() {
-        for degree in [0.2, 0.45, 0.8] {
-            for height: CGFloat in [240, 500, 781, 820] {
-                let rect = CGRect(x: 90, y: 0, width: 560, height: height)
-                let contour = IslandGlassContour(rect: rect, radius: 24, compactOpacity: 0)
-                let band = contour.glassBand(degree: degree, maximumHeight: 820)
-                let settled = contour.glassBand(degree: degree, maximumHeight: height)
-                for value in [band, settled] {
-                    XCTAssertEqual(value.frame.maxY, rect.maxY)
-                    XCTAssertEqual(value.frame.minX, rect.minX + 16)
-                    XCTAssertEqual(value.frame.maxX, rect.maxX - 16)
-                    XCTAssertEqual(value.radius, 24)
-                    XCTAssertLessThanOrEqual(value.frame.minY + value.radius, height * (1 - degree))
-                    XCTAssertTrue(rect.contains(value.frame))
-                }
-                XCTAssertLessThan(settled.frame.height, height)
+    func testGlassWallpaperContrastAndTokenLevels() {
+        let region = IslandWallpaperRegion(screen: CGRect(x: -1600, y: 0, width: 1600, height: 900),
+            centerX: -800, size: CGSize(width: 600, height: 300), shade: 0)
+        XCTAssertEqual(region.crop(image: CGSize(width: 160, height: 120)), CGRect(x: 50, y: 15, width: 60, height: 30))
+        XCTAssertTrue(IslandWallpaperRegion.prefersBlack(red: 0.9, green: 0.9, blue: 0.9))
+        XCTAssertFalse(IslandWallpaperRegion.prefersBlack(red: 0.1, green: 0.1, blue: 0.1))
+        XCTAssertTrue(IslandWallpaperRegion.prefersBlack(red: 0, green: 1, blue: 0))
+        XCTAssertFalse(IslandWallpaperRegion.prefersBlack(red: 0, green: 0, blue: 1))
+        let samples: [Double] = [0, 1, 5, 18, 40, 70]
+        XCTAssertEqual(samples.map { IslandUsageChartPalette.level($0, maximum: 100) }, Array(0...5))
+        XCTAssertEqual(IslandUsageChartPalette.level(nil, maximum: 0), 0)
+        for scheme in [ColorScheme.light, .dark] {
+            for sample in samples {
+                XCTAssertEqual(IslandUsageChartPalette.color(sample / 100, maximum: 1, scheme: scheme),
+                               IslandUsageChartPalette.color(sample, maximum: 100, scheme: scheme))
+            }
+            XCTAssertEqual(Set(samples.map { IslandUsageChartPalette.color($0, maximum: 100, scheme: scheme) }).count, 6)
+        }
+    }
+
+    @MainActor
+    func testRunningOperationContrast() {
+        for state: CodexActivityVisualState in [.working, .thinking, .compactingContext] {
+            for selected in [true, false] {
+                XCTAssertEqual(IslandOperationContrast.usesWhiteInk(state, selected: selected, scheme: .light), selected)
+                XCTAssertTrue(IslandOperationContrast.usesWhiteInk(state, selected: selected, scheme: .dark))
+                XCTAssertFalse(IslandOperationContrast.usesWhiteInk(state, selected: selected, scheme: nil))
+            }
+        }
+        XCTAssertFalse(IslandOperationContrast.usesWhiteInk(.completed, selected: true, scheme: .light))
+        let line = IslandOperationText(operation: "执行中 · swift test", statusTitle: "工作中", completed: false)
+        XCTAssertEqual(line.detail, "swift test")
+    }
+
+    @MainActor
+    func testGlassInkAndCompactBacking() {
+        var environment = EnvironmentValues()
+        environment.colorScheme = .light
+        for ink in [IslandBoardStyle.muted, IslandBoardStyle.secondary, Color.islandInk(.white)] {
+            XCTAssertEqual(ink.resolve(in: environment), Color.black.resolve(in: environment))
+        }
+        environment.colorScheme = .dark
+        XCTAssertEqual(Color.islandInk(.white).resolve(in: environment), Color.white.resolve(in: environment))
+        for shade in [0.0, 0.3] {
+            let compact = IslandGlassContour(rect: .zero, radius: 0, compactOpacity: 1).backingColor(shade: shade)
+            XCTAssertEqual(compact.alpha, 1)
+            XCTAssertEqual(compact.components?.first, 0)
+            let expanded = IslandGlassContour(rect: .zero, radius: 0, compactOpacity: 0).backingColor(shade: shade)
+            XCTAssertEqual(expanded.alpha, shade, accuracy: 0.00001)
+            XCTAssertEqual(expanded.components?.first, 0)
+            let halfway = IslandGlassContour(rect: .zero, radius: 0, compactOpacity: 0.5).backingColor(shade: shade)
+            XCTAssertEqual(halfway.alpha, 0.5 + shade * 0.5, accuracy: 0.00001)
+        }
+    }
+
+    @MainActor
+    func testGlassCoversFullContourAtEveryHeight() {
+        for height: CGFloat in [32, 240, 500, 781, 820] {
+            let rect = CGRect(x: 0, y: 0, width: 560, height: height)
+            let contour = IslandGlassContour(rect: rect, radius: 24, compactOpacity: height == 32 ? 1 : 0)
+            let path = contour.backdropShape.path(in: rect)
+            XCTAssertEqual(path.boundingRect, rect)
+            for y in [1, height / 2, height - 1] {
+                XCTAssertTrue(path.contains(CGPoint(x: rect.midX, y: y)))
             }
         }
     }

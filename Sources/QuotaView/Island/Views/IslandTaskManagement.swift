@@ -167,7 +167,7 @@ struct IslandProjectHeader: View {
                         .frame(width: 10)
                     if library.isPinned(project: group.id) { Image(systemName: "pin.fill") }
                     Text(state.projectTitle(group.project)).lineLimit(1).truncationMode(.middle)
-                    Text("\(group.count)").foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(group.count)").foregroundStyle(Color.islandInk(.secondary)).monospacedDigit()
                 }.contentShape(Rectangle())
             }
             .disabled(group.needsAttention)
@@ -190,7 +190,7 @@ struct IslandProjectHeader: View {
         }
         .buttonStyle(.plain)
         .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Color.white.opacity(0.84))
+        .foregroundStyle(Color.islandInk(.white.opacity(0.84)))
         .padding(.horizontal, IslandVibeLayout.contentInset)
     }
 
@@ -221,7 +221,8 @@ struct IslandTaskActions: ViewModifier {
             .overlay(alignment: .topLeading) {
                 if state.canManageTasks && library.isPinned(task) {
                     Image(systemName: "pin.fill").font(.system(size: 9, weight: .semibold))
-                        .padding(4).background(.black, in: Circle()).allowsHitTesting(false)
+                        .foregroundStyle(Color.islandInk(.white))
+                        .padding(4).background(Color.islandContrast(light: .white, dark: .black), in: Circle()).allowsHitTesting(false)
                         .accessibilityLabel(state.text("已固定", "Pinned"))
                 }
             }

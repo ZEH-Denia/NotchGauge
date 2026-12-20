@@ -163,11 +163,19 @@ private final class IslandResultTextView: NSTextView, NSTextViewDelegate {
         delegate = self
     }
     required init?(coder: NSCoder) { fatalError() }
-    func configure(_ layout: IslandMarkdownResultLayout) {
-        guard renderedLayout !== layout else { return }
+    private var blackInk = false
+    func configure(_ layout: IslandMarkdownResultLayout, black: Bool) {
+        guard renderedLayout !== layout || blackInk != black else { return }
+        blackInk = black
         renderedLayout = layout
         textContainer?.containerSize = NSSize(width: layout.width, height: .greatestFiniteMagnitude)
         resultStorage.setAttributedString(layout.text)
+        if black {
+            resultStorage.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: resultStorage.length))
+            resultStorage.addAttribute(.foregroundColor, value: NSColor.black, range: NSRange(location: 0, length: resultStorage.length))
+        }
+        linkTextAttributes = [.foregroundColor: black ? NSColor.black : NSColor.systemBlue,
+                              .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
         invalidateIntrinsicContentSize()
     }
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
@@ -180,7 +188,7 @@ private final class IslandResultTextView: NSTextView, NSTextViewDelegate {
 struct IslandMarkdownResultView: NSViewRepresentable {
     let layout: IslandMarkdownResultLayout
     func makeNSView(context: Context) -> NSTextView { IslandResultTextView() }
-    func updateNSView(_ view: NSTextView, context: Context) { (view as? IslandResultTextView)?.configure(layout) }
+    func updateNSView(_ view: NSTextView, context: Context) { (view as? IslandResultTextView)?.configure(layout, black: context.environment.colorScheme == .light) }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
         CGSize(width: layout.width, height: layout.height)
     }
