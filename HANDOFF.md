@@ -2,9 +2,9 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
-## NotchGauge 1.2.0 发布候选
+## NotchGauge 1.2.0 正式版
 
-2026-12-20，1.2.0（391）整理设置导航和提示，调整灵动岛玻璃材质、任务文字对比度和用量图表。展开时根据本地壁纸估算明暗，无法反映其他窗口的实时内容。已核对深浅测试背景下的卡片、长标题和图表缓存。尚未逐项验收所有语言、键盘和辅助功能组合。回滚基线为 v1.1.11。[规格](docs/specs/README.md)
+2026-12-20 已同步发布至 GitHub Latest 和 Sparkle。回滚入口为 v1.1.11（8168fc8）。[发布证据](VERSION_HISTORY.md#notchgauge-120) · [界面改动](docs/specs/README.md#notchgauge-120-正式版)
 
 ## NotchGauge 1.1.11 正式版
 
