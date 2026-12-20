@@ -118,7 +118,33 @@ private struct IslandRecentChartScroll<Content: View>: View {
     }
 }
 
+enum IslandUsageChartPalette {
+    // Pale mint to deep indigo on light glass, deep teal to ice on dark glass.
+    private static let light: [Color] = [
+        .black.opacity(0.11), Color(red: 0.42, green: 0.82, blue: 0.72),
+        Color(red: 0.04, green: 0.66, blue: 0.66), Color(red: 0.02, green: 0.49, blue: 0.73),
+        Color(red: 0.14, green: 0.30, blue: 0.73), Color(red: 0.19, green: 0.11, blue: 0.52)
+    ]
+    private static let dark: [Color] = [
+        .white.opacity(0.12), Color(red: 0.06, green: 0.36, blue: 0.42),
+        Color(red: 0.04, green: 0.52, blue: 0.61), Color(red: 0.05, green: 0.69, blue: 0.75),
+        Color(red: 0.24, green: 0.84, blue: 0.78), Color(red: 0.71, green: 1, blue: 0.89)
+    ]
+    static func level(_ value: Double?, maximum: Double) -> Int {
+        guard let value, value > 0, maximum > 0 else { return 0 }
+        let ratio = value / maximum
+        return ratio < 0.05 ? 1 : ratio < 0.18 ? 2 : ratio < 0.40 ? 3 : ratio < 0.70 ? 4 : 5
+    }
+    static func color(_ value: Double?, maximum: Double, scheme: ColorScheme) -> Color {
+        colors(scheme)[level(value, maximum: maximum)]
+    }
+    static func colors(_ scheme: ColorScheme) -> [Color] {
+        scheme == .light ? light : dark
+    }
+}
+
 struct IslandUsageBento: View {
+    @Environment(\.colorScheme) private var chartScheme
     @Environment(\.appLanguage) private var appLanguage
     @ObservedObject private var usagePreferences = IslandUsagePreferences.shared
     let snapshot: CurrentCodexPresentation?
@@ -174,7 +200,7 @@ struct IslandUsageBento: View {
     @State private var selectedActivity: Date?
     @State private var activityMode: IslandActivityHeatmap.Mode = .daily
     @StateObject private var chartCache = IslandUsageChartCache()
-    private let secondary = Color(white: 0.84)
+    private let secondary = Color.islandInk(Color(white: 0.84))
     private func text(_ zh: LocalizedCopy, _ en: LocalizedCopy) -> String { AppCopy(language: appLanguage ?? (english ? .english : .simplifiedChinese)).text(zh, en) }
     private func tokens(_ value: Int64?) -> String { value.map { CodexActivityTokenUsageFormatter.string(for: $0) } ?? "—" }
     private func money(_ value: Double?) -> String { value.map { $0.formatted(.currency(code: "USD").locale(Locale(identifier: copy.language.localeIdentifier))) } ?? "—" }
@@ -189,7 +215,7 @@ struct IslandUsageBento: View {
         // background above ordinary text/charts in a shared glass container.
         content().padding(contentInset).frame(maxWidth: .infinity, alignment: .leading)
             .islandGlass(RoundedRectangle(cornerRadius: 14, style: .continuous),
-                tint: Color(white: highlightBottom ? 0.12 : 0.075).opacity(0.75),
+                tint: .clear,
                 solidTint: Color(white: highlightBottom ? 0.12 : 0.075))
     }
     private func heading(_ title: String) -> some View {
@@ -206,7 +232,7 @@ struct IslandUsageBento: View {
     }
     var body: some View {
         IslandPageLayout(maximumHeight: maximumHeight, onHeightChange: onHeightChange) {
-            pageContent.foregroundStyle(.white)
+            pageContent.foregroundStyle(Color.islandInk(.white))
         } footer: {
                 IslandChromeFooter {
                     if let date = externalQuota != nil ? externalQuota?.report?.updatedAt : showsAntigravity ? antigravityUsage?.account?.updatedAt ?? antigravityUsage?.updatedAt : current?.lastUpdatedAt {
@@ -457,7 +483,7 @@ struct IslandUsageBento: View {
                 .padding(.leading, IslandChromeMetrics.providerLeadingInset)
                 .padding(.trailing, IslandChromeMetrics.providerTrailingInset)
                 .frame(height: IslandChromeMetrics.buttonSize)
-                .foregroundStyle(selected ? .white : secondary)
+                .foregroundStyle(selected ? Color.islandInk(.white) : secondary)
                 .background {
                     // Brand artwork stays above the glass compositor at full opacity.
                     Color.clear
@@ -725,12 +751,11 @@ struct IslandUsageBento: View {
                 ForEach(chart.days) { day in
                     Button { selectedDay = selectedDay == day.date ? nil : day.date } label: {
                         RoundedRectangle(cornerRadius: min(2, chartCellWidth / 4))
-                            .fill(selectedDay == day.date || hoveredCost == day.date
-                                ? Color.white
-                                : costBarColor(day.estimatedCost, maximum: chart.maximumCost))
+                            .fill(IslandUsageChartPalette.color(day.estimatedCost, maximum: chart.maximumCost, scheme: chartScheme))
                             .overlay {
                                 if selectedDay == day.date || hoveredCost == day.date {
-                                    RoundedRectangle(cornerRadius: min(2, chartCellWidth / 4)).strokeBorder(.white, lineWidth: 1)
+                                    RoundedRectangle(cornerRadius: min(2, chartCellWidth / 4))
+                                        .strokeBorder(chartScheme == .light ? Color.black : .white, lineWidth: 1)
                                 }
                             }
                             .frame(width: chartCellWidth, height: max(3, proxy.size.height * (day.estimatedCost ?? 0) / max(0.001, chart.maximumCost)))
@@ -760,7 +785,7 @@ struct IslandUsageBento: View {
                     Button { activityMode = mode; selectedActivity = nil; hoveredActivity = nil } label: {
                         Text(activityLabel(mode)).font(.system(size: 10, weight: .medium))
                             .padding(.horizontal, 8)
-                            .foregroundStyle(activityMode == mode ? .white : secondary)
+                            .foregroundStyle(activityMode == mode ? Color.islandInk(.white) : secondary)
                             .padding(.vertical, 4)
                             .islandGlass(Capsule(), tint: activityMode == mode ? .white.opacity(0.20) : .black.opacity(0.28))
                     }.buttonStyle(.plain)
@@ -810,24 +835,18 @@ struct IslandUsageBento: View {
         }
     }
     private func activityCanvas(_ grid: IslandActivityHeatmap, size: CGFloat) -> some View {
-        let pitch = size + IslandActivityHeatmap.gap
-        let height = CGFloat(grid.rows) * pitch - IslandActivityHeatmap.gap
-        let hovered = hoveredActivity
-        let selected = selectedActivity
+        let height = CGFloat(grid.rows) * (size + IslandActivityHeatmap.gap) - IslandActivityHeatmap.gap
+        let paths = grid.paths(size: size)
+        let colors = IslandUsageChartPalette.colors(chartScheme)
+        let ink: Color = chartScheme == .light ? .black : .white
+        let hover = hoveredActivity
+        let selection = selectedActivity.flatMap { date in grid.cells.firstIndex { $0.date == date } }
         return Canvas { context, _ in
-            for column in 0..<53 {
-                for row in 0..<grid.rows {
-                    let index = grid.cellIndex(column: column, row: row)
-                    let cell = grid.cells[index]
-                    guard !cell.future else { continue }
-                    let highlighted = hovered == index || selected == cell.date
-                    let rect = CGRect(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch, width: size, height: size)
-                    let path = Path(roundedRect: rect, cornerRadius: min(2, size / 4))
-                    context.fill(path, with: .color(activityColor(grid, column: column, row: row, highlighted: highlighted)))
-                    if grid.mode == .daily && highlighted {
-                        context.stroke(Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 1.5),
-                                       with: .color(.white), lineWidth: 1)
-                    }
+            for tile in paths {
+                context.fill(tile.path, with: .color(colors[tile.level]))
+                if (tile.index == hover || tile.index == selection) && (grid.mode == .daily || tile.level > 0) {
+                    let rect = tile.path.boundingRect.insetBy(dx: 0.5, dy: 0.5)
+                    context.stroke(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(ink), lineWidth: 1)
                 }
             }
         }
@@ -867,10 +886,11 @@ struct IslandUsageBento: View {
         grid.cells.first { $0.date == selectedActivity && !$0.future } ?? grid.cells.last { !$0.future }
     }
 
-    private func activityColor(_ grid: IslandActivityHeatmap, column: Int, row: Int, highlighted: Bool) -> Color {
-        if grid.mode == .daily { return heatColor(grid.cells[grid.cellIndex(column: column, row: row)].tokens, maximum: grid.maximum) }
-        guard grid.isFilled(column: column, row: row) else { return Color(white: 0.13) }
-        return highlighted ? Color(red: 0.39, green: 0.71, blue: 1) : Color(red: 0.02, green: 0.53, blue: 0.92)
+    private func activityColor(_ grid: IslandActivityHeatmap, column: Int, row: Int) -> Color {
+        let cell = grid.cells[grid.cellIndex(column: column, row: row)]
+        if cell.future { return .clear }
+        let filled = grid.mode == .daily || grid.isFilled(column: column, row: row)
+        return IslandUsageChartPalette.color(filled ? cell.tokens.map(Double.init) : nil, maximum: Double(grid.maximum), scheme: chartScheme)
     }
 
     private func activityButtons(_ grid: IslandActivityHeatmap, size: CGFloat) -> some View {
@@ -882,9 +902,15 @@ struct IslandUsageBento: View {
                         let cell = grid.cells[index]
                         Button { selectedActivity = cell.date } label: {
                             RoundedRectangle(cornerRadius: min(2, size / 4))
-                                .fill(activityColor(grid, column: column, row: row, highlighted: hoveredActivity == index || cell.date == selectedActivity))
+                                .fill(activityColor(grid, column: column, row: row))
                                 .frame(width: size, height: size)
-                                .overlay { if activityMode == .daily && (cell.date == selectedActivity || hoveredActivity == index) { RoundedRectangle(cornerRadius: 2).strokeBorder(.white, lineWidth: 1) } }
+                                .overlay {
+                                    if !cell.future && (cell.date == selectedActivity || hoveredActivity == index)
+                                        && (grid.mode == .daily || grid.isFilled(column: column, row: row)) {
+                                        RoundedRectangle(cornerRadius: 2)
+                                            .strokeBorder(chartScheme == .light ? Color.black : .white, lineWidth: 1)
+                                    }
+                                }
                         }.buttonStyle(.plain).disabled(cell.future)
                             .onHover { inside in
                                 if inside && !cell.future {
@@ -909,11 +935,10 @@ struct IslandUsageBento: View {
                 // viewport and cannot be cut off by the plot's clipping layer.
                 if rect.maxX > 0 && rect.minX < proxy.size.width {
                     VStack(alignment: .leading, spacing: 3, content: content)
-                        .font(.system(size: 11)).foregroundStyle(.white)
+                        .font(.system(size: 11)).foregroundStyle(Color.islandInk(.white))
                         .padding(.horizontal, 11).padding(.vertical, 8)
                         .frame(width: width, alignment: .leading)
-                        .background(Color(white: 0.17), in: RoundedRectangle(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color(white: 0.23), lineWidth: 1) }
+                        .islandGlass(RoundedRectangle(cornerRadius: 12), tint: .clear, solidTint: Color(white: 0.17))
                         .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
                         .offset(x: min(max(0, rect.midX - width / 2), max(0, proxy.size.width - width)),
                                 y: rect.minY - height)
@@ -940,19 +965,6 @@ struct IslandUsageBento: View {
         else if [.simplifiedChinese, .traditionalChinese].contains(copy.language) && value >= 10_000 { label = String(format: "%.1f万", Double(value) / 10_000) }
         else { label = value.formatted() }
         return label + text(" 个 Token", " tokens")
-    }
-    private func costBarColor(_ value: Double?, maximum: Double) -> Color {
-        guard let value, value > 0 else { return Color(white: 0.18) }
-        let level = value / max(0.001, maximum)
-        return Color(white: level < 0.25 ? 0.35 : level < 0.5 ? 0.48 : level < 0.75 ? 0.62 : 0.76)
-    }
-    private func heatColor(_ value: Int64?, maximum: Int64) -> Color {
-        guard let value, value > 0 else { return Color(white: 0.18) }
-        let level = Double(value) / Double(max(1, maximum))
-        if level < 0.25 { return Color(red: 0.02, green: 0.23, blue: 0.40) }
-        if level < 0.5 { return Color(red: 0.02, green: 0.35, blue: 0.61) }
-        if level < 0.75 { return Color(red: 0.02, green: 0.53, blue: 0.92) }
-        return Color(red: 0.39, green: 0.71, blue: 1)
     }
     private func activityLabel(_ mode: IslandActivityHeatmap.Mode) -> String {
         switch mode {

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import SwiftUI
 import NotchGaugeCore
 
 /// Keep one generation per provider while the page is open. Only build a heatmap
@@ -50,6 +51,39 @@ struct IslandActivityHeatmap {
     static let gap: CGFloat = 3
     static func cellSize(width: CGFloat) -> CGFloat { max(1, (width - gap * 52) / 53) }
     static func chartHeight(width: CGFloat) -> CGFloat { cellSize(width: width) * 7 + gap * 6 + 21 }
+    // One geometry per immutable dataset and mode. Scheme and hover changes
+    // only change the paint and outline, never the underlying cell paths.
+    struct Tile {
+        let index: Int
+        let level: Int
+        let path: Path
+    }
+    private final class GeometryCache {
+        var size: CGFloat?
+        var paths: [Tile] = []
+    }
+    private let geometry = GeometryCache()
+    @MainActor func paths(size: CGFloat) -> [Tile] {
+        if geometry.size == size { return geometry.paths }
+        let pitch = size + Self.gap
+        let radius = min(2, size / 4)
+        var paths: [Tile] = []
+        paths.reserveCapacity(53 * rows)
+        for column in 0..<53 {
+            for row in 0..<rows {
+                let index = cellIndex(column: column, row: row)
+                let cell = cells[index]
+                guard !cell.future else { continue }
+                let filled = mode == .daily || isFilled(column: column, row: row)
+                let level = filled ? IslandUsageChartPalette.level(cell.tokens.map(Double.init), maximum: Double(maximum)) : 0
+                let rect = CGRect(x: CGFloat(column) * pitch, y: CGFloat(row) * pitch, width: size, height: size)
+                paths.append(Tile(index: index, level: level, path: Path(roundedRect: rect, cornerRadius: radius)))
+            }
+        }
+        geometry.size = size
+        geometry.paths = paths
+        return paths
+    }
     let cells: [Cell]
     let months: [Month]
     let maximum: Int64

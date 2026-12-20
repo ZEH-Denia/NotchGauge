@@ -239,6 +239,22 @@ final class IslandSubagentMarqueeSmokeTests: XCTestCase {
     }
 
     @MainActor
+    func testLongStationaryTitleTruncatesAndRestoresMarquee() throws {
+        let fixture = Fixture(width: 150)
+        let title = String(repeating: "执行测试 ", count: 20)
+        fixture.host.configure(text: title, font: fixture.font, color: .white,
+                               visible: false, reduceMotion: false, shimmer: false)
+        let line = try XCTUnwrap(fixture.host.renderedRichLine)
+        XCTAssertTrue(fixture.host.richLineTruncated)
+        XCTAssertGreaterThan(CTLineGetGlyphCount(line), 1)
+        XCTAssertLessThanOrEqual(CTLineGetTypographicBounds(line, nil, nil, nil), 150)
+        fixture.host.configure(text: title, font: fixture.font, color: .white,
+                               visible: true, reduceMotion: false, shimmer: false)
+        XCTAssertNotNil(fixture.host.scrollAnimation)
+        XCTAssertNil(fixture.host.renderedRichLine)
+    }
+
+    @MainActor
     func testOrdinaryTextAndShimmerInterfaceStillWorksAfterRichConfiguration() throws {
         let fixture = Fixture(width: 40)
         fixture.configure(rich("🤖 Source audit · 6.1 Sol · Working · 11s"))

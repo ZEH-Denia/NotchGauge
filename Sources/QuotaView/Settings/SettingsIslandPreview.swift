@@ -192,7 +192,7 @@ struct SettingsIslandPreview: View {
         }
         .environment(\.islandLiquidGlassEnabled, preferences.islandMaterial == .liquidGlass)
         .environment(\.islandMinimal, preferences.islandMaterial == .minimal)
-        .modifier(IslandGlassAppearanceContext(appearance: preferences.islandGlassAppearance, material: preferences.islandMaterial))
+        .modifier(IslandBoardInk(expandedGlass: preferences.islandMaterial == .liquidGlass))
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(copy.text("灵动岛外观预览", "Island appearance preview"))
@@ -218,11 +218,11 @@ struct SettingsIslandPreview: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 if preferences.codexIslandPrivacy {
-                    Image(systemName: "lock.fill").foregroundStyle(.white)
+                    Image(systemName: "lock.fill").foregroundStyle(Color.islandInk(.white))
                 } else {
                     SettingsIslandPreviewAssets.image("QuotaRing").frame(width: IslandChromeMetrics.quotaRingDiameter, height: IslandChromeMetrics.quotaRingDiameter)
                     Text(copy.text("46% · 4 天", "46% · 4 d"))
-                        .font(IslandChromeMetrics.font).foregroundStyle(.white).fixedSize()
+                        .font(IslandChromeMetrics.font).foregroundStyle(Color.islandInk(.white)).fixedSize()
                 }
             }
             .padding(.leading, IslandChromeMetrics.quotaRingLeadingInset)
@@ -243,7 +243,7 @@ struct SettingsIslandPreview: View {
             HStack(spacing: 6) {
                 Text(taskTitle)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.islandInk(.white))
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if preferences.cardShowsModel {
@@ -261,10 +261,10 @@ struct SettingsIslandPreview: View {
             .frame(height: IslandVibeLayout.textRowHeight)
             HStack(spacing: 8) {
                 Text(copy.text("工作中", "Working"))
-                    .font(.system(size: 11, weight: .medium)).foregroundStyle(IslandBoardStyle.statusColor(.working)).fixedSize()
-                Text("·").foregroundStyle(Color(white: 0.60))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.islandInk(IslandBoardStyle.statusColor(.working))).fixedSize()
+                Text("·").foregroundStyle(IslandBoardStyle.muted)
                 Text(taskOperation)
-                    .foregroundStyle(Color(white: 0.80))
+                    .foregroundStyle(IslandBoardStyle.secondary)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if preferences.cardShowsOutputRate || preferences.cardShowsTokens {
@@ -333,7 +333,7 @@ private struct SettingsIslandNavigationButtonStyle: ButtonStyle {
 }
 
 private enum SettingsIllustrationPalette {
-    static let secondary = Color.white.opacity(0.80)
+    static let secondary = Color.islandInk(.white.opacity(0.80))
     static let shadow = Color.black.opacity(0.24)
 }
 

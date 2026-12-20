@@ -561,11 +561,12 @@ struct AgentIntegrationSettings<Details: View>: View {
                     subtitle: runtime.configuredHomes.isEmpty
                         ? copy.text("自动识别 DSH 及兼容客户端，也可添加自定义目录。", "Detects DSH and compatible clients. Custom directories can also be added.")
                         : copy.text("已接入 \(runtime.configuredHomes.count) 个配置目录。", "Connected to \(runtime.configuredHomes.count) configuration directories.")) {
-                    HStack(spacing: 8) {
+                    Menu(copy.text("管理目录", "Manage directories")) {
                         Button(copy.text("重新检查", "Recheck")) { runtime.retry() }.disabled(!runtime.enabled)
                         Button(copy.text("添加目录", "Add Directory")) { runtime.addConfigurationDirectory() }
                             .disabled(runtime.additionalHomes.count >= 32)
-                    }.controlSize(.small).disabled(runtime.status == .configuring)
+                    }.controlSize(.small).fixedSize().disabled(runtime.status == .configuring)
+                    .help(copy.text("重新检查连接或添加自定义配置目录。", "Recheck the connection or add a configuration directory."))
                 }
                 ForEach(runtime.additionalHomes, id: \.path) { home in
                     NativeSettingsDivider()

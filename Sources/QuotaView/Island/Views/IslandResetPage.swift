@@ -71,7 +71,7 @@ struct IslandResetPage: View {
     private var isClaude: Bool { provider == .claudeCode }
     static let claudeResetCommand = "/limit-reset"
     private var copy: AppCopy { .init(language: appLanguage ?? (english ? .english : .simplifiedChinese)) }
-    private let secondary = Color(white: 0.84)
+    private let secondary = Color.islandInk(Color(white: 0.84))
     private let contentInset: CGFloat = 14
 
     var body: some View {
@@ -152,7 +152,7 @@ struct IslandResetPage: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if isClaude {
                         Text(copy.text("在 Claude Code 中使用重置", "Use resets in Claude Code"))
-                            .font(AstaSans.semiBold(11)).foregroundStyle(.white)
+                            .font(AstaSans.semiBold(11)).foregroundStyle(Color.islandInk(.white))
                         warning(copy.text("运行 /limit-reset 查看剩余次数与使用期限。", "Run /limit-reset to see resets left and their deadline."))
                         warning(copy.text("每次重置立即恢复额度，每周重置日保持不变。", "Each reset refills your limits now; your weekly reset day stays the same."))
                         warning(copy.text("NotchGauge 只读取本机数据，不会替你使用重置。", "NotchGauge reads local data only and never uses a reset for you."))
@@ -160,17 +160,17 @@ struct IslandResetPage: View {
                     switch data.creditAvailability {
                     case .empty:
                         Text(copy.text("暂无可用重置卡", "No reset credits available"))
-                            .font(AstaSans.semiBold(11)).foregroundStyle(.white)
+                            .font(AstaSans.semiBold(11)).foregroundStyle(Color.islandInk(.white))
                         Text(copy.text("返回用量页查看额度与恢复时间。", "Return to usage to check your quota and reset time."))
                             .foregroundStyle(secondary).fixedSize(horizontal: false, vertical: true)
                     case .unknown:
                         Text(copy.text("重置卡数据暂不可用", "Reset credits unavailable"))
-                            .font(AstaSans.semiBold(11)).foregroundStyle(.white)
+                            .font(AstaSans.semiBold(11)).foregroundStyle(Color.islandInk(.white))
                         Text(copy.text("刷新以获取重置次数。", "Refresh to check reset credits."))
                             .foregroundStyle(secondary).fixedSize(horizontal: false, vertical: true)
                     case .available:
                         Text(copy.text("⚠️ 重置须知", "⚠️ Before resetting"))
-                            .font(AstaSans.semiBold(11)).foregroundStyle(.white)
+                            .font(AstaSans.semiBold(11)).foregroundStyle(Color.islandInk(.white))
                         warning(copy.text("重置会消耗 1 次机会。", "Resetting uses one reset credit."))
                         warning(copy.text("立即重置符合条件的 Codex 用量周期。", "Eligible Codex usage cycles reset immediately."))
                         warning(copy.text("重置后无法撤销。", "A reset cannot be undone."))
@@ -210,7 +210,7 @@ struct IslandResetPage: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             }.padding(.horizontal, IslandVibeLayout.listInset).padding(.top, 10)
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.islandInk(.white))
         } footer: {
             IslandChromeFooter {
                 Text((data.snapshot?.lastUpdatedAt).map {

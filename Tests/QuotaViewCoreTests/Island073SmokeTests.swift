@@ -648,6 +648,23 @@ final class Island073SmokeTests: XCTestCase {
         XCTAssertNotNil(NSImage(systemSymbolName: "rectangle.portrait.and.arrow.right", accessibilityDescription: nil))
     }
 
+    @MainActor
+    func testCachedHeatmapGeometryFollowsSizeAndMode() {
+        let date = Date(timeIntervalSince1970: 1790812800)
+        for mode in IslandActivityHeatmap.Mode.allCases {
+            let grid = IslandActivityHeatmap(activity: [.init(date: date, tokens: 100)], endingAt: date, mode: mode)
+            let expected = mode == .daily ? grid.cells.filter { !$0.future }.count : 371
+            for size: CGFloat in [10, 10, 14, 10] {
+                let tiles = grid.paths(size: size)
+                XCTAssertEqual(tiles.count, expected)
+                XCTAssertEqual(tiles.filter { $0.level == 5 }.count, mode == .daily ? 1 : 7)
+                XCTAssertEqual(tiles.first?.path.boundingRect.width, size)
+                XCTAssertTrue(tiles.allSatisfy { !grid.cells[$0.index].future })
+                XCTAssertEqual(tiles.map(\.index), tiles.map(\.index).sorted())
+            }
+        }
+    }
+
     func testActivityHeatmapFitsWidthAndPreservesTotals() {
         let date = Date(timeIntervalSince1970: 1790812800)
         let activity = [DailyTokenActivity(date: date, tokens: 123)]

@@ -195,7 +195,7 @@ struct IslandConversationButton: View {
                     .accessibilityHidden(true)
             }
             .font(.system(size: fontSize, weight: .medium))
-            .foregroundStyle(Color(nsColor: IslandTextPalette.secondary))
+            .foregroundStyle(IslandBoardStyle.secondary)
             .frame(height: IslandTaskDetailMetrics.headerHeight)
             .contentShape(Rectangle())
         }
@@ -212,8 +212,8 @@ struct IslandTaskDetailView: View {
     let english: Bool
     let onClose: () -> Void
     var onDisclosure: (UUID) -> Void = { _ in }
-    private var muted: Color { Color(nsColor: IslandTextPalette.muted) }
-    private var secondary: Color { Color(nsColor: IslandTextPalette.secondary) }
+    private var muted: Color { IslandBoardStyle.muted }
+    private var secondary: Color { IslandBoardStyle.secondary }
     private var amber: Color { Color(red: 1, green: 0.76, blue: 0.44) }
     private var failure: Color { Color(red: 0.95, green: 0.43, blue: 0.42) }
     private var accent: Color { metrics.mode == .approval ? amber : (metrics.mode == .failure ? failure : .white) }
@@ -243,7 +243,7 @@ struct IslandTaskDetailView: View {
                     }.buttonStyle(.plain).accessibilityHint(text("关闭详情", "Close details"))
                         .accessibilityLabel(text("关闭详情", "Close details"))
                 }
-            }.foregroundStyle(accent).frame(height: IslandTaskDetailMetrics.headerHeight)
+            }.foregroundStyle(Color.islandInk(accent)).frame(height: IslandTaskDetailMetrics.headerHeight)
             ScrollView(.vertical) {
                 Group {
                     if metrics.mode == .completion { result } else { progress }
@@ -320,10 +320,10 @@ struct IslandTaskDetailView: View {
                     if let source = item.entry.publicItem, item.code {
                         if let exit = source.exitCode, exit != 0 {
                             Text("exit \(exit)").font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(failure)
+                                .foregroundStyle(Color.islandInk(failure))
                         } else if let status = source.status, status != "completed" {
                             Text(status == "failed" ? text("失败", "Failed") : status)
-                                .font(.system(size: 10)).foregroundStyle(source.status == "failed" ? failure : muted)
+                                .font(.system(size: 10)).foregroundStyle(source.status == "failed" ? Color.islandInk(failure) : muted)
                         }
                     }
                     if item.canExpand {
@@ -363,7 +363,7 @@ struct IslandTaskDetailView: View {
             .padding(.vertical, item.code ? IslandTaskDetailMetrics.entryPadding : 0)
             .frame(height: metrics.entryHeights[index], alignment: .top)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(item.code ? Color(red: 0.075, green: 0.075, blue: 0.075) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .background(item.code ? Color.islandContrast(light: .white.withAlphaComponent(0.32), dark: Color(white: 0.075)) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(item.code ? Color.white.opacity(0.08) : Color.clear, lineWidth: 1))
             .accessibilityHint(item.entry.publicItem.map { "\(agent) · \($0.sourceID)" } ?? text("\(agent) 状态", "\(agent) status"))
     }

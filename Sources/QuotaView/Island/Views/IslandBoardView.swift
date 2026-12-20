@@ -223,9 +223,12 @@ struct IslandBoardView: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
-        .environment(\.colorScheme, .dark)
-        .modifier(IslandGlassAppearanceContext(appearance: state.display?.islandGlassAppearance ?? .dark,
-            material: state.display?.islandMaterial ?? .liquidGlass))
+        .modifier(IslandBoardInk(expandedGlass: !compactContent && state.display?.islandMaterial == .liquidGlass,
+            region: compactContent || state.compact ? nil : IslandWallpaperRegion(
+                screen: state.geometry.screenFrame, centerX: state.geometry.centerX,
+                size: CGSize(width: state.surfaceWidth, height: state.expandedHeight),
+                shade: AppPreferences.IslandGlassDegree.shadeStops(state.display?.islandGlassDegree
+                    ?? AppPreferences.IslandGlassDegree.defaultValue)[0].opacity)))
         .transaction { $0.animation = nil }
         .accessibilityHidden(compactContent ? !state.compact : state.compact)
     }
@@ -281,7 +284,7 @@ struct IslandBoardView: View {
                     Text(footer.status).lineLimit(1).truncationMode(.tail)
                         .monospacedDigit()
                         .fontWeight(footer.emphasis == nil ? .regular : .semibold)
-                        .foregroundStyle(footer.emphasis ?? .secondary)
+                        .foregroundStyle(Color.islandInk(footer.emphasis ?? .secondary))
                         .help(footer.status)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
                         .accessibilityHint(footer.status)
@@ -414,7 +417,7 @@ struct IslandBoardView: View {
                             Image(systemName: "chevron.left").font(IslandChromeMetrics.iconFont)
                             if !state.showsReset || feedback == nil { Text(backTitle) }
                         }
-                        .font(IslandChromeMetrics.navigationFont).foregroundStyle(.white)
+                        .font(IslandChromeMetrics.navigationFont).foregroundStyle(Color.islandInk(.white))
                         .padding(.horizontal, IslandChromeMetrics.labelInset)
                         .frame(height: IslandChromeMetrics.buttonSize).contentShape(Capsule())
                     }.buttonStyle(IslandUtilityButtonStyle())
@@ -432,7 +435,7 @@ struct IslandBoardView: View {
                     Circle().fill(IslandBoardStyle.confirmationHighlight).frame(width: 4, height: 4)
                     if feedback == nil {
                         Text(state.text("待确认", "Pending request")).font(IslandChromeMetrics.font)
-                            .foregroundStyle(IslandBoardStyle.confirmationHighlight)
+                            .foregroundStyle(Color.islandInk(IslandBoardStyle.confirmationHighlight))
                     }
                 } else {
                     Button { state.openUsage() } label: {
@@ -494,7 +497,7 @@ struct IslandBoardView: View {
             HStack(spacing: 6) {
                 Text("DSH")
                 Text(state.quota).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-            }.font(IslandChromeMetrics.font).foregroundStyle(.white)
+            }.font(IslandChromeMetrics.font).foregroundStyle(Color.islandInk(.white))
         } else {
             percentageSummary
         }
@@ -512,10 +515,10 @@ struct IslandBoardView: View {
             title
         }
         .font(IslandChromeMetrics.font)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.islandInk(.white))
     }
     private var compactQuotaPercent: some View {
-        Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(.white)
+        Text(state.quotaPercent).font(IslandChromeMetrics.font).monospacedDigit().foregroundStyle(Color.islandInk(.white))
             .lineLimit(1)
     }
     private var compactStatusColor: Color? {
@@ -574,7 +577,7 @@ struct IslandBoardView: View {
             Color.clear.frame(width: layout.gap)
             systemLevelTrack(feedback, width: layout.trailing)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.islandInk(.white))
         .frame(maxWidth: .infinity)
     }
     private func expandedSystemLevel(_ feedback: IslandSystemControls.Feedback) -> some View {
@@ -591,7 +594,7 @@ struct IslandBoardView: View {
             systemLevelTrack(feedback, width: 22)
         }
         .frame(height: IslandChromeMetrics.buttonSize)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.islandInk(.white))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(systemLevelTitle(feedback))
         .accessibilityValue(systemLevelValue(feedback))
@@ -634,14 +637,14 @@ struct IslandBoardView: View {
                 HStack(spacing: 4) {
                     Text(state.text("待确认", "Confirm"))
                     Text("\(confirmations)").monospacedDigit()
-                }.foregroundStyle(IslandBoardStyle.confirmationHighlight)
+                }.foregroundStyle(Color.islandInk(IslandBoardStyle.confirmationHighlight))
             }
             // Preserve separate failure/unavailable signals when confirmation coexists.
             if !otherAttention.isEmpty {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.circle.fill")
                     Text("\(otherAttention.count)").monospacedDigit()
-                }.foregroundStyle(IslandBoardStyle.attentionColor(for: otherAttention))
+                }.foregroundStyle(Color.islandInk(IslandBoardStyle.attentionColor(for: otherAttention)))
             }
         }.fixedSize()
     }

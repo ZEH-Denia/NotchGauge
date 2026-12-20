@@ -102,20 +102,18 @@ final class AppBehaviorTests: XCTestCase {
     func testIslandGlassShadeLeavesClearFooterAcrossSliderRange() {
         for level in [0.2, 0.45, 0.8] {
             let stops = AppPreferences.IslandGlassDegree.shadeStops(level)
-            XCTAssertEqual(stops[1].location, 1 - level, accuracy: 0.00001)
-            XCTAssertEqual(stops.first?.opacity, 1)
+            XCTAssertEqual(stops.first?.location, 0)
             XCTAssertEqual(stops.last?.location, 1)
             XCTAssertEqual(stops.last?.opacity, 0)
+            XCTAssertTrue(stops.allSatisfy { (0...0.301).contains($0.opacity) })
             for (left, right) in zip(stops, stops.dropFirst()) {
                 XCTAssertLessThan(left.location, right.location)
                 XCTAssertGreaterThanOrEqual(left.opacity, right.opacity)
             }
-            XCTAssertGreaterThan(stops[2].opacity, 0.99)
-            XCTAssertEqual(stops[stops.count - 2].opacity, 0)
-            XCTAssertEqual(stops[stops.count - 2].location, 1 - level * 0.3, accuracy: 0.00001)
-            XCTAssertLessThan(stops[stops.count - 3].opacity, 0.01)
-            XCTAssertEqual(stops[9].opacity, 0.5, accuracy: 0.00001)
         }
+        XCTAssertTrue(AppPreferences.IslandGlassDegree.shadeStops(0.8).allSatisfy { $0.opacity == 0 })
+        XCTAssertGreaterThan(AppPreferences.IslandGlassDegree.shadeStops(0.2)[0].opacity,
+                             AppPreferences.IslandGlassDegree.shadeStops(0.75)[0].opacity)
         XCTAssertEqual(AppPreferences.IslandGlassDegree.normalized(-1), 0.2)
         XCTAssertEqual(AppPreferences.IslandGlassDegree.normalized(2), 0.8)
         XCTAssertEqual(AppPreferences.IslandGlassDegree.normalized(.nan), 0.45)

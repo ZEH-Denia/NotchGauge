@@ -237,15 +237,12 @@ struct IslandGlassContour: Equatable {
     let radius: CGFloat
     let compactOpacity: Double
 
-    // The upper plateau is fully black. Keep the native glass's top
-    // corners and highlight behind that plateau, with room for refraction.
-    // Both visible bottom arcs share the exact inset and radius of the shell.
-    func glassBand(degree: Double, maximumHeight: CGFloat) -> (frame: CGRect, radius: CGFloat) {
-        let (lip, bottom) = IslandNotchShape(bottomRadius: radius).radii(in: rect)
-        let clearHeight = ceil(max(rect.height, maximumHeight) * AppPreferences.IslandGlassDegree.normalized(degree))
-        let height = min(rect.height, max(2 * bottom, clearHeight + bottom + 16))
-        return (CGRect(x: rect.minX + lip, y: rect.maxY - height, width: rect.width - 2 * lip, height: height), bottom)
+    // Only the slider shade and the transition to compact black cover the glass.
+    func backingColor(shade: Double) -> CGColor {
+        CGColor(gray: 0, alpha: shade * (1 - compactOpacity) + compactOpacity)
     }
+
+    var backdropShape: IslandNotchShape { IslandNotchShape(bottomRadius: radius) }
 }
 
 struct IslandGlassContourMotion: Equatable {
@@ -306,14 +303,11 @@ private struct IslandGlassContourBridge: NSViewRepresentable {
             if lastContour?.compactOpacity != contour.compactOpacity || self.degree != degree {
                 let stops = AppPreferences.IslandGlassDegree.shadeStops(degree)
                 gradient.locations = stops.map { NSNumber(value: $0.location) }
-                gradient.colors = stops.map {
-                    // Black gradient followed by the compact black overlay.
-                    CGColor(gray: 0, alpha: $0.opacity + (1 - $0.opacity) * contour.compactOpacity)
-                }
+                gradient.colors = stops.map { contour.backingColor(shade: $0.opacity) }
             }
             gradient.frame = contour.rect
             outline.frame = gradient.bounds
-            outline.path = IslandNotchShape(bottomRadius: contour.radius).path(in: gradient.bounds).cgPath
+            outline.path = contour.backdropShape.path(in: gradient.bounds).cgPath
             CATransaction.commit()
             self.degree = degree
             lastContour = contour
@@ -344,13 +338,12 @@ private struct IslandExpandedGlassBackdrop: View {
         TimelineView(.animation(paused: motion.duration == 0)) { _ in
             let time = CACurrentMediaTime()
             let contour = motion.sample(at: time)
-            let band = contour.glassBand(degree: geometry.degree, maximumHeight: max(motion.from.rect.height, motion.to.rect.height))
             ZStack(alignment: .topLeading) {
                 Color.clear
                 Color.clear
-                    .frame(width: band.frame.width, height: band.frame.height)
-                    .modifier(IslandNativeBackdropMaterial(shape: RoundedRectangle(cornerRadius: band.radius, style: .circular)))
-                    .position(x: band.frame.midX, y: band.frame.midY)
+                    .frame(width: contour.rect.width, height: contour.rect.height)
+                    .modifier(IslandNativeBackdropMaterial(shape: contour.backdropShape))
+                    .position(x: contour.rect.midX, y: contour.rect.midY)
             }
             .overlay {
                 IslandGlassContourBridge(degree: geometry.degree, contour: contour, motion: motion,
@@ -382,7 +375,7 @@ struct IslandNativeBackdropMaterial<Outline: Shape>: ViewModifier {
         } else if #available(macOS 26.0, *) {
             content.glassEffect(.clear, in: shape)
         } else {
-            content.background(.regularMaterial, in: shape)
+            content.background(.ultraThinMaterial, in: shape)
         }
     }
 }

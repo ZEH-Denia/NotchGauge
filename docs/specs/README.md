@@ -1,5 +1,9 @@
 # QuotaView SDD 注册表
 
+## NotchGauge 1.2.0 发布候选
+
+设置分为系统与交互、灵动岛与内容、接入与网络、应用信息四组。搜索可展开隐藏选项。液态玻璃展开时按本地壁纸明暗选择前景色，选中运行卡片保持白字，收起时恢复黑底。成本与 Token 活动共用五档配色。热力图按尺寸缓存路径。[开发交接](../../HANDOFF.md#notchgauge-120-发布候选)
+
 ## NotchGauge 1.1.11 正式版
 
 [菜单栏管理](menu-bar-management.md)支持暂停隐藏和恢复系统图标状态。[界面规则](../design/QUOTAVIEW_UI_RULES.md)涵盖按设置项搜索、任务状态和预测详情。Swift 优化减少隐藏窗口绘制、重复事件刷新与格式化。[开发交接](../../HANDOFF.md#notchgauge-1111-正式版) · [发布证据](../../VERSION_HISTORY.md#notchgauge-1111)。

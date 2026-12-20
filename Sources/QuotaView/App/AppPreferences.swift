@@ -77,15 +77,11 @@ final class AppPreferences: ObservableObject {
             let opacity: Double
         }
         static func shadeStops(_ value: Double) -> [ShadeStop] {
-            let blackEnd = 1 - normalized(value)
-            // Leave the lower 30% of the glass region free of black shading.
-            // Keep the eased endpoints so the shorter fade has no hard band.
-            let fadeEnd = blackEnd + (1 - blackEnd) * 0.7
-            return [.init(location: 0, opacity: 1)] + (0...16).map { index in
-                let t = Double(index) / 16
-                let eased = t * t * t * (t * (t * 6 - 15) + 10)
-                return .init(location: blackEnd + (fadeEnd - blackEnd) * t, opacity: 1 - eased)
-            } + [.init(location: 1, opacity: 0)]
+            // The slider controls shading strength, never the glass footprint.
+            let shade = (0.8 - normalized(value)) * 0.5
+            return [.init(location: 0, opacity: shade),
+                    .init(location: 0.5, opacity: shade * 0.5),
+                    .init(location: 1, opacity: 0)]
         }
         static func gradientStops(_ value: Double) -> [Gradient.Stop] {
             shadeStops(value).map { .init(color: .black.opacity($0.opacity), location: $0.location) }

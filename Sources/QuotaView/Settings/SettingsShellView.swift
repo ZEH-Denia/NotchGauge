@@ -6,6 +6,19 @@ import SwiftUI
 enum IslandSettingsPage: String, CaseIterable, Identifiable {
     case general, island, menuBar, cards, usage, connections, proxy, about
     var id: String { rawValue }
+    func hint(_ copy: AppCopy) -> String {
+        switch self {
+        case .general: copy.text("设置语言、显示屏、隐私、提醒和快捷键", "Choose language, display, privacy, alerts and shortcuts")
+        case .island: copy.text("调整布局、材质和任务特效，在上方预览", "Preview layout, materials and task effects")
+        case .menuBar: copy.text("拖动图标排序，隐藏的图标可随时恢复", "Drag to reorder icons or restore hidden icons")
+        case .cards: copy.text("先选信息密度，再自定义卡片显示的字段", "Choose a preset, then customize card fields")
+        case .usage: copy.text("选择额度来源、提醒阈值和显示模块", "Choose quota source, threshold and modules")
+        case .connections: copy.text("选择 Agent，管理接入权限和用量读取", "Select an agent to manage access and usage tracking")
+        case .proxy: copy.text("测试额度查询代理，保存后生效", "Test the usage proxy, then save to apply")
+        case .about: copy.text("查看版本、检查更新和设置更新计划", "View version, check for updates and set a schedule")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .general: "gearshape.fill"
@@ -95,6 +108,8 @@ struct SettingsView: View {
     @FocusState private var focusedResult: SettingsResult?
     @State private var proxyDraft = ProxyConfiguration.default
     @State private var proxySaveFailure: ProxyConnectionFailure?
+    @State var cardFieldsExpanded = false
+    @State var effectChoicesExpanded = false
     @State private var codexConnectionDetailsExpanded = false
     @State private var showsQuitConfirmation = false
     @State private var searchText = ""
@@ -174,9 +189,14 @@ struct SettingsView: View {
         }
     }
 
-    private static let navigationGroups: [[IslandSettingsPage]] = [
-        [.general, .island, .menuBar, .cards, .usage], [.connections, .proxy], [.about]
-    ]
+    private var navigationGroups: [(title: String, pages: [IslandSettingsPage])] {
+        [
+            (copy.text("系统与交互", "System & behavior"), [.general, .menuBar]),
+            (copy.text("灵动岛与内容", "Island & content"), [.island, .cards, .usage]),
+            (copy.text("接入与网络", "Connections & network"), [.connections, .proxy]),
+            (copy.text("应用信息", "App information"), [.about])
+        ]
+    }
 
     private var settingsSidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -187,15 +207,17 @@ struct SettingsView: View {
                 .padding(.top, 6)
             ScrollView {
                 let results = searchResults
-                VStack(spacing: 20) {
+                VStack(spacing: 12) {
                     if results.isEmpty {
                         Text(copy.text("没有匹配的设置", "No matching settings"))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        ForEach(Array(Self.navigationGroups.enumerated()), id: \.offset) { _, group in
-                            VStack(spacing: 4) {
-                                ForEach(group) { page in settingsNavigationItem(.init(page: page)) }
+                        ForEach(Array(navigationGroups.enumerated()), id: \.offset) { _, group in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(group.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                    .padding(.leading, 8).accessibilityAddTraits(.isHeader)
+                                ForEach(group.pages) { page in settingsNavigationItem(.init(page: page)) }
                             }
                         }
                     } else {
@@ -246,7 +268,8 @@ struct SettingsView: View {
         }
         .buttonStyle(.plain)
         .focused($focusedResult, equals: result)
-        .help(entry?.title(copy) ?? page.title(copy))
+        .help(entry?.title(copy) ?? page.hint(copy))
+        .accessibilityHint(page.hint(copy))
         .accessibilityLabel(entry.map { $0.title(copy) + " · " + page.title(copy) } ?? page.title(copy))
         .accessibilityValue(selected ? copy.text("已选择", "Selected") : "")
         .onKeyPress(.downArrow) { navigateSettings(from: result, offset: 1) }
@@ -397,7 +420,13 @@ struct SettingsView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
             }
-            Spacer()
+            Spacer(minLength: 8)
+            if navigation.current.agent == nil {
+                ViewThatFits(in: .horizontal) {
+                    Text(navigation.current.page.hint(copy)).font(.caption).foregroundStyle(.secondary).fixedSize()
+                    EmptyView()
+                }
+            }
         }
         .padding(.horizontal, 8)
         .frame(height: SettingsWindowMetrics.headerHeight)
@@ -691,7 +720,7 @@ extension IslandSettingsPage {
 extension SettingsView {
     private var searchResults: [SettingsResult] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pages = Self.navigationGroups.flatMap { $0 }
+        let pages = navigationGroups.flatMap { $0.pages }
         guard !query.isEmpty else { return pages.map { .init(page: $0) } }
         var exact: [SettingsResult] = [], matches: [SettingsResult] = [], fallback: [SettingsResult] = []
         for page in pages {
@@ -713,6 +742,8 @@ extension SettingsView {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         searchJump = nil
         if let result = entry {
+            if page == .cards && result.english != "Information density" { cardFieldsExpanded = true }
+            if page == .island && result.english == "Task effects" { effectChoicesExpanded = true }
             if result.advanced { advancedIslandSettings = true }
             let destination: SettingsDestination = page == .connections ? .agent(.codex) : .page(page)
             navigation.visit(destination)
