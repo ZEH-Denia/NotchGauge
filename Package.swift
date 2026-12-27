@@ -32,7 +32,7 @@ let package = Package(
         .package(url: "https://github.com/jpsim/Yams", exact: "6.2.2"),
         .package(
             url: "https://github.com/sparkle-project/Sparkle",
-            exact: "2.9.2"
+            exact: "2.9.5"
         )
     ],
     targets: [
