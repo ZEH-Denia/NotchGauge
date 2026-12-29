@@ -2,6 +2,10 @@
 
 NotchGauge 稳定版、回滚入口及 QuotaView 上游版本见[版本历史](VERSION_HISTORY.md#当前最新版本)。本页记录 macOS 开发分支、已启动的运行包和本机待验收项。
 
+## NotchGauge 1.2.1（392）
+
+2026-12-29 优化会话读取、空闲显示数据复用、记录筛选和波纹参数。86 项定向测试通过。正式身份的双架构包已在本机安装并启动。[性能对照与复测方法](docs/performance/392.md)记录了短时 RSS 增加和空看板 P95 变化。未验证长期耗电或内存走势。公开下载和自动更新渠道仍为 1.2.0。
+
 ## NotchGauge 1.2.0 正式版
 
 2026-12-20 已同步发布至 GitHub Latest 和 Sparkle。回滚入口为 v1.1.11（8168fc8）。[发布证据](VERSION_HISTORY.md#notchgauge-120) · [界面改动](docs/specs/README.md#notchgauge-120-正式版)

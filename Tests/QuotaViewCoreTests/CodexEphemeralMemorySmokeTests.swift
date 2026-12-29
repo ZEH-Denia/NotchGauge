@@ -632,3 +632,106 @@ private actor EphemeralIdentitySink {
     var records: [CodexLocalRolloutDecodedRecord] = []
     func append(_ record: CodexLocalRolloutDecodedRecord) { records.append(record) }
 }
+
+extension CodexEphemeralMemorySmokeTests {
+
+    // Release benchmark only. Every run creates its own database and never uses the user's logs.
+    func testMetadataPollBenchmark() async throws {
+        guard ProcessInfo.processInfo.environment["NG_PERF392"] == "1" else { throw XCTSkip("Opt-in timing") }
+        for count in [0, 1, 24] {
+            let root = try directory()
+            defer { try? FileManager.default.removeItem(at: root) }
+            try sql(root, "PRAGMA journal_mode=WAL; CREATE INDEX by_thread ON logs(thread_id, ts DESC, ts_nanos DESC, id DESC);")
+            for i in 0..<count { try insert(root, thread: "s\(i)", turn: "t\(i)") }
+            let preferred = (0..<count).map {
+                CodexLocalExecutionMetadata.Execution(sessionHash: CodexActivityPrivacy.hashIdentifier("s\($0)"), turnHash: nil)
+            }
+            let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+            let warm = await service.refresh(preferred: preferred, now: now, fullSweep: true)
+            XCTAssertEqual(warm.identities.count, count)
+            let expected = Set(warm.identities)
+            let cpu = clock()
+            var times: [Double] = []
+            for tick in 1...300 {
+                let start = ProcessInfo.processInfo.systemUptime
+                let result = await service.refresh(preferred: preferred, now: now.addingTimeInterval(Double(tick)), fullSweep: tick % 15 == 0)
+                times.append(ProcessInfo.processInfo.systemUptime - start)
+                XCTAssertEqual(result.status, .complete)
+                XCTAssertEqual(Set(result.identities), expected)
+                XCTAssertEqual(result.resolvedSessions.count, count)
+            }
+            let ms = Double(clock() - cpu) * 1000 / Double(CLOCKS_PER_SEC)
+            print("NG392 db=\(count) cpu_ms=\(ms) p95_us=\(times.sorted()[284] * 1e6)")
+        }
+    }
+
+    @MainActor func testBoardRefreshBenchmark() throws {
+        guard ProcessInfo.processInfo.environment["NG_PERF392"] == "1" else { throw XCTSkip("Opt-in timing") }
+        for count in [0, 1, 8] {
+            let model = IslandLiveStore(), board = IslandBoardState()
+            for i in 0..<count {
+                model.receive(try JSONSerialization.data(withJSONObject: ["method": "turn/started",
+                    "params": ["threadId": "s\(i)", "turn": ["id": "t\(i)"]]]))
+            }
+            var value = model.display(english: false, remaining: 75, enabled: true, privacy: false)
+            XCTAssertEqual(value.state.tasks.count, count)
+            for key in Array(value.taskDetails.keys) {
+                value.taskDetails[key]?.entries = (0..<80).map { i in
+                    IslandTraceEntry(text: .init("记录\(i)", "Entry \(i)"))
+                }
+            }
+            board.update(value, reduceMotion: false, now: now)
+            for expanded in [false, true] {
+                if expanded { board.pin() }
+                let cpu = clock()
+                var times: [Double] = []
+                for tick in 1...3000 {
+                    let stamp = now.addingTimeInterval(Double(tick) / 10)
+                    let start = ProcessInfo.processInfo.systemUptime
+                    board.update(value, reduceMotion: false, now: stamp)
+                    times.append(ProcessInfo.processInfo.systemUptime - start)
+                }
+                let ms = Double(clock() - cpu) * 1000 / Double(CLOCKS_PER_SEC)
+                XCTAssertEqual(board.tasks.count, count)
+                XCTAssertEqual(board.compact, !expanded)
+                print("NG392 board=\(count) expanded=\(expanded) cpu_ms=\(ms) p95_us=\(times.sorted()[2849] * 1e6)")
+            }
+        }
+    }
+}
+
+extension CodexEphemeralMemorySmokeTests {
+    func testPollSnapshotChecksWALWindowAndFileReplacement() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try sql(root, "PRAGMA journal_mode=WAL;")
+        try insert(root, thread: "old", timestamp: now.addingTimeInterval(-86_399))
+        try insert(root, thread: "future", timestamp: now.addingTimeInterval(5))
+        let service = CodexLocalExecutionMetadata.Service(codexHome: root)
+        func read(_ offset: Double) async -> CodexLocalExecutionMetadata.ReadResult {
+            await service.refresh(preferred: [], now: now.addingTimeInterval(offset), fullSweep: false)
+        }
+        let first = await read(0)
+        XCTAssertEqual(first.identities.map(\.threadID), ["old"])
+        let same = await read(1)
+        XCTAssertEqual(same.identities, first.identities)
+        let expired = await read(2)
+        XCTAssertTrue(expired.identities.isEmpty)
+        let admitted = await read(3)
+        XCTAssertEqual(admitted.identities.map(\.threadID), ["future"])
+        try sql(root, "UPDATE logs SET feedback_log_body = 'unsupported' WHERE thread_id = 'future'")
+        let edited = await read(3)
+        XCTAssertTrue(edited.identities.isEmpty)
+        XCTAssertEqual(edited.status, .complete)
+        let moved = root.appendingPathExtension("moved")
+        try FileManager.default.moveItem(at: root, to: moved)
+        defer { try? FileManager.default.removeItem(at: moved) }
+        let missing = await read(3)
+        XCTAssertEqual(missing.status, .failed)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try sql(root, "CREATE TABLE logs(id INTEGER PRIMARY KEY, ts INTEGER, ts_nanos INTEGER, target TEXT, module_path TEXT, file TEXT, thread_id TEXT, feedback_log_body TEXT)")
+        try insert(root, thread: "new")
+        let replaced = await read(3)
+        XCTAssertEqual(replaced.identities.map(\.threadID), ["new"])
+    }
+}
