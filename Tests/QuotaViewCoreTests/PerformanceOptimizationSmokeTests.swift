@@ -186,3 +186,47 @@ final class PerformanceOptimizationSmokeTests: XCTestCase {
         XCTAssertTrue(view.subviews.first === particle)
     }
 }
+
+extension PerformanceOptimizationSmokeTests {
+    func testRippleFrameMatchesOriginalInterpolationAndClearsPerFrameOverrides() {
+        let count = CodexActivityRippleGlowContract.uniformFloatCount
+        let from = (0..<count).map { Float($0) / 9 }
+        let to = from.reversed().map { $0 + 1 }
+        var frame = RippleGlowFrameUniforms()
+        for progress: Float in [0, 0.25, 0.5, 0.99, 1, 1, 0.1] {
+            frame.prepare(from: from, to: to, progress: progress)
+            let original = progress < 1 ? zip(from, to).map { $0 + ($1 - $0) * progress } : to
+            XCTAssertEqual(frame.values, original)
+            for i in [0, 1, 2, 129, 130] { frame.values[i] = -1 }
+        }
+    }
+
+    func testRippleUniformBenchmark() throws {
+        guard ProcessInfo.processInfo.environment["NG_PERF392"] == "1" else { throw XCTSkip("Opt-in timing") }
+        let count = CodexActivityRippleGlowContract.uniformFloatCount
+        let from = (0..<count).map { Float($0) / 9 }
+        let to = from.reversed().map { $0 + 1 }
+        var frame = RippleGlowFrameUniforms()
+        @inline(never) func consume(_ floats: [Float], _ i: Int) -> Float { floats[i % floats.count] + floats[2] }
+        for transition in [false, true] {
+            var reference: Float = 0, actual: Float = 0
+            let start = clock()
+            for i in 0..<200_000 {
+                let progress = transition ? Float(i % 25) / 25 : 1
+                var old = progress < 1 ? zip(from, to).map { $0 + ($1 - $0) * progress } : to
+                old[2] = Float(i)
+                reference += consume(old, i)
+            }
+            let mid = clock()
+            for i in 0..<200_000 {
+                let progress = transition ? Float(i % 25) / 25 : 1
+                frame.prepare(from: from, to: to, progress: progress)
+                frame.values[2] = Float(i)
+                actual += consume(frame.values, i)
+            }
+            let end = clock()
+            XCTAssertEqual(reference, actual)
+            print("NG392 transition=\(transition) old_ms=\(Double(mid-start)*1000/Double(CLOCKS_PER_SEC)) new_ms=\(Double(end-mid)*1000/Double(CLOCKS_PER_SEC))")
+        }
+    }
+}

@@ -448,6 +448,24 @@ private final class RippleGlowPipelineCache {
     }
 }
 
+// setFragmentBytes copies the frame immediately. Keep a unique scratch
+// array so writing size, time and completion never copies the target array.
+struct RippleGlowFrameUniforms {
+    var values = [Float](repeating: 0, count: CodexActivityRippleGlowContract.uniformFloatCount)
+
+    mutating func prepare(from: [Float], to: [Float], progress: Float) {
+        if progress >= 1 {
+            values.withUnsafeMutableBufferPointer { destination in
+                to.withUnsafeBufferPointer { source in
+                    _ = destination.update(from: source)
+                }
+            }
+        } else {
+            for i in values.indices { values[i] = from[i] + (to[i] - from[i]) * progress }
+        }
+    }
+}
+
 private final class RippleGlowRenderer: NSObject, MTKViewDelegate {
     private static let transitionDuration: CFTimeInterval = 0.42
 
@@ -459,6 +477,7 @@ private final class RippleGlowRenderer: NSObject, MTKViewDelegate {
     private var transitionStartedAt = CACurrentMediaTime()
     private var lastFrameAt = CACurrentMediaTime()
     private var motionPhase: Float = 0
+    private var frame = RippleGlowFrameUniforms()
     var cardCompletionPhase: IslandCardCompletionPhase?
     private var completionElapsed: Double = 0
     private var reduceMotion = false
@@ -559,27 +578,27 @@ private final class RippleGlowRenderer: NSObject, MTKViewDelegate {
             ? 0
             : min(max(now - lastFrameAt, 0), 0.1)
         lastFrameAt = now
-        var uniforms = interpolatedUniforms(at: now)
+        frame.prepare(from: transitionFrom, to: transitionTarget, progress: transitionProgress(at: now))
         let speed = max(
-            uniforms[RippleGlowUniformLayout.speed],
+            frame.values[RippleGlowUniformLayout.speed],
             0.001
         )
         motionPhase += Float(frameDelta) * speed
-        uniforms[RippleGlowUniformLayout.sizeX] =
+        frame.values[RippleGlowUniformLayout.sizeX] =
             Float(view.drawableSize.width)
-        uniforms[RippleGlowUniformLayout.sizeY] =
+        frame.values[RippleGlowUniformLayout.sizeY] =
             Float(view.drawableSize.height)
-        uniforms[RippleGlowUniformLayout.time] = motionPhase / speed
+        frame.values[RippleGlowUniformLayout.time] = motionPhase / speed
         if let cardCompletionPhase {
-            uniforms[RippleGlowUniformLayout.cardCompletion] = 1
-            uniforms[RippleGlowUniformLayout.completionPhase] = cardCompletionPhase.orbFold(at: now, reduceMotion: reduceMotion)
+            frame.values[RippleGlowUniformLayout.cardCompletion] = 1
+            frame.values[RippleGlowUniformLayout.completionPhase] = cardCompletionPhase.orbFold(at: now, reduceMotion: reduceMotion)
         } else {
             completionElapsed = (completionElapsed + frameDelta).truncatingRemainder(dividingBy: 8)
-            uniforms[RippleGlowUniformLayout.completionPhase] = reduceMotion ? 0.45 : Float(completionElapsed / 8)
+            frame.values[RippleGlowUniformLayout.completionPhase] = reduceMotion ? 0.45 : Float(completionElapsed / 8)
         }
 
         encoder.setRenderPipelineState(pipeline)
-        uniforms.withUnsafeBytes { bytes in
+        frame.values.withUnsafeBytes { bytes in
             guard let address = bytes.baseAddress else { return }
             encoder.setFragmentBytes(
                 address,
@@ -597,9 +616,7 @@ private final class RippleGlowRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
     }
 
-    private func interpolatedUniforms(
-        at time: CFTimeInterval
-    ) -> [Float] {
+    private func transitionProgress(at time: CFTimeInterval) -> Float {
         let rawProgress = min(
             max(
                 (time - transitionStartedAt) / Self.transitionDuration,
@@ -607,9 +624,13 @@ private final class RippleGlowRenderer: NSObject, MTKViewDelegate {
             ),
             1
         )
-        let progress = Float(
+        return Float(
             rawProgress * rawProgress * (3 - 2 * rawProgress)
         )
+    }
+
+    private func interpolatedUniforms(at time: CFTimeInterval) -> [Float] {
+        let progress = transitionProgress(at: time)
         guard progress < 1 else { return transitionTarget }
         return zip(transitionFrom, transitionTarget).map { start, end in
             start + (end - start) * progress

@@ -769,9 +769,11 @@ final class IslandBoardState: ObservableObject {
         if let previousApprovalID, value.taskDetails[previousApprovalID]?.confirmation == nil {
             detailID = nil
         }
-        let sourceIDs = Set(value.taskDetails.values.flatMap { $0.entries.map(\.id) })
-        let remaining = expandedTraceEntries.intersection(sourceIDs)
-        if remaining != expandedTraceEntries { expandedTraceEntries = remaining }
+        if !expandedTraceEntries.isEmpty {
+            let sourceIDs = Set(value.taskDetails.values.flatMap { $0.entries.map(\.id) })
+            let remaining = expandedTraceEntries.intersection(sourceIDs)
+            if remaining != expandedTraceEntries { expandedTraceEntries = remaining }
+        }
         if self.reduceMotion != reduceMotion { self.reduceMotion = reduceMotion }
         if reduceMotion || !value.playbackEnabled { finishResetTransition(serial: resetTransitionSerial) }
         if !value.visible { clearResetPresentation(); showsUsage = false }

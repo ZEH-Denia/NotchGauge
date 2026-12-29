@@ -42,6 +42,7 @@ public enum CodexLocalExecutionMetadata {
         private var cursor: DiscoveryCursor?
         private var preferredPivot: String?
         private let discovery = DiscoveryFrontier()
+        private let snapshot = PollSnapshot()
         public init(codexHome: URL) { self.codexHome = codexHome.standardizedFileURL }
         // A native event with a known session can only match that session.
         // Hooks and periodic discovery still need the full alias search.
@@ -58,7 +59,7 @@ public enum CodexLocalExecutionMetadata {
             if fullSweep { discovery.reset() }
             return CodexLocalExecutionMetadata.readMetadata(codexHome: codexHome, preferred: preferred, now: now,
                 threadIDs: &threadIDs, order: &order, cursor: &cursor, preferredPivot: &preferredPivot,
-                discovery: discovery)
+                discovery: discovery, snapshot: snapshot, fullSweep: fullSweep)
         }
 
         public func read(preferred: [Execution] = [], now: Date = Date()) -> ReadResult {
@@ -68,6 +69,74 @@ public enum CodexLocalExecutionMetadata {
     static let maximumRecordBytes = 65_536
     static let maximumReadBytes = 2_097_152
     static let maximumRecords = 128
+
+    // One read-only handle per service. data_version is comparable only on the
+    // same connection. Never keep a read transaction open between polls.
+    private final class PollSnapshot {
+        private var handle: OpaquePointer?
+        private var file: (device: UInt64, inode: UInt64)?
+        private var cached: (version: Int64, lower: Int64, upper: Int64,
+                             preferred: [Execution], result: ReadResult)?
+
+        deinit { close() }
+
+        func close() {
+            cached = nil
+            if let handle { sqlite3_close_v2(handle) }
+            handle = nil
+            file = nil
+        }
+
+        private func identity(_ path: String) -> (device: UInt64, inode: UInt64)? {
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+                  let device = attrs[.systemNumber] as? NSNumber,
+                  let inode = attrs[.systemFileNumber] as? NSNumber,
+                  FileManager.default.isReadableFile(atPath: path) else { return nil }
+            return (device.uint64Value, inode.uint64Value)
+        }
+
+        func open(_ path: String) -> OpaquePointer? {
+            guard let current = identity(path) else { close(); return nil }
+            if let handle, let file, file == current { return handle }
+            close()
+            guard sqlite3_open_v2(path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK,
+                  let after = identity(path), current == after else { close(); return nil }
+            file = current
+            return handle
+        }
+
+        func version() -> Int64? {
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(handle, "PRAGMA main.data_version", -1, &statement, nil) == SQLITE_OK,
+                  sqlite3_step(statement) == SQLITE_ROW else { return nil }
+            return sqlite3_column_int64(statement, 0)
+        }
+
+        func reuse(version: Int64, lower: Int64, upper: Int64, preferred: [Execution]) -> ReadResult? {
+            guard let cached, cached.version == version, cached.preferred == preferred,
+                  lower >= cached.lower, upper >= cached.upper, upper - cached.upper < 15 else { return nil }
+            if lower == cached.lower && upper == cached.upper { return cached.result }
+            // A moving 24-hour window can admit future starts or expire old
+            // ones even when the database is byte-for-byte unchanged.
+            let sql = """
+            SELECT 1 FROM logs WHERE ts >= ? AND ts < ?
+            UNION ALL SELECT 1 FROM logs WHERE ts > ? AND ts <= ? LIMIT 1
+            """
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+            for (index, value) in [cached.lower, lower, cached.upper, upper].enumerated() {
+                sqlite3_bind_int64(statement, Int32(index + 1), value)
+            }
+            return sqlite3_step(statement) == SQLITE_DONE ? cached.result : nil
+        }
+
+        func save(version: Int64?, lower: Int64, upper: Int64, preferred: [Execution], result: ReadResult) {
+            guard let version, result.status == .complete else { cached = nil; return }
+            cached = (version, lower, upper, preferred, result)
+        }
+    }
 
     private struct DiscoveryCursor {
         let timestamp: Int64
@@ -164,18 +233,19 @@ public enum CodexLocalExecutionMetadata {
     private static func readMetadata(codexHome: URL, preferred: [Execution], now: Date,
                                      threadIDs: inout [String: String], order: inout [String],
                                      cursor: inout DiscoveryCursor?, preferredPivot: inout String?,
-                                     singleSession: Bool = false, discovery: DiscoveryFrontier? = nil) -> ReadResult {
+                                     singleSession: Bool = false, discovery: DiscoveryFrontier? = nil,
+                                     snapshot: PollSnapshot? = nil, fullSweep: Bool = false) -> ReadResult {
         var wanted = Set<String>()
         let executions = preferred.prefix(maximumRecords).filter { wanted.insert($0.sessionHash).inserted }
         let pivot = preferredPivot.flatMap { hash in executions.firstIndex { $0.sessionHash == hash } }
         let prioritized = pivot.map { Array(executions[($0 + 1)...]) + Array(executions[...$0]) } ?? executions
-        var database: OpaquePointer?
-        guard sqlite3_open_v2(codexHome.appendingPathComponent("logs_2.sqlite").path,
-            &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK, let database else {
-            if let database { sqlite3_close(database) }
+        let connection = snapshot ?? PollSnapshot()
+        guard let database = connection.open(codexHome.appendingPathComponent("logs_2.sqlite").path) else {
+            discovery?.reset()
             return .init(identities: [], resolvedSessions: [], failedSessions: wanted, status: .failed)
         }
-        defer { sqlite3_close(database) }
+        var reusable = false
+        defer { if !reusable || snapshot == nil { connection.close() } }
         sqlite3_busy_timeout(database, 20)
         let budget = Budget()
         sqlite3_progress_handler(database, 1000, { raw in
@@ -190,7 +260,14 @@ public enum CodexLocalExecutionMetadata {
         guard sqlite3_exec(database, "BEGIN", nil, nil, nil) == SQLITE_OK else {
             return .init(identities: [], resolvedSessions: [], failedSessions: wanted, status: .failed)
         }
-        defer { sqlite3_exec(database, "ROLLBACK", nil, nil, nil) }
+        defer {
+            reusable = sqlite3_exec(database, "ROLLBACK", nil, nil, nil) == SQLITE_OK
+        }
+        let version = snapshot?.version()
+        if !fullSweep, cursor == nil, let version,
+           let result = snapshot?.reuse(version: version, lower: lower, upper: upper, preferred: executions) {
+            return result
+        }
         var latest: OpaquePointer?
         defer { sqlite3_finalize(latest) }
         var identities: [Identity] = [], resolved = Set<String>(), failed = Set<String>()
@@ -264,8 +341,10 @@ public enum CodexLocalExecutionMetadata {
         for hash in order.reversed() { read(hash) }
         failed.formUnion(wanted.union(threadIDs.keys).subtracting(resolved))
         let complete = failed.isEmpty && discoveryComplete
-        return .init(identities: identities, resolvedSessions: resolved, failedSessions: failed,
-                     status: complete ? .complete : resolved.isEmpty ? .failed : .partial)
+        let result = ReadResult(identities: identities, resolvedSessions: resolved, failedSessions: failed,
+                                status: complete ? .complete : resolved.isEmpty ? .failed : .partial)
+        snapshot?.save(version: version, lower: lower, upper: upper, preferred: executions, result: result)
+        return result
     }
 
     private enum ThreadRead { case resolved(Identity?), failed }

@@ -68,6 +68,7 @@ final class IslandSession {
     let model = IslandLiveStore(archiveDefaults: .standard)
     let board = IslandBoardController()
     private var clock: Timer?
+    private var idleProjection: CodexMultitaskDisplay?
     private var contentRefresh: DispatchWorkItem?
     private var stateRefresh: DispatchWorkItem?
     private var followsFocus = false
@@ -188,13 +189,17 @@ final class IslandSession {
     private func updateClock() {
         if enabled && !locked && clock == nil {
             clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
+                MainActor.assumeIsolated { self?.refresh(clockTick: true) }
             }; clock?.tolerance = 0.2
         } else if !enabled || locked { clock?.invalidate(); clock = nil }
     }
     private func updatePointerTracking() {
         // Cache topology on the existing refresh cadence, not on every sample.
-        pointerScreens = NSScreen.screens.map { ($0, IslandScreenSelection.identifier($0)) }
+        if followsPointer && enabled && !locked {
+            pointerScreens = NSScreen.screens.map { ($0, IslandScreenSelection.identifier($0)) }
+        } else if !pointerScreens.isEmpty {
+            pointerScreens.removeAll()
+        }
         guard followsPointer, enabled, !locked, pointerScreens.count > 1 else {
             pointerClock?.invalidate(); pointerClock = nil; pointerDwell.reset()
             return
@@ -223,7 +228,12 @@ final class IslandSession {
         if !value { model.setConnection(.discovering); onWake?() }
         updateClock(); refresh()
     }
-    private func refresh() {
+    private func refresh(clockTick: Bool = false) {
+        // Only reuse the task-free projection on a timer tick. Source changes
+        // (including pending coalesced events) always rebuild the base model.
+        if !clockTick || stateRefresh != nil || contentRefresh != nil || !model.tasks.isEmpty {
+            idleProjection = nil
+        }
         stateRefresh?.cancel(); stateRefresh = nil
         contentRefresh?.cancel(); contentRefresh = nil
         updatePointerTracking()
@@ -238,8 +248,9 @@ final class IslandSession {
         } else {
             board.screen = IslandScreenSelection.target(followsFocus: followsFocus, fixedID: fixedScreenID, previous: board.screen)
         }
-        var display = model.display(english: english, remaining: remaining, enabled: enabled && !locked, privacy: privacy,
+        var display = idleProjection ?? model.display(english: english, remaining: remaining, enabled: enabled && !locked, privacy: privacy,
             language: language, cardOptions: cardOptions, compactCompletionDuration: compactCompletionDuration)
+        if model.tasks.isEmpty && idleProjection == nil { idleProjection = display }
         display.weeklyRemainingPercent = weeklyRemaining
         display.quotaResetsAt = quotaResetsAt
         display.usageSnapshot = privacy ? nil : usageSnapshot
@@ -267,6 +278,7 @@ final class IslandSession {
             reduceMotion: quietVisuals || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
     func stop() {
+        idleProjection = nil
         pointerClock?.invalidate(); pointerClock = nil; pointerDwell.reset()
         stateRefresh?.cancel(); stateRefresh = nil
         clock?.invalidate(); clock = nil; contentRefresh?.cancel(); contentRefresh = nil
